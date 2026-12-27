@@ -1,0 +1,265 @@
+import { spawn } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+/**
+ * Plays a game in a real browser without a window, with real mouse events. Uses the Chrome that is
+ * already installed, with an empty profile of its own that is removed afterwards.
+ *
+ * The page has to put what `play` returns into `window.running`. `stored` is written into the storage of the page
+ * before the game starts, so that a test can begin with settings or in the middle of a game.
+ */
+const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+
+const KEYS = { Enter: 13, Escape: 27, Tab: 9, h: 72, j: 74, l: 76 };
+
+export async function openGame(url, { width = 1920, height = 1080, stored = {} } = {}) {
+  const profile = mkdtempSync(join(tmpdir(), 'adventure-'));
+  const chrome = spawn(
+    CHROME,
+    [
+      '--headless=new',
+      '--remote-debugging-port=0',
+      `--user-data-dir=${profile}`,
+      `--window-size=${width},${height}`,
+      '--no-first-run',
+      '--no-default-browser-check',
+      '--disable-background-networking',
+      '--disable-sync',
+      '--mute-audio',
+      '--hide-scrollbars',
+      'about:blank',
+    ],
+    { stdio: ['ignore', 'ignore', 'pipe'] },
+  );
+  const address = await new Promise((found, failed) => {
+    let text = '';
+    chrome.stderr.on('data', (data) => {
+      text += data;
+      const match = text.match(/DevTools listening on (ws:\S+)/);
+      if (match) found(match[1]);
+    });
+    chrome.on('exit', () => failed(new Error(`Chrome stopped: ${text}`)));
+  });
+  const socket = new WebSocket(address);
+  await new Promise((done) => socket.addEventListener('open', done, { once: true }));
+
+  let id = 0;
+  const waiting = new Map();
+  const listeners = new Map();
+  const problems = [];
+  socket.addEventListener('message', ({ data }) => {
+    const message = JSON.parse(data);
+    if (message.id) {
+      const { done, failed } = waiting.get(message.id);
+      waiting.delete(message.id);
+      if (message.error) failed(new Error(message.error.message));
+      else done(message.result);
+    } else listeners.get(message.method)?.(message.params);
+  });
+  let sessionId;
+  const send = (method, params = {}) =>
+    new Promise((done, failed) => {
+      waiting.set(++id, { done, failed });
+      socket.send(JSON.stringify({ id, method, params, sessionId }));
+    });
+
+  const { targetInfos } = await send('Target.getTargets');
+  const page = targetInfos.find((t) => t.type === 'page');
+  sessionId = (await send('Target.attachToTarget', { targetId: page.targetId, flatten: true })).sessionId;
+  listeners.set('Runtime.exceptionThrown', (p) =>
+    problems.push(p.exceptionDetails.exception?.description ?? p.exceptionDetails.text),
+  );
+  listeners.set('Runtime.consoleAPICalled', (p) => {
+    if (p.type === 'error' || p.type === 'warning')
+      problems.push(p.args.map((a) => a.value ?? a.description).join(' '));
+  });
+  listeners.set('Network.responseReceived', ({ response }) => {
+    if (response.status >= 400 && !response.url.endsWith('favicon.ico'))
+      problems.push(`${response.status} ${response.url}`);
+  });
+  await send('Runtime.enable');
+  await send('Network.enable');
+  await send('Page.enable');
+  await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+
+  const run = async (expression) => {
+    const { result, exceptionDetails } = await send('Runtime.evaluate', {
+      expression,
+      awaitPromise: true,
+      returnByValue: true,
+    });
+    if (exceptionDetails) throw new Error(exceptionDetails.exception?.description ?? exceptionDetails.text);
+    return result.value;
+  };
+  const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+  const until = async (expression, ms = 20_000) => {
+    const end = Date.now() + ms;
+    while (!(await run(expression))) {
+      if (Date.now() > end) throw new Error(`Waited too long for: ${expression}`);
+      await sleep(40);
+    }
+  };
+  const mouse = async (type, x, y) =>
+    send('Input.dispatchMouseEvent', {
+      type,
+      x,
+      y,
+      button: type === 'mouseMoved' ? 'none' : 'left',
+      clickCount: 1,
+    });
+  const click = async (x, y) => {
+    await mouse('mouseMoved', x, y);
+    await mouse('mousePressed', x, y);
+    await mouse('mouseReleased', x, y);
+  };
+
+  const heard = [];
+  let lastLine = '';
+  const listen = async () => {
+    const [line, busy] = JSON.parse(
+      await run(
+        `JSON.stringify([document.querySelector('.line:not([hidden]) .text')?.textContent ?? '', window.running?.busy ?? true])`,
+      ),
+    );
+    if (line && line !== lastLine) heard.push(line);
+    lastLine = line;
+    return busy;
+  };
+
+  const game = {
+    run,
+    sleep,
+    until,
+    click,
+    point: (x, y) => mouse('mouseMoved', x, y),
+    problems,
+    heard,
+    state: async () => JSON.parse(await run('JSON.stringify(window.running.state)')),
+    /** Moves the text on until the player is in charge again. */
+    async settle(ms = 25_000) {
+      const end = Date.now() + ms;
+      while (await listen()) {
+        if (Date.now() > end) throw new Error(`Still busy after ${ms} ms: ${lastLine}`);
+        // The click moves a text on. Beside a panel that has just opened it would close the panel.
+        if (!(await run('!!window.running?.panels.open'))) await click(width / 2, 8);
+        await sleep(40);
+      }
+      lastLine = '';
+    },
+    /** Finds a spot of an element that nothing covers and clicks there with the mouse. */
+    async tap(selector) {
+      const spot = await run(`(() => {
+        const el = document.querySelector(${JSON.stringify(selector)});
+        if (!el) return 'missing';
+        if (el instanceof HTMLElement) el.scrollIntoView({ block: 'nearest' });
+        const b = el.getBoundingClientRect();
+        for (const fx of [.5,.3,.7,.1,.9]) for (const fy of [.5,.3,.7,.1,.9]) {
+          const x = b.x + b.width * fx, y = b.y + b.height * fy;
+          const top = document.elementFromPoint(x, y);
+          if (top && (top === el || el.contains(top))) return [x, y];
+        }
+        return 'covered';
+      })()`);
+      if (typeof spot === 'string') throw new Error(`${spot}: ${selector}`);
+      await click(...spot);
+    },
+    async spot(...ids) {
+      for (const name of ids) {
+        heard.push(`> ${name}`);
+        if (name === 'back') await game.tap('.hud-back');
+        else if (name.startsWith('hold:')) await game.tap(`.item[data-id="${name.slice(5)}"]`);
+        else await game.tap(`.hotspots [data-id="${name}"]`);
+        await sleep(30);
+        await game.settle();
+      }
+    },
+    /** Picks an answer in a conversation. The first one is 0. */
+    async say(...answers) {
+      for (const n of answers) {
+        await game.until(`document.querySelectorAll('.options button').length > ${n}`);
+        heard.push(`> ${await run(`document.querySelectorAll('.options button')[${n}].textContent`)}`);
+        await game.tap(`.options button:nth-child(${n + 1})`);
+        await sleep(30);
+        await game.settle();
+      }
+    },
+    /** Takes the last answer until the conversation is over. It is always the one that ends it. */
+    async leaveTalk() {
+      for (let i = 0; i < 8 && (await game.state()).talk; i++)
+        await game.say((await run(`document.querySelectorAll('.options button').length`)) - 1);
+      if ((await game.state()).talk) throw new Error('The conversation does not end');
+    },
+    async press(key, times = 1) {
+      const text = key === 'Enter' ? '\r' : key.length === 1 ? key : undefined;
+      for (let i = 0; i < times; i++) {
+        await send('Input.dispatchKeyEvent', {
+          type: 'keyDown',
+          key,
+          code: key,
+          text,
+          windowsVirtualKeyCode: KEYS[key],
+        });
+        await send('Input.dispatchKeyEvent', {
+          type: 'keyUp',
+          key,
+          code: key,
+          windowsVirtualKeyCode: KEYS[key],
+        });
+        await sleep(30);
+      }
+    },
+    async reload() {
+      await send('Page.reload');
+      await sleep(300);
+      await until('!!document.querySelector(".title-screen .main:not(:disabled)")');
+    },
+    async shot(path, format = 'png') {
+      const { data } = await send('Page.captureScreenshot', {
+        format,
+        ...(format === 'jpeg' && { quality: 90 }),
+      });
+      const bytes = Buffer.from(data, 'base64');
+      if (path) writeFileSync(path, bytes);
+      return bytes;
+    },
+    /** Every frame the browser draws, as small JPEGs, until the returned function is called. */
+    async film({ maxWidth = 320 } = {}) {
+      const frames = [];
+      listeners.set('Page.screencastFrame', (p) => {
+        frames.push({ at: p.metadata.timestamp, data: Buffer.from(p.data, 'base64') });
+        send('Page.screencastFrameAck', { sessionId: p.sessionId }).catch(() => {});
+      });
+      await send('Page.startScreencast', { format: 'jpeg', quality: 80, maxWidth, everyNthFrame: 1 });
+      return async () => {
+        await send('Page.stopScreencast');
+        return frames;
+      };
+    },
+    async begin() {
+      await until(`!document.querySelector('.start .main:last-of-type')?.disabled && !!window.running`);
+      await game.tap('.start .main');
+      await until('!document.querySelector(".title-screen")');
+    },
+    async close() {
+      socket.close();
+      const gone = new Promise((done) => chrome.once('exit', done));
+      chrome.kill();
+      await gone;
+      // A helper of the browser may outlive it and would keep this program waiting.
+      chrome.stderr.destroy();
+      rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    },
+  };
+
+  await send('Page.navigate', { url });
+  await sleep(300);
+  if (Object.keys(stored).length > 0) {
+    for (const [key, value] of Object.entries(stored))
+      await run(`localStorage.setItem(${JSON.stringify(key)}, ${JSON.stringify(JSON.stringify(value))})`);
+    await send('Page.reload');
+    await sleep(300);
+  }
+  return game;
+}

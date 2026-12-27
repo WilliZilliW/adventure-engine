@@ -1,0 +1,54 @@
+# Adventure engine
+
+The shared base of our point-and-click adventures: `a-hundred-years-of-night` and `the-wrong-tree`. The code, comments and docs are in English. Talk with Vili in Finnish. See [README.md](README.md) for what is where and how a game uses it.
+
+## No game in the engine
+
+- Nothing here knows which game is running: no story, no names, no texts of a game, not even as an example or a default. A text that a game would want to word itself is a setting of the game.
+- The engine imports nothing but Phaser and its own files. A test checks it.
+- Everything the engine can do can be seen in the test room, `tests/room/`, with content that belongs to no game. Something new gets a place there and a check.
+- The engine changes when a game needs it. Do not build for needs that nobody has yet.
+
+## Versions, and the order of things
+
+1. **The engine is always pushed before the game.** Otherwise the game points at a commit that nobody else can get.
+2. **A game is locked to a version.** Its submodule points at a commit with a version tag, never at whatever is newest on `main`.
+3. **An update is accepted only when the tests and the play-through of the game succeed with it.** Until then the game stays on the version it has.
+
+A change, step by step:
+
+1. Make it on `main`. In the submodule of a game, first `git switch main`, because a submodule stands on a commit and not on a branch.
+2. `npm run check` and `npm run check:browser` must pass.
+3. Try it in the game before it gets a version: run the tests and the play-through of the game with the changed files in place.
+4. Write what it means for a game in `CHANGELOG.md`, and set the version in `package.json` and `package-lock.json`. README tells which number to raise.
+5. Commit, tag and push: `git tag -a v0.1.1 -m "v0.1.1"`, then `git push origin main v0.1.1`.
+6. Only then commit the new version in the game and push the game.
+
+A tag is never moved or deleted once it has been pushed. A mistake gets a new version.
+
+## Commits
+
+- Commits are made as `WilliZilliW`, set in this repository's own git config. A submodule has a config of its own, apart from that of the game around it. Check both before the first commit in a new clone: `git config --local user.name`.
+- The repository is public. Never write personal details or paths of a computer into it.
+- Finished work goes to `main`. Do not push other branches without asking Vili.
+
+## Quality before speed
+
+- Do the whole job. If something turns out too big for one session, split it into steps and list what is left.
+- Say plainly what is unfinished, untested or not good enough. Never call partial work done.
+- No new packages without asking Vili. The versions here are the same as in the games.
+- Do not run `npm install` inside the submodule of a game: it would bring a second Phaser. The packages of the game are enough.
+
+## Design rules
+
+`docs/game-design.md` holds the rules for puzzles, structure, interface, texts, hints and access that every game follows. Read it before changing how anything looks or behaves. The games refer to the rules by number, so a number is never given to another rule.
+
+What the engine itself must keep:
+
+- No hotspot frames on hover, only the name beside the cursor. One key shows them all (I2).
+- Every target is at least 44 pixels in the smallest window, 1024 × 576 (I3).
+- What happens stands at the top of the picture without a box. Replies come in the dark box (R6).
+- Text goes on by itself after ample time, a click is faster, and a hurried click skips nothing (A4).
+- Hints come one at a time, are free, and the last one is marked as the answer (H1, H3).
+- Closing the page costs nothing: the game is saved after every action (I6). A save that can not be read is kept, never deleted.
+- Everything works with a keyboard alone, and with every sound off (A3).

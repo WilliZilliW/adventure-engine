@@ -1,0 +1,612 @@
+/* All sizes follow --u, the size of one stage unit. Games set colours and fonts with variables. */
+:root {
+  --u: 1px;
+  --text: 1;
+  --font-text: Georgia, serif;
+  --font-hand: Georgia, serif;
+  --font-margin: Georgia, serif;
+  --ink: #e6dcc8;
+  --dim: #b0a48e;
+  --glow: #f0c070;
+  --veil: rgb(10 8 6 / 82%);
+  --paper: #d9c9a5;
+  --paper-ink: #2a2018;
+}
+
+html:not(.system-cursor),
+html:not(.system-cursor) * {
+  cursor: none !important;
+}
+
+html.system-cursor .cursor .shape {
+  display: none;
+}
+
+.stage {
+  position: absolute;
+  overflow: hidden;
+  font: calc(max(15px, 30 * var(--u)) * var(--text)) / 1.4 var(--font-text);
+  color: var(--ink);
+  user-select: none;
+}
+
+.canvas,
+.canvas canvas,
+.hotspots,
+.shield,
+.hud,
+.captions,
+.panels {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.hud,
+.captions,
+.panels {
+  pointer-events: none;
+}
+
+/* Text moves on from a click anywhere, also on the black bars beside the picture. */
+.shield {
+  position: fixed;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+}
+
+:focus-visible {
+  outline: 3px solid var(--glow);
+  outline-offset: 2px;
+}
+
+/* Hotspots */
+
+.hotspot {
+  fill: transparent;
+  stroke: transparent;
+  stroke-width: 3;
+  outline: none;
+  transition:
+    stroke 120ms,
+    fill 120ms;
+}
+
+/* The mouse gets only the name beside the cursor. The keyboard has no cursor, so it needs the frame. */
+.hotspot:focus-visible {
+  fill: rgb(240 200 130 / 7%);
+  stroke: var(--glow);
+  stroke-width: 6;
+}
+
+.reveal .hotspot {
+  fill: rgb(240 200 130 / 12%);
+  stroke: rgb(240 200 130 / 75%);
+  stroke-dasharray: 14 9;
+}
+
+/* Inventory and buttons */
+
+.hud > *,
+.buttons > * {
+  pointer-events: auto;
+}
+
+.inventory {
+  position: absolute;
+  left: calc(24 * var(--u));
+  bottom: calc(20 * var(--u));
+  display: flex;
+  gap: calc(12 * var(--u));
+}
+
+.item {
+  width: max(44px, calc(104 * var(--u)));
+  height: max(44px, calc(104 * var(--u)));
+  background: var(--veil);
+  border: 2px solid rgb(230 220 200 / 25%);
+  border-radius: calc(10 * var(--u));
+}
+
+.item img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.item:hover {
+  border-color: rgb(240 200 130 / 70%);
+}
+
+.item[aria-pressed="true"] {
+  border-color: var(--glow);
+  background: rgb(80 60 30 / 85%);
+}
+
+.item.blocked img {
+  opacity: 0.3;
+  filter: grayscale(1);
+}
+
+.item.new {
+  animation: arrive 900ms ease-out;
+}
+
+@keyframes arrive {
+  from {
+    transform: translateY(calc(-60 * var(--u)));
+    opacity: 0;
+  }
+}
+
+.buttons {
+  position: absolute;
+  right: calc(24 * var(--u));
+  bottom: calc(20 * var(--u));
+  display: flex;
+  gap: calc(12 * var(--u));
+}
+
+.hud-button {
+  width: max(44px, calc(84 * var(--u)));
+  height: max(44px, calc(84 * var(--u)));
+  background: var(--veil) center / 58% no-repeat;
+  border: 2px solid rgb(230 220 200 / 25%);
+  border-radius: calc(10 * var(--u));
+}
+
+.hud-button:hover {
+  border-color: rgb(240 200 130 / 70%);
+}
+
+/* Only shown when there is more than one look to choose from. */
+.hud-look {
+  position: absolute;
+  right: calc(24 * var(--u));
+  top: calc(20 * var(--u));
+  width: auto;
+  padding: 0 calc(20 * var(--u));
+  font-size: 0.85em;
+}
+
+.hud-reveal {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='none' stroke='%23e6dcc8' stroke-width='2'%3E%3Cpath d='M3 16c4-7 9-9 13-9s9 2 13 9c-4 7-9 9-13 9s-9-2-13-9z'/%3E%3Ccircle cx='16' cy='16' r='4'/%3E%3C/svg%3E");
+}
+
+.revealing .hud-reveal {
+  border-color: var(--glow);
+}
+
+.hud-journal {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='none' stroke='%23e6dcc8' stroke-width='2'%3E%3Cpath d='M16 8c-3-2-8-2-12-1v18c4-1 9-1 12 1 3-2 8-2 12-1V7c-4-1-9-1-12 1zM16 8v18'/%3E%3C/svg%3E");
+}
+
+.hud-settings {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='none' stroke='%23e6dcc8' stroke-width='2'%3E%3Cpath d='M4 9h12M22 9h6M4 23h6M16 23h12'/%3E%3Ccircle cx='19' cy='9' r='3'/%3E%3Ccircle cx='13' cy='23' r='3'/%3E%3C/svg%3E");
+}
+
+.hud-back {
+  width: max(60px, calc(120 * var(--u)));
+  background-size: 40%;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='none' stroke='%23e6dcc8' stroke-width='2.4'%3E%3Cpath d='M16 6v20M7 17l9 9 9-9'/%3E%3C/svg%3E");
+}
+
+/* Text */
+
+.captions {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  gap: calc(14 * var(--u));
+  padding-bottom: calc(22 * var(--u));
+  box-sizing: border-box;
+}
+
+.captions .line,
+.captions .sound,
+.captions .options button {
+  box-sizing: border-box;
+  max-width: calc(990 * var(--u));
+  padding: 0.5em 1em;
+  background: var(--veil);
+  border: 1px solid transparent;
+  border-radius: calc(8 * var(--u));
+  text-wrap: pretty;
+}
+
+.captions .line.waits {
+  border-color: rgb(240 192 112 / 60%);
+}
+
+.captions .line:not(.waits) {
+  pointer-events: auto;
+}
+
+/* What happens is not a reply to a click, so it does not come in the box. It stands on the picture itself, at the
+   top, in larger leaning letters over a soft shadow without any border. */
+.captions .line.apart {
+  position: absolute;
+  top: calc(76 * var(--u));
+  left: 50%;
+  isolation: isolate;
+  width: max-content;
+  max-width: calc(1080 * var(--u));
+  translate: -50%;
+  padding: 0 1em;
+  border: 0;
+  background: none;
+  color: #f6ead0;
+  font-size: 1.3em;
+  font-style: italic;
+  line-height: 1.25;
+  text-align: center;
+  text-wrap: balance;
+  text-shadow:
+    0 0 0.12em #000,
+    0 0 0.5em rgb(0 0 0 / 90%);
+}
+
+.captions .line.apart::before {
+  content: "";
+  position: absolute;
+  inset: -1.3em -3em;
+  z-index: -1;
+  background: radial-gradient(closest-side, rgb(8 6 4 / 74%) 25%, rgb(8 6 4 / 48%) 60%, transparent);
+}
+
+.plain-text .captions .line.apart {
+  font-style: normal;
+}
+
+.captions .sound {
+  color: var(--dim);
+  font-style: italic;
+  font-size: 0.85em;
+}
+
+.captions .speaker:not(:empty)::after {
+  content: ": ";
+}
+
+.captions .speaker {
+  color: var(--glow);
+}
+
+.captions .more {
+  display: inline-block;
+  width: 0.9em;
+  height: 0.9em;
+  margin-left: 0.6em;
+  vertical-align: -0.12em;
+  background:
+    center / contain no-repeat
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='none' stroke='%23f0c070' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 7l10 9 10-9M6 16l10 9 10-9'/%3E%3C/svg%3E");
+}
+
+html:not(.still) .captions .more {
+  animation: go-on 1.4s ease-in-out infinite;
+}
+
+@keyframes go-on {
+  50% {
+    transform: translateY(0.18em);
+  }
+}
+
+.captions .options {
+  display: flex;
+  flex-direction: column;
+  gap: calc(8 * var(--u));
+  pointer-events: auto;
+}
+
+.captions .options button {
+  text-align: left;
+  border: 1px solid rgb(230 220 200 / 25%);
+}
+
+.captions .options button:hover {
+  border-color: var(--glow);
+}
+
+/* Cursor */
+
+.cursor {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 10;
+  pointer-events: none;
+}
+
+.cursor.touch .shape {
+  display: none;
+}
+
+.cursor .shape {
+  position: absolute;
+  width: 34px;
+  height: 34px;
+  transform: translate(-50%, -50%);
+}
+
+.cursor svg {
+  fill: #f4ead6;
+  stroke: #f4ead6;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 2px #000) drop-shadow(0 0 2px #000);
+}
+
+.cursor .held {
+  position: absolute;
+  left: 14px;
+  top: 14px;
+  width: max(40px, calc(80 * var(--u)));
+}
+
+.cursor .label {
+  position: absolute;
+  left: 24px;
+  top: -14px;
+  padding: 2px 10px;
+  background: var(--veil);
+  border-radius: 5px;
+  white-space: nowrap;
+  font: calc(max(14px, 25 * var(--u)) * var(--text)) / 1.4 var(--font-text);
+  color: var(--ink);
+}
+
+.cursor .held:not([hidden]) ~ .label {
+  top: -38px;
+}
+
+.cursor.near-right .label {
+  left: auto;
+  right: 24px;
+}
+
+/* Pages */
+
+.panel {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgb(0 0 0 / 72%);
+  pointer-events: auto;
+}
+
+.panel .sheet,
+.panel .book {
+  box-sizing: border-box;
+  max-width: 92%;
+  max-height: 92%;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+
+.panel .sheet {
+  width: calc(1300 * var(--u));
+  min-width: min(92%, 560px);
+  padding: calc(50 * var(--u)) calc(70 * var(--u));
+  background: #14110e;
+  border: 1px solid rgb(230 220 200 / 20%);
+}
+
+.panel h1 {
+  margin: 0;
+  font-weight: normal;
+  font-size: 2.4em;
+}
+
+.panel h2,
+.panel h3,
+.panel h4 {
+  margin: 0 0 0.4em;
+  font-weight: normal;
+}
+
+.panel p {
+  margin: 0 0 0.6em;
+}
+
+.panel .close {
+  position: absolute;
+  right: calc(30 * var(--u));
+  top: calc(20 * var(--u));
+  width: max(44px, calc(70 * var(--u)));
+  height: max(44px, calc(70 * var(--u)));
+  font-size: 1.8em;
+  line-height: 1;
+}
+
+.tagline,
+.help {
+  color: var(--dim);
+}
+
+.warnings {
+  margin: 0.8em 0;
+  padding: 0.6em 1em;
+  border-left: 3px solid var(--glow);
+}
+
+.warnings p:last-child {
+  margin: 0;
+}
+
+.settings {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14em), 1fr));
+  gap: 0.6em 2em;
+  font-size: 0.85em;
+}
+
+.settings label {
+  display: flex;
+  gap: 0.6em;
+  align-items: start;
+}
+
+.settings small {
+  display: block;
+  color: var(--dim);
+}
+
+.settings b {
+  font-weight: normal;
+}
+
+.settings input {
+  accent-color: var(--glow);
+  min-width: 1.3em;
+  min-height: 1.3em;
+}
+
+.settings .slider span {
+  width: 7em;
+}
+
+.settings .slider input {
+  flex: 1;
+}
+
+.settings .sizes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3em 0.8em;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.settings .sizes legend {
+  float: left;
+  margin-right: 1em;
+  white-space: nowrap;
+}
+
+/* Always in sight, also when the text is large and the rest scrolls. */
+.start {
+  position: sticky;
+  bottom: calc(-50 * var(--u));
+  padding: 0.6em 0;
+  background: #14110e;
+  display: flex;
+  align-items: center;
+  gap: 1em;
+  margin-top: 1.2em;
+}
+
+.start .loading {
+  margin: 0;
+  color: var(--dim);
+}
+
+.main {
+  min-height: 44px;
+  padding: 0.4em 1.4em;
+  border: 1px solid var(--glow);
+  border-radius: 6px;
+}
+
+.main:hover:not(:disabled) {
+  background: rgb(240 192 112 / 15%);
+}
+
+.main:disabled {
+  opacity: 0.4;
+}
+
+details {
+  margin-top: 1.2em;
+}
+
+/* Journal: a page and its margin */
+
+.book {
+  display: grid;
+  grid-template-columns: 1.7fr 1fr;
+  width: calc(1500 * var(--u));
+  min-width: min(92%, 700px);
+  background: var(--paper);
+  color: var(--paper-ink);
+}
+
+.book .page {
+  padding: calc(70 * var(--u)) calc(60 * var(--u));
+  font-family: var(--font-hand);
+}
+
+.book .margin {
+  padding: calc(70 * var(--u)) calc(40 * var(--u));
+  border-left: 2px solid rgb(150 60 40 / 45%);
+}
+
+.book .help {
+  color: inherit;
+  opacity: 0.75;
+  font-size: 0.8em;
+}
+
+.book .hint {
+  margin-bottom: 1em;
+}
+
+.book .hint p,
+.book .note {
+  font-family: var(--font-margin);
+}
+
+.book .hint.solved h4 {
+  text-decoration: line-through;
+  opacity: 0.6;
+}
+
+.book .hint button {
+  min-height: 44px;
+  padding: 0.2em 0.9em;
+  border: 1px solid rgb(42 32 24 / 45%);
+  border-radius: 6px;
+  font-size: 0.8em;
+}
+
+.book .main {
+  margin-top: 1em;
+  border-color: var(--paper-ink);
+  font-family: var(--font-text);
+}
+
+.book :focus-visible {
+  outline-color: #7a3b12;
+}
+
+.plain-text .book .page,
+.plain-text .book .hint p,
+.plain-text .book .note {
+  font-family: var(--font-text);
+}
+
+.journal-panel .close {
+  color: var(--ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .item.new {
+    animation: none;
+  }
+}
