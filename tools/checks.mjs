@@ -184,6 +184,20 @@ const checks = {
     );
     await game.point(...(await middleOf(game, '.hud-journal')));
     await game.until('document.querySelector(".cursor .label").textContent === "Notes and hints (J)"');
+    // At the upper edge of the window the name is still whole, and so it is beside something in the hand.
+    for (const held of [false, true]) {
+      const top = await game.run(`(() => {
+        const cursor = document.querySelector('.cursor');
+        const [item, name] = [cursor.querySelector('.held'), cursor.querySelector('.label')];
+        const before = [item.hidden, name.hidden, name.textContent];
+        [item.hidden, name.hidden, name.textContent] = [${!held}, false, 'a name'];
+        window.dispatchEvent(new PointerEvent('pointermove', { clientX: 600, clientY: 2, bubbles: true }));
+        const { top } = name.getBoundingClientRect();
+        [item.hidden, name.hidden, name.textContent] = before;
+        return top;
+      })()`);
+      assert.ok(top >= 0, `The name is cut at the upper edge: ${top}`);
+    }
     await game.press('j');
     await game.until('document.querySelector(".journal-panel")?.getAttribute("aria-label") === "Notes"');
     assert.equal(await game.run('document.querySelector(".book .page h2").textContent'), 'What is here');
