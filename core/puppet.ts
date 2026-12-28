@@ -18,6 +18,8 @@ export interface Part<Source = unknown> {
   parent?: string;
   /** Where the joint is, measured from the joint of the parent. Up is negative. */
   at: [number, number];
+  /** How it is turned when nothing bends it, in degrees. Moves and moods are counted from there. */
+  turn?: number;
   /** Larger numbers are in front. Without one the parts lie in the order of the list. */
   front?: number;
   drawings: Record<string, Drawing<Source>>;
@@ -50,6 +52,11 @@ export interface Move {
   ms: number;
   /** Goes on until something else begins. */
   loop?: boolean;
+  /**
+   * Goes through its positions without a stop at each of them, as a walk does. Without this it comes to rest in every
+   * one, as somebody does who points, and then nods.
+   */
+  flows?: boolean;
   /** Stays in the last position when it is over, instead of going back to rest. */
   stays?: boolean;
   /** The moment from 0 to 1 at which it does what it is for: the hand is there. When it is over, without this. */
@@ -110,7 +117,7 @@ export function poseAt(move: Move, ms: number): Pose {
   if (!from || !to) return {};
   const length = to[0] - from[0];
   const part = length > 0 ? (time - from[0]) / length : 1;
-  return mix(from[1], to[1], part * part * (3 - 2 * part));
+  return mix(from[1], to[1], move.flows ? part : part * part * (3 - 2 * part));
 }
 
 /** Somewhere between two positions. Drawings do not mix: the first one is seen until the second one is reached. */
@@ -179,7 +186,7 @@ export function layOut(puppet: Puppet, pose: Pose): Laid[] {
       shows: part.of ? `${showsOf(part.of)}/${shows ?? ''}` : (shows ?? Object.keys(part.drawings)[0] ?? ''),
       x: base.x + dx * Math.cos(angle) - dy * Math.sin(angle),
       y: base.y + dx * Math.sin(angle) + dy * Math.cos(angle),
-      turn: base.turn + (bend.turn ?? 0),
+      turn: base.turn + (part.turn ?? 0) + (bend.turn ?? 0),
       wide: bend.wide ?? 1,
       tall: bend.tall ?? 1,
     };

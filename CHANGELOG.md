@@ -128,6 +128,12 @@ What a player of an older game can notice: a click on nothing is answered with a
 - New: F2 opens a panel while the game is being made. It goes anywhere, gives and takes things, changes facts, opens talks and puzzles, plays sounds and shows, draws everything that can be clicked and walked on, and pretends another language. A finished game has none of it: the build leaves it out.
 - New: `situations` in the rules are places in the story by name. `?begin=` and the name in the address begin from there, `situation` does the same in a test, and the panel copies the one that is on the screen as code.
 - New in `tools/browser.mjs`: `type`.
+- New: `over` in the rules tells where the story ends. `explore` uses it as the goal when it gets none.
+- New: `node src/engine/tools/review.mjs src/game/game.ts chart.md` reads a whole game by playing it in every order. It draws the puzzle chart, and tells what is never used, where nobody comes to the end, which texts are too long, said twice or missing, where there is no hint, and how many tries end in the same reply. `core/review.ts` and `core/chart.ts` do the same in a test.
+- New: `node src/engine/tools/playthrough.mjs src/game/game.ts screenshots` plays any game to its end on the screen, with a mouse. After everything it does it compares the screen with the rules, looks whether everything can be hit and read, and takes a picture of every place. A game no longer has to write its own.
+- New: bodies that can already move. `person`, `beast` and `bird` in `core/person.ts` and `core/animals.ts` give the joints and the moves of somebody of any size and shape: people from three sides, also in a gown, animals on four legs, and birds. The feet stay where they stand, however long the legs are. `dressed` in `view/plain.ts` gives them their drawings, and `plain` draws them in flat colours until a game has its own.
+- New: a part of a puppet has `turn`, how it is turned when nothing bends it, and a move has `flows`, for one that does not stop at each of its positions.
+- New: `stamp` in `view/plain.ts` draws a figure in one position onto any canvas, for a portrait or a sheet.
 
 ### Saves and settings
 

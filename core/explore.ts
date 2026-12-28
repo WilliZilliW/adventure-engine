@@ -2,6 +2,12 @@ import { wordsOf } from './phrase';
 import { newGame, perform, possibleActions, rewardsIn } from './rules';
 import type { Action, Effect, Flags, GameDef, GameState } from './types';
 
+/** One thing that can be done in a state, and where it leads: a place in the list of visited states. */
+export interface Way {
+  to: number;
+  action: Action;
+}
+
 export interface Exploration<F extends Flags> {
   states: number;
   actions: number;
@@ -23,6 +29,11 @@ export interface Exploration<F extends Flags> {
   papers: Set<string>;
   rewards: Set<string>;
   visited: GameState<F>[];
+  /**
+   * Where one gets from each of the visited states. If several things lead from one to the same other one, only the first
+   * of them is there.
+   */
+  ways: () => Way[][];
 }
 
 export interface ExploreOptions<F extends Flags> {
@@ -39,12 +50,15 @@ export interface ExploreOptions<F extends Flags> {
    * much can be found out in any order small enough to be tried. If something does depend on one, it is not found.
    */
   aside?: string[];
+  /** Is told of everything that is tried, and what came of it. */
+  each?: (before: GameState<F>, action: Action, effects: Effect<F>[], after: GameState<F>) => void;
 }
 
 interface Visit<F extends Flags> {
   state: GameState<F>;
   from?: { key: string; action: Action };
-  next: Set<string>;
+  /** The states it leads to, and by what. */
+  next: Map<string, Action>;
 }
 
 /**
@@ -53,8 +67,8 @@ interface Visit<F extends Flags> {
  */
 export function explore<F extends Flags>(
   def: GameDef<F>,
-  goal: (state: Readonly<GameState<F>>) => boolean,
-  { limit = 200_000, from, until, aside = [] }: ExploreOptions<F> = {},
+  goal: (state: Readonly<GameState<F>>) => boolean = def.over ?? noEnd,
+  { limit = 200_000, from, until, aside = [], each }: ExploreOptions<F> = {},
 ): Exploration<F> {
   const levels = Object.keys(def.levels ?? {});
   const starts = from
@@ -89,7 +103,7 @@ export function explore<F extends Flags>(
     const key = keyOf(state, new Set(aside));
     if (!visits.has(key)) {
       if (visits.size >= limit) throw new Error(`More than ${limit} states`);
-      visits.set(key, { state, from, next: new Set() });
+      visits.set(key, { state, from, next: new Map() });
       queue.push(key);
     }
     return key;
@@ -108,14 +122,16 @@ export function explore<F extends Flags>(
       const result = perform(def, visit.state, action);
       if (result.effects.length === 0) silent.push({ state: visit.state, action });
       note(result.effects);
-      visit.next.add(add(result.state, { key, action }));
+      each?.(visit.state, action, result.effects, result.state);
+      const to = add(result.state, { key, action });
+      if (!visit.next.has(to)) visit.next.set(to, action);
     }
   }
 
   const good = new Set<string>();
   const before = new Map<string, string[]>();
   for (const [key, visit] of visits) {
-    for (const next of visit.next) {
+    for (const next of visit.next.keys()) {
       const known = before.get(next);
       if (known) known.push(key);
       else before.set(next, [key]);
@@ -146,8 +162,19 @@ export function explore<F extends Flags>(
     papers,
     rewards,
     visited: [...visits.values()].map((v) => v.state),
+    ways: () => {
+      const at = new Map([...visits.keys()].map((key, i) => [key, i]));
+      return [...visits.values()].map(({ next }) =>
+        [...next].map(([key, action]) => ({ to: at.get(key) as number, action })),
+      );
+    },
   };
 }
+
+/** Everything counts as a dead end if nobody has told where the story ends, so it has to be told. */
+const noEnd = (): never => {
+  throw new Error('Nobody knows where the story ends: give a goal, or `over` in the game');
+};
 
 function pathTo<F extends Flags>(visits: Map<string, Visit<F>>, key: string): Action[] {
   const path: Action[] = [];
@@ -167,7 +194,11 @@ const sorted = (value: unknown): string =>
         : inside,
   );
 
-function keyOf<F extends Flags>(state: GameState<F>, aside: ReadonlySet<string>): string {
+/** All that makes a difference in a state, in one line. What is in the same line is the same state. */
+export function keyOf<F extends Flags>(
+  state: Readonly<GameState<F>>,
+  aside: ReadonlySet<string> = new Set(),
+): string {
   const { view, variant, items, amounts, had, boxes, box, talk, flags } = state;
   // Turns copy the flags in one piece, so they are always in the same order.
   const parts: unknown[] = [view, variant, items.length > 1 ? [...items].sort() : items[0]];

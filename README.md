@@ -117,6 +117,8 @@ A game that has somebody to walk around in it gives four things more. The test y
 3. **Where they can go**: `floor` gives the outline of the ground, what stands on it, and how large somebody is near and far.
 4. **What stands in front**: `layers` of a picture, each with the height where it meets the ground.
 
+Nobody has to begin with the joints. `person()`, `beast()` and `bird()` in `core/` give a body of any size and shape that already walks, runs, takes, points, bows, sits and falls, and `dressed(body, plain(colours))` in `view/plain.ts` draws it in flat colours. A game of its own look gives another function in the place of `plain`, which draws one part into its box. `/tests/room/bodies.html` shows all of them.
+
 Everything else about figures is there for a game that wants it. The test world, `tests/room/world.ts` and `world-main.ts`, has a small example of each.
 
 | What                                                         | How                                              |
@@ -195,6 +197,13 @@ Words, facts and names can be found out as well as things. The test harbour, `te
 
 `npm run dev` shows the game with a panel behind F2: go anywhere, take anything, set any fact, and see what can be clicked and where one can walk. Give the beginnings of chapters names in `situations`, and `?begin=` with a name in the address begins there. A finished game has none of this in it.
 
+Two tools read a whole game. `over` in the rules has to tell where the story ends.
+
+```bash
+node src/engine/tools/review.mjs src/game/game.ts docs/chart.md
+node src/engine/tools/playthrough.mjs src/game/game.ts screenshots
+```
+
 ## What is where
 
 | Folder                | What                                                                                            |
@@ -210,11 +219,14 @@ A game can use these in its own tests:
 
 - `core/explore.ts` plays the game in every order.
 - `core/texts.ts` collects every text of the game, and tells what is missing from the table of a language.
+- `core/review.ts` reads the whole game by playing it: the puzzle chart, what is never used, dead ends, and texts that are missing, too long or said twice.
 - `core/puppet.ts` finds moves and moods that use parts or drawings that do not exist, with `missingIn`.
 - `view/targets.ts` finds hotspots that are too small, outside the picture or behind something, and parts of puzzles that are too small.
 - `core/puzzle.ts` finds puzzles that can not be solved, with `puzzleFaults`.
 - `core/notes.ts` finds notes, signs and conclusions that do not exist or lead nowhere, with `noteFaults`.
 - `core/rules.ts` makes the state of a named beginning, with `situation`.
+- `tools/review.mjs` writes the review and the puzzle chart into a file.
+- `tools/playthrough.mjs` plays any game to its end on the screen, compares it with the rules and photographs every place.
 - `tools/browser.mjs` opens the game in Chrome, also in the middle, and clicks, reads and photographs it.
 - `tools/film.mjs` counts how often a film of the game flashes. Needs `ffmpeg`.
 

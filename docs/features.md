@@ -132,6 +132,7 @@ Everything in the first two groups is built. What is still missing is in the thi
 | Several heroes | All: each with a place and pockets | ✓ `heroes` | |
 | Other clothes | V, P | ✓ another puppet | |
 | People step aside or stand in the way | C, P, A | ✓ `yields` and `solid` | |
+| Ready bodies with ready moves | V, C: borrowed from other tools | ✓ `person`, `beast`, `bird` | |
 
 ## Places
 
@@ -235,7 +236,9 @@ Everything in the first two groups is built. What is still missing is in the thi
 | Show where one can walk and click | A | ✓ F2: hotspots, floor, regions, where the hero stands | |
 | Begin from a named situation | P | ✓ `situations`, and `?begin=` in the address | |
 | Every order of actions is tried by a machine | None of them | ✓ `explore` | |
-| A machine plays the game through on the screen | T: by chance, all night | ◐ every game writes its own | 4 |
+| A machine plays the game through on the screen | T: by chance, all night | ✓ `tools/playthrough.mjs`, any game along the shortest way | |
+| The puzzle chart, drawn from the game itself | None of them: drawn by hand | ✓ `tools/review.mjs` | |
+| Things never used, texts said twice, too long or missing | V: some of it | ✓ `tools/review.mjs` | |
 | Templates for a new game | All | ✗ | 4 |
 
 ## Where this is from
