@@ -52,6 +52,8 @@ export interface Move {
   loop?: boolean;
   /** Stays in the last position when it is over, instead of going back to rest. */
   stays?: boolean;
+  /** The moment from 0 to 1 at which it does what it is for: the hand is there. When it is over, without this. */
+  at?: number;
   /** Positions at moments from 0 to 1. Between them the figure moves softly. */
   frames: [at: number, pose: Pose][];
 }
@@ -72,6 +74,17 @@ export interface Puppet<Source = unknown> {
   blink?: Pose;
   /** How far two steps take it, in units. */
   stride?: number;
+  /** The same figure seen from the front and from behind. Without one, it is seen from the side it last looked to. */
+  sides?: { front?: Puppet<Source>; back?: Puppet<Source> };
+  /** Small movements by chance while nothing happens. */
+  idles?: Idles;
+}
+
+export interface Idles {
+  /** The names of moves. Never the same one twice in a row if there are others. */
+  moves: string[];
+  /** The shortest and the longest time between them, in milliseconds. */
+  every: [number, number];
 }
 
 /** A part in its place. x and y are the joint, measured from the ground between the feet. */
@@ -177,8 +190,19 @@ export function layOut(puppet: Puppet, pose: Pose): Laid[] {
     .map(({ laid }) => laid);
 }
 
-/** For tests: names of parts and drawings that a puppet uses but does not have. */
+/** For tests: names of parts, drawings and moves that a puppet uses but does not have. */
 export function missingIn(puppet: Puppet): string[] {
+  const { sides = {}, idles } = puppet;
+  return [
+    ...missingInOne(puppet),
+    ...(idles?.moves ?? []).filter((move) => !puppet.moves[move]).map((move) => `idles: no move ${move}`),
+    ...Object.entries(sides).flatMap(([side, other]) =>
+      other ? missingIn(other).map((problem) => `${side}: ${problem}`) : [],
+    ),
+  ];
+}
+
+function missingInOne(puppet: Puppet): string[] {
   const parts = new Map(puppet.parts.map((p) => [p.id, p]));
   const poses: [string, Pose][] = [
     ...Object.entries(puppet.moves).flatMap(([name, move]) =>

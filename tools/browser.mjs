@@ -223,6 +223,13 @@ export async function openGame(url, { width = 1920, height = 1080, stored = {} }
       await half?.();
       await mouse('mouseReleased', tx, ty);
     },
+    /** Keeps the button down at a place while something else happens. */
+    async hold(x, y, during) {
+      await mouse('mouseMoved', x, y);
+      await mouse('mousePressed', x, y);
+      await during();
+      await mouse('mouseReleased', x, y);
+    },
     async wheel(selector, deltaY) {
       const [x, y] = await findSpot(selector);
       await send('Input.dispatchMouseEvent', { type: 'mouseWheel', x, y, deltaX: 0, deltaY });

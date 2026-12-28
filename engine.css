@@ -71,6 +71,67 @@ button {
   outline-offset: 2px;
 }
 
+/* The last picture of the place that is being left. */
+.curtain {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* A click where nothing is. */
+.ring {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.ring::before {
+  content: "";
+  position: absolute;
+  inset: -14px;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+}
+
+.ring {
+  animation: ring 420ms ease-out forwards;
+}
+
+@keyframes ring {
+  from {
+    opacity: 0.7;
+    scale: 0.3;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+/* Words that somebody says to nobody. */
+.overhead {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.mutter {
+  position: absolute;
+  max-width: calc(420 * var(--u));
+  padding: 0 0.4em 0.3em;
+  color: var(--ink);
+  font-size: 0.8em;
+  text-align: center;
+  text-shadow:
+    0 0 0.15em #000,
+    0 0 0.3em #000,
+    0 0 0.6em #000;
+}
+
 /* Hotspots */
 
 .hotspot {
@@ -346,6 +407,37 @@ button {
   width: max(60px, calc(120 * var(--u)));
   background-size: 40%;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='none' stroke='%23e6dcc8' stroke-width='2.4'%3E%3Cpath d='M16 6v20M7 17l9 9 9-9'/%3E%3C/svg%3E");
+}
+
+/* Those whom the player can be. */
+.heroes {
+  position: absolute;
+  right: calc(24 * var(--u));
+  top: calc(90 * var(--u));
+  display: flex;
+  flex-direction: column;
+  gap: calc(12 * var(--u));
+  pointer-events: auto;
+}
+
+.heroes button {
+  box-sizing: border-box;
+  width: max(44px, calc(96 * var(--u)));
+  height: max(44px, calc(96 * var(--u)));
+  overflow: hidden;
+  background: var(--veil);
+  border: 2px solid rgb(230 220 200 / 25%);
+  border-radius: 50%;
+}
+
+.heroes button:hover {
+  border-color: rgb(240 200 130 / 70%);
+}
+
+.heroes img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 /* What the player is trying to do now. One line in the corner, above the place of what happens. */

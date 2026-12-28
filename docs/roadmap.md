@@ -25,19 +25,20 @@ The games wait until step 4 is done.
 
 ## 2. Places and people
 
-- [ ] What happens on entering and leaving, the first time and every time, and not when a save is opened
-- [ ] Places on the floor that do something when stepped on
-- [ ] Wide places, and a camera that follows, looks, comes nearer and shakes
-- [ ] Ways to go from one picture to another
-- [ ] Several heroes, each with a place and pockets
-- [ ] Somebody follows, steps aside or stands in the way
-- [ ] The hero walks while the button is held down, and looks again on arrival whether it is still so
-- [ ] Clocks that stand still while the game does
-- [ ] From [interface.md](interface.md): a click on nothing is answered, the name tells about the right button the first times, exits show their direction, slow loading tells how far it has come
-- [ ] Background life: small movements by chance, people who do their own things, somebody who mutters
-- [ ] People seen from the front and the back
-- [ ] Light that colours people by where they stand
-- [ ] A map to travel by, as an example
+- [x] What happens on entering and leaving, the first time and every time, and not when a save is opened
+- [x] Places on the floor that do something when stepped on
+- [x] Wide places, and a camera that follows, looks, comes nearer and shakes
+- [x] Ways to go from one picture to another
+- [x] Several heroes, each with a place and pockets
+- [x] Somebody follows, steps aside or stands in the way
+- [x] The hero walks while the button is held down, and looks again on arrival whether it is still so
+- [x] Clocks that stand still while the game does
+- [x] From [interface.md](interface.md): a click on nothing is answered, the name tells about the right button the first times, exits show their direction, slow loading tells how far it has come
+- [x] Background life: small movements by chance, people who do their own things, somebody who mutters
+- [x] People seen from the front and the back
+- [x] Light that colours people by where they stand
+- [x] Drawings of large square pixels stay sharp, for styles that need it
+- [x] A map to travel by, as an example
 
 ## 3. Talk, scenes, saves, sound, words, devices
 

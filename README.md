@@ -117,7 +117,32 @@ A game that has somebody to walk around in it gives four things more. The test y
 3. **Where they can go**: `floor` gives the outline of the ground, what stands on it, and how large somebody is near and far.
 4. **What stands in front**: `layers` of a picture, each with the height where it meets the ground.
 
+Everything else about figures is there for a game that wants it. The test world, `tests/room/world.ts` and `world-main.ts`, has a small example of each.
+
+| What                                                         | How                                              |
+| ------------------------------------------------------------ | ------------------------------------------------ |
+| Seen from the front and from behind                          | `sides` of a puppet                              |
+| Small movements by chance, so that nobody stands like a post | `idles` of a puppet or of somebody in the `cast` |
+| Somebody goes about, and says something to nobody            | `does` in the `cast`                             |
+| Somebody comes along with the hero                           | `follows` in the `cast`                          |
+| Somebody is walked around, or steps aside                    | `solid` and `yields` in the `cast`               |
+| The hand is stretched out before a thing is taken            | `move` of the `stand`, and `at` of the move      |
+| Shadow and light on those who stand in it                    | `lights` and `tint` of the `floor`               |
+
 A hotspot says with `stand` where something is done, and with `on` that it belongs to a figure. A line says with `mood`, `move` and `others` how everybody looks while it is spoken. Longer shows are cues, with `move`, `walk` and `glide`.
+
+### Places
+
+| What                                              | How                                                                                    |
+| ------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Something happens on coming and going             | `places` of the game: `before`, `first`, `enter`, `leave`                              |
+| Something happens where the hero steps            | `regions` of the game                                                                  |
+| Something happens by itself after a while         | `clocks` of the game                                                                   |
+| The player can be several people                  | `heroes` of the game, `portraits` in `Presentation`                                    |
+| A place is larger than the screen                 | `size` of the picture. `speed` of a layer, for what is far away or close               |
+| The camera comes nearer, looks away or shakes     | `camera` in `Presentation` for as long as a state lasts, `camera` of a cue for a while |
+| One picture gives way to another in a certain way | `passing` in `Presentation`                                                            |
+| A map to travel by                                | A place like any other. Its hotspots are there `when` the place has been `seen`        |
 
 ## What is where
 
@@ -126,7 +151,7 @@ A hotspot says with `stand` where something is done, and with `on` that it belon
 | `core/`               | Rules, saves, settings, hints, walking and the joints of figures. No screen                     |
 | `view/`               | Picture, figures, hotspots, texts, cursor, panels and sound                                     |
 | `play.ts`             | Puts the two together and runs the game                                                         |
-| `tests/`              | Tests, the test room, the test yard and the test workshop                                       |
+| `tests/`              | Tests, the test room, the yard, the workshop and the world                                      |
 | `tools/`              | Plays a game in Chrome with a real mouse, checks the engine in the test room and counts flashes |
 | `docs/game-design.md` | Design rules for any point-and-click adventure                                                  |
 
@@ -147,7 +172,7 @@ npm install
 npm run dev
 ```
 
-`npm run dev` opens the test room. The test yard, where somebody walks, is at `/tests/room/yard.html`, and the workshop, with everything that can be done with things, at `/tests/room/workshop.html`. `npm run check` checks types, lint and tests. `npm run check:browser` checks the engine in the test room with a real mouse and keyboard, in Chrome without a window. Set `CHROME` if Chrome is somewhere else than in its usual place. On a computer without a graphics card `SLOW=4 AT_ONCE=4` gives the checks more time and runs four of them at once.
+`npm run dev` opens the test room. The test yard, where somebody walks, is at `/tests/room/yard.html`, the test world, with large places and people who live in them, at `/tests/room/world.html`, and the workshop, with everything that can be done with things, at `/tests/room/workshop.html`. `npm run check` checks types, lint and tests. `npm run check:browser` checks the engine in the test room with a real mouse and keyboard, in Chrome without a window. Set `CHROME` if Chrome is somewhere else than in its usual place. On a computer without a graphics card `SLOW=4 AT_ONCE=4` gives the checks more time and runs four of them at once.
 
 In a game that has the engine as a submodule, all of these except `npm install` work in `src/engine` as well. They use the packages of the game.
 

@@ -1,25 +1,43 @@
 import { type HintEntry, hintEntries } from './core/hints';
 import {
   canCombine,
+  heroesFor,
   hotspotsFor,
   newGame,
   perform,
   possibleActions,
+  regionsFor,
   talkOptions,
   triedOptions,
   verbsFor,
 } from './core/rules';
 import { type SaveSlot, type SaveStore, saveSlot } from './core/save';
 import { loadSettings, type Settings, storeSettings } from './core/settings';
-import type { Action, Effect, Flags, GameDef, GameState, HotspotDef, Line, Text } from './core/types';
-import { type Floor, onFloor, type Spot } from './core/walk';
+import type {
+  Action,
+  Effect,
+  Faces,
+  Flags,
+  GameDef,
+  GameState,
+  HotspotDef,
+  Line,
+  RegionDef,
+  Text,
+} from './core/types';
+import { alongAll, type Floor, nearest, onFloor, type Spot, within } from './core/walk';
+import type { Camera, Shot } from './view/camera';
 import { Captions, SAME_CLICK } from './view/captions';
+import { Clocks } from './view/clocks';
 import { ContainerBox } from './view/container-box';
 import { Cursor } from './view/cursor';
+import { Curtain, type Passing } from './view/curtain';
 import { el, spoken } from './view/dom';
 import { type Cast, type DrawnPuppet, type Figures, type Glide, speakingTime } from './view/figures';
+import { HeroesBar } from './view/heroes-bar';
 import { boundsOf, HotspotLayer, type PointedAt } from './view/hotspots';
-import { carriedItems, type Icon, InventoryBar } from './view/inventory-bar';
+import { type CarriedItem, carriedItems, type Icon, InventoryBar } from './view/inventory-bar';
+import { Overhead } from './view/overhead';
 import { Panels } from './view/panel';
 import { createPictureGame, type Look, type Picture, type PictureScene } from './view/picture';
 import { settingsForm } from './view/settings-form';
@@ -34,10 +52,12 @@ export interface Stage<F extends Flags> {
   picture: PictureScene;
   /** Everybody who can move. */
   figures: Figures;
+  /** Looks somewhere, comes nearer, shakes. After the show it goes back to the hero by itself. */
+  camera: Camera;
   /** Starts a move of a figure and waits until it is over, unless the player has clicked to skip. */
   move: (figure: string, name: string) => Promise<void>;
   /** Somebody walks somewhere. A click takes them there at once. */
-  walk: (figure: string, to: Spot, faces?: 'left' | 'right') => Promise<void>;
+  walk: (figure: string, to: Spot, faces?: Faces) => Promise<void>;
   /** Somebody moves without minding the floor: climbs, jumps, falls or leaves. A click takes them there at once. */
   glide: (figure: string, to: Spot, how: Glide) => Promise<void>;
   sound: SoundDesk;
@@ -110,6 +130,10 @@ export interface Presentation<F extends Flags> {
   follow?: (state: Readonly<GameState<F>>) => void;
   /** How many milliseconds a new place takes to come out of the dark. Normally only a moment. */
   arrival?: (from: Readonly<GameState<F>>, to: Readonly<GameState<F>>) => number | undefined;
+  /** How one place gives way to another. Through a short darkness without this. `arrival` gives the time. */
+  passing?: (from: Readonly<GameState<F>>, to: Readonly<GameState<F>>) => Passing | undefined;
+  /** From where and how near a place is seen. What is left out follows the hero in a wide place. */
+  camera?: (state: Readonly<GameState<F>>) => Shot | undefined;
   journal?: (state: Readonly<GameState<F>>) => JournalPage;
   /** What this game calls its journal. Used on the button and as the name of the panel. */
   journalTitle?: string;
@@ -121,8 +145,13 @@ export interface Presentation<F extends Flags> {
    */
   goals?: (state: Readonly<GameState<F>>) => Goal[];
   goalsTitle?: string;
-  /** The figure that the player moves. It also says the lines that have no speaker. */
-  hero?: string;
+  /**
+   * The figure that the player moves. It also says the lines that have no speaker. In a game with several `heroes` it is
+   * the figure with the name of the one who the player is.
+   */
+  hero?: Text<F>;
+  /** Pictures of the heroes, for the buttons with which the player becomes another one. */
+  portraits?: Record<string, Icon<F>>;
   /**
    * Who is where. Somebody who has walked stays there until this gives them another place than before. `from` is the
    * view from which the player came into this one.
@@ -156,6 +185,12 @@ export const OPEN_JOURNAL = 'journal';
 const CUE_BEGINS = 700;
 /** Milliseconds in which a line that matters can not be clicked away, so that nobody loses it before seeing it. */
 const SEEN = 900;
+/** How long the camera takes back to the hero when something has been shown. */
+const CAMERA = 420;
+/** How long another place takes to come, when it does not come out of the dark. */
+const PASSES = 480;
+/** How many times the name also tells that the right button does something. */
+const RIGHT = 4;
 /** How many times the cursor also says in words that a click moves the text on. */
 const TOLD = 5;
 /** An action with this name is offered as a button that leaves a close-up. */
@@ -188,6 +223,8 @@ export async function play<F extends Flags>(
 interface Way {
   hotspot?: string;
   verb?: string;
+  /** Goes on there after something on the way. */
+  again?: () => void;
 }
 
 class Player<F extends Flags> implements Running<F> {
@@ -214,6 +251,21 @@ class Player<F extends Flags> implements Running<F> {
   /** The player uses the keyboard now, and not the mouse. */
   private byKeyboard = false;
   private readonly verbBar?: VerbBar;
+  private readonly heroes: HeroesBar;
+  private readonly curtain: Curtain;
+  private readonly overhead: Overhead;
+  private readonly clocks: Clocks<F>;
+  /** Those who stand still because of the player. */
+  private readonly attended: { pointed?: string; sought?: string } = {};
+  /** Parts of the ground on which the hero stands. */
+  private readonly inside = new Set<string>();
+  /** Where the hero was in the last frame. */
+  private trod?: Spot;
+  /** Where the heroes were when the player became somebody else. */
+  private readonly left = new Map<string, Spot & { view: string; faces: Faces }>();
+  /** Ends what the hero does with the hands before the thing happens. */
+  private reached?: () => void;
+  private rightTold = 0;
   private readonly backButton: HTMLButtonElement;
   private readonly lookButton: HTMLButtonElement;
   /** Only text: the whole list is behind the button of the journal. */
@@ -227,7 +279,7 @@ class Player<F extends Flags> implements Running<F> {
   private moved = 0;
   private deaf = 0;
   /** When the last show ended and answers could be given. */
-  private free = 0;
+  private ended = 0;
   /** The last click or key of the player during a show, also one that did nothing. A key has no place. */
   private pressed: { time: number; at?: Point } = { time: 0 };
   private told = 0;
@@ -259,6 +311,7 @@ class Player<F extends Flags> implements Running<F> {
       choose: (id, at) => this.choose(id, at),
       other: (id, at) => this.askWhat(id, at),
       miss: (x, y) => this.stroll(x, y),
+      drive: (x, y) => this.drive(x, y),
       figure: (id) => this.picture.figures.placeOf(id),
       point: (spot) => this.pointAt(spot),
     });
@@ -328,6 +381,16 @@ class Player<F extends Flags> implements Running<F> {
         },
       });
     }
+    this.heroes = new HeroesBar({ become: (hero) => this.become(hero), point }, (name) =>
+      fill(words.become, { name }),
+    );
+    this.curtain = new Curtain(picture, canvas);
+    this.clocks = new Clocks(def);
+    this.overhead = new Overhead((id) => {
+      const at = picture.figures.placeOf(id);
+      return at && this.toPixels({ x: at.x, y: at.y - at.tall * 1.04 });
+    });
+    picture.figures.mutter = (id, text) => this.overhead.say(id, text, speakingTime(text) + 1600);
     this.backButton = this.hudButton(words.back, 'back', () => this.act({ type: 'do', name: BACK }));
     this.lookButton = this.hudButton('', 'look', () => this.nextArt());
     this.hud.append(
@@ -349,10 +412,13 @@ class Player<F extends Flags> implements Running<F> {
         this.hudButton(words.settingsButton, 'settings', () => this.openSettings()),
       ),
       this.lookButton,
+      ...(def.heroes ? [this.heroes.root] : []),
       ...(show.goals ? [this.goalLine] : []),
     );
     this.stage.append(
       canvas,
+      this.curtain.root,
+      this.overhead.root,
       this.hotspots.root as unknown as HTMLElement,
       this.hud,
       this.shield,
@@ -375,6 +441,11 @@ class Player<F extends Flags> implements Running<F> {
     this.fit();
     this.applySettings();
     this.lookButton.hidden = show.arts.length < 2;
+    picture.camera.target = () => {
+      const at = this.hero === undefined ? undefined : picture.figures.placeOf(this.hero);
+      return at && { x: at.x, y: at.y - at.tall * 0.6 };
+    };
+    picture.onFrame = (ms) => this.live(ms);
     this.openTitle();
   }
 
@@ -390,7 +461,108 @@ class Player<F extends Flags> implements Running<F> {
   }
 
   hurry(): void {
-    if (this.way && this.show.hero) this.picture.figures.hurry(this.show.hero);
+    const { hero, way } = this;
+    if (!way || hero === undefined) return;
+    if (this.reached) {
+      this.reached();
+      return;
+    }
+    // Nobody jumps over a place where something happens.
+    const { figures } = this.picture;
+    const met = this.firstOn(figures.ahead(hero));
+    if (!met) figures.hurry(hero);
+    else {
+      figures.place(hero, met.spot);
+      this.tread(met.region, way);
+    }
+  }
+
+  /** The figure of the player. */
+  private get hero(): string | undefined {
+    const { hero } = this.show;
+    return (typeof hero === 'function' ? hero(this.shown) : hero) ?? this.shown.hero ?? undefined;
+  }
+
+  /** Nothing is being shown or chosen, and no page is open. The world lives its own life. */
+  private get free(): boolean {
+    const { state } = this;
+    return this.started && !this.working && !this.panels.open && !state.talk && state.box === null;
+  }
+
+  /** What goes on in every frame. */
+  private live(ms: number): void {
+    const { picture, hotspots, free } = this;
+    const { figures, camera } = picture;
+    figures.free = free;
+    hotspots.look(camera.box);
+    if (!figures.empty) hotspots.follow();
+    this.overhead.step(this.panels.open ? 0 : ms);
+    if (!free) return;
+    this.feelGround();
+    if (this.walking || this.working || this.menu.open || this.captions.reading) return;
+    const clock = this.clocks.step(this.state, ms);
+    if (clock !== undefined) this.act({ type: 'tick', clock });
+  }
+
+  /** Finds out where the hero has stepped. Only what the player has walked to counts. */
+  private feelGround(): void {
+    const { way, hero } = this;
+    const regions = regionsFor(this.def, this.state);
+    if (regions.length === 0 && this.inside.size === 0) return;
+    const { figures } = this.picture;
+    const now = hero === undefined ? undefined : figures.placeOf(hero);
+    const before = this.trod;
+    this.trod = now && { x: now.x, y: now.y };
+    // On a slow computer the hero comes far between two frames, but not over anything narrow without stepping on it.
+    const met = way && before && now ? this.firstOn(alongAll(before, [now])) : undefined;
+    if (way && met && hero !== undefined) {
+      figures.place(hero, met.spot);
+      this.trod = met.spot;
+      this.tread(met.region, way);
+      return;
+    }
+    for (const region of regions) {
+      const on = now !== undefined && within(region.area, now);
+      if (on === this.inside.has(region.id)) continue;
+      if (way) {
+        this.tread(region, way, !on);
+        return;
+      }
+      if (on) this.inside.add(region.id);
+      else this.inside.delete(region.id);
+    }
+    for (const id of this.inside) if (!regions.some((region) => region.id === id)) this.inside.delete(id);
+  }
+
+  /** The first place on a way where something happens. */
+  private firstOn(spots: Spot[]): { spot: Spot; region: RegionDef<F> } | undefined {
+    const regions = regionsFor(this.def, this.state).filter(({ id, on }) => on && !this.inside.has(id));
+    if (regions.length === 0) return undefined;
+    for (const spot of spots) {
+      const region = regions.find(({ area }) => within(area, spot));
+      if (region) return { spot, region };
+    }
+    return undefined;
+  }
+
+  /** Steps on a part of the ground or off it. */
+  private async tread(region: RegionDef<F>, way: Way, off = false): Promise<void> {
+    if (off) this.inside.delete(region.id);
+    else this.inside.add(region.id);
+    if (off ? !region.off : !region.on) return;
+    const { view } = this.state;
+    await this.act({ type: 'step', region: region.id, ...(off ? { off } : {}) });
+    // Whoever comes away from the ground here is there no more.
+    if (region.passes && this.state.view === view && this.free) way.again?.();
+  }
+
+  private async become(hero: string): Promise<void> {
+    if (this.working || !this.started) return;
+    const { hero: figure } = this;
+    const at = figure === undefined ? undefined : this.picture.figures.placeOf(figure);
+    if (figure !== undefined && at)
+      this.left.set(figure, { x: at.x, y: at.y, faces: at.faces, view: this.state.view });
+    await this.act({ type: 'become', hero });
   }
 
   async act(action: Action): Promise<void> {
@@ -414,11 +586,13 @@ class Player<F extends Flags> implements Running<F> {
         else if (effect.type === 'say') await this.sayLine(effect.line, last && !state.talk);
         else await this.playCue(effect.name);
       }
+      const { camera } = this.picture;
+      if (camera.held) await camera.release(CAMERA);
       // The second half of a double click must not reach the picture and wipe out the last line.
       await pause(Math.max(this.moved + SAME_CLICK, this.stays) - performance.now());
     } finally {
       this.shown = state;
-      this.free = performance.now();
+      this.ended = performance.now();
       this.setBusy(false);
       this.refresh();
     }
@@ -435,14 +609,24 @@ class Player<F extends Flags> implements Running<F> {
       await Promise.all([this.picture.show(next, 220), this.arrange(state, 220, false)]);
       return;
     }
-    if (before.view !== state.view) this.from = before.view;
-    // Moving somewhere else: through a short darkness.
-    await this.picture.darken(1, 140);
-    await this.fetch(state);
-    this.show.follow?.(state);
-    await this.picture.show(next, 0);
-    await this.arrange(state, 0, before.view !== state.view);
-    await this.picture.darken(0, this.show.arrival?.(before, state) ?? 220);
+    // Somebody else has been there all the time, and has not come from anywhere.
+    if (before.hero !== state.hero) this.from = undefined;
+    else if (before.view !== state.view) this.from = before.view;
+    this.inside.clear();
+    this.trod = undefined;
+    this.overhead.clear();
+    const passing = this.show.passing?.(before, state) ?? 'dark';
+    const ms = this.show.arrival?.(before, state) ?? (passing === 'dark' ? 220 : PASSES);
+    // What lets the old place be seen while the new one comes has to have the new one first.
+    if (passing !== 'dark') await this.fetch(state);
+    this.skip = () => this.curtain.hurry();
+    await this.curtain.pass(passing, ms, async () => {
+      if (passing === 'dark') await this.fetch(state);
+      this.show.follow?.(state);
+      await this.picture.show(next, 0);
+      await this.arrange(state, 0, before.view !== state.view);
+    });
+    this.skip = undefined;
   }
 
   /** Gives the figures the drawings that have been loaded by now. */
@@ -455,14 +639,30 @@ class Player<F extends Flags> implements Running<F> {
 
   /** Waits in the dark until the pictures of a new place are here. Normally they were loaded long ago. */
   private async fetch(state: GameState<F>): Promise<void> {
-    const slow = window.setTimeout(() => this.cursor.wait(this.words.loading), 400);
+    const { words } = this;
+    let part = 0;
+    let waiting = false;
+    const tell = () => {
+      if (waiting)
+        this.cursor.wait(
+          part > 0 ? fill(words.loadingPart, { part: Math.round(part * 100) }) : words.loading,
+        );
+    };
+    const slow = window.setTimeout(() => {
+      waiting = true;
+      tell();
+    }, 400);
     for (let tries = 1; ; tries++) {
       try {
-        await this.art.load(state, () => {});
+        await this.art.load(state, (now) => {
+          part = now;
+          tell();
+        });
         break;
       } catch (error) {
         console.warn('The pictures could not be loaded', error);
-        this.cursor.wait(this.words.slowLoading);
+        waiting = false;
+        this.cursor.wait(words.slowLoading);
         await pause(Math.min(tries * 2000, 10_000));
       }
     }
@@ -473,10 +673,21 @@ class Player<F extends Flags> implements Running<F> {
 
   /** Puts everybody in the places that a state gives them. */
   private async arrange(state: GameState<F>, ms: number, cut: boolean): Promise<void> {
-    if (!this.show.cast) return;
-    const { figures } = this.picture;
-    figures.floor = this.show.floor?.(state);
-    await figures.cast(this.show.cast(state, this.from), ms, cut);
+    const { figures, camera } = this.picture;
+    camera.wish = this.show.camera?.(state);
+    if (this.show.cast) {
+      figures.floor = this.show.floor?.(state);
+      const all = figures.cast(this.show.cast(state, this.from), ms, cut);
+      const { hero } = this;
+      const left = hero === undefined ? undefined : this.left.get(hero);
+      if (hero !== undefined && left) {
+        this.left.delete(hero);
+        if (cut && left.view === state.view) figures.place(hero, left, left.faces);
+      }
+      if (!cut) await all;
+    }
+    if (cut) camera.cut();
+    this.hotspots.look(camera.box);
     this.hotspots.follow();
   }
 
@@ -484,7 +695,7 @@ class Player<F extends Flags> implements Running<F> {
   private express(line: Line): string | undefined {
     const { figures } = this.picture;
     if (!this.show.cast || line.apart) return undefined;
-    const speaker = line.speaker === undefined ? this.show.hero : figures.speaker(line.speaker);
+    const speaker = line.speaker === undefined ? this.hero : figures.speaker(line.speaker);
     for (const [id, mood] of Object.entries(line.others ?? {})) figures.mood(id, mood);
     if (speaker === undefined) return undefined;
     if (line.mood !== undefined) figures.mood(speaker, line.mood);
@@ -543,6 +754,7 @@ class Player<F extends Flags> implements Running<F> {
     await cue({
       picture: this.picture,
       figures,
+      camera: this.picture.camera,
       move: (figure, move) => this.wait(figures.play(figure, move)),
       walk: (figure, to, faces) => arrive(figure, figures.walk(figure, to, faces)),
       glide: (figure, to, how) => arrive(figure, figures.glide(figure, to, how)),
@@ -609,20 +821,44 @@ class Player<F extends Flags> implements Running<F> {
   }
 
   /** The words beside the cursor: what a click would do. */
+  /** Somebody who goes about stands still while the hero comes to them, or the player is about to click them. */
+  private attend(why: 'pointed' | 'sought', on?: string): void {
+    const before = this.attended[why];
+    this.attended[why] = on;
+    const { figures } = this.picture;
+    for (const id of new Set([before, on]))
+      if (id !== undefined && id !== this.hero) figures.wait(id, Object.values(this.attended).includes(id));
+  }
+
   private pointAt(spot: PointedAt | undefined): void {
+    this.attend('pointed', spot && this.hotspot(spot.id)?.on);
+    this.picture.camera.glance(spot?.keyboard ? spot : undefined);
     if (!spot) {
       this.cursor.set('idle');
       return;
     }
     const { held } = this.inventory;
     const verb = this.verbOf(this.verbBar?.taken);
-    const on = spot.label;
-    const words = this.hotspot(spot.id)?.person ? this.words.giveTo : this.words.useOn;
+    const hotspot = this.hotspot(spot.id);
+    const words = hotspot?.person ? this.words.giveTo : this.words.useOn;
+    // Players forget the right button, so the name tells about it the first times.
+    const other = !held && !verb && !spot.keyboard && hotspot && this.rightDoes(hotspot);
+    const on = other ? fill(this.words.alsoRight, { on: spot.label, verb: other }) : spot.label;
     this.cursor.set(
       held || verb ? 'act' : spot.kind,
       held ? fill(words, { item: held.name, on }) : verb ? fill(this.words.verbOn, { verb, on }) : on,
       spot.keyboard ? this.toPixels(spot) : undefined,
+      spot.way,
     );
+  }
+
+  /** What the right button does here, if the player has not been told often enough. */
+  private rightDoes(hotspot: HotspotDef<F>): string | undefined {
+    if ((this.show.verbs ?? 'button') !== 'button' || this.rightTold >= RIGHT) return undefined;
+    const [first] = verbsFor(this.def, this.state, hotspot);
+    if (!first) return undefined;
+    this.rightTold++;
+    return this.verbOf(first.verb);
   }
 
   /**
@@ -631,7 +867,7 @@ class Player<F extends Flags> implements Running<F> {
    */
   private hurried(at: Point): boolean {
     const { time, at: before } = this.pressed;
-    if (performance.now() > this.free + SAME_CLICK || time < this.free - 2 * SAME_CLICK) return false;
+    if (performance.now() > this.ended + SAME_CLICK || time < this.ended - 2 * SAME_CLICK) return false;
     if (!before || this.byKeyboard) return !before && this.byKeyboard;
     return Math.hypot(at.x - before.x, at.y - before.y) < 40;
   }
@@ -650,6 +886,7 @@ class Player<F extends Flags> implements Running<F> {
   /** The right button on a place. */
   private askWhat(id: string, at: Point): void {
     if (this.working || !this.started) return;
+    this.rightTold = RIGHT;
     const hotspot = this.hotspot(id);
     if (this.inventory.held || this.verbBar?.taken) this.emptyHand();
     else if (hotspot) this.ask(hotspot, at, false);
@@ -694,7 +931,7 @@ class Player<F extends Flags> implements Running<F> {
   }
 
   /** The hero goes to a hotspot and does something there. A second click takes them there at once. */
-  private async approach(id: string, verb?: string): Promise<void> {
+  private async approach(id: string, verb?: string, kept?: CarriedItem): Promise<void> {
     if (this.working || !this.started) return;
     const hotspot = this.hotspot(id);
     if (!hotspot) return;
@@ -702,7 +939,7 @@ class Player<F extends Flags> implements Running<F> {
       this.hurry();
       return;
     }
-    const held = this.inventory.held;
+    const held = kept ?? this.inventory.held;
     this.inventory.hold(undefined);
     if (verb === 'look') {
       // One sees from afar.
@@ -711,24 +948,52 @@ class Player<F extends Flags> implements Running<F> {
       await this.act({ type: 'verb', verb, hotspot: id });
       return;
     }
-    if (!(await this.walkTo(hotspot, verb))) return;
+    const { on } = hotspot;
+    // Somebody who does things by themselves waits for the hero.
+    this.attend('sought', on);
+    const way: Way = { hotspot: id, verb, again: () => this.approach(id, verb, held) };
+    const arrived = (await this.walkTo(hotspot, way)) && (await this.reach(hotspot, way));
+    if (this.attended.sought === on) this.attend('sought');
+    // Something may have happened on the way.
+    if (!arrived || this.working || !this.hotspot(id)) return;
+    if (held && !this.state.items.includes(held.id)) return;
     if (held) await this.act({ type: 'use', item: held.id, hotspot: id });
     else await this.act(verb ? { type: 'verb', verb, hotspot: id } : { type: 'click', hotspot: id });
   }
 
   /** True when the hero is where something is done, or when there is nobody who walks. */
-  private async walkTo(hotspot: HotspotDef<F>, verb?: string): Promise<boolean> {
-    const { hero } = this.show;
+  private async walkTo(hotspot: HotspotDef<F>, way: Way): Promise<boolean> {
+    const { hero } = this;
     const { figures } = this.picture;
-    const { id, stand, on } = hotspot;
+    const { stand, on } = hotspot;
     if (hero === undefined || !figures.has(hero) || on === hero) return true;
-    const arrived = !stand || !figures.floor || (await this.go(stand, { hotspot: id, verb }));
+    const arrived = !stand || !figures.floor || (await this.go(stand, way));
     if (arrived) this.faceTo(hotspot);
     return arrived;
   }
 
+  /** The hero stretches out a hand, or whatever the thing needs. False if something else came between. */
+  private async reach({ stand }: HotspotDef<F>, way: Way): Promise<boolean> {
+    const { hero } = this;
+    const { figures } = this.picture;
+    if (!stand?.move || hero === undefined || !figures.has(hero)) return true;
+    figures.play(hero, stand.move);
+    this.way = way;
+    await new Promise<void>((done) => {
+      const timer = window.setTimeout(done, figures.touch(hero, stand.move as string));
+      this.reached = () => {
+        window.clearTimeout(timer);
+        done();
+      };
+    });
+    this.reached = undefined;
+    const still = this.way === way;
+    if (still) this.way = undefined;
+    return still;
+  }
+
   private faceTo({ stand, on, area }: HotspotDef<F>): void {
-    const { hero } = this.show;
+    const { hero } = this;
     const { figures } = this.picture;
     if (hero === undefined || !figures.has(hero) || on === hero) return;
     const place = on === undefined ? undefined : figures.placeOf(on);
@@ -745,18 +1010,46 @@ class Player<F extends Flags> implements Running<F> {
       return;
     }
     const { floor } = this.picture.figures;
-    const onIt = floor !== undefined && onFloor(floor, { x, y });
+    const onIt = floor !== undefined && this.hero !== undefined && onFloor(floor, { x, y });
     if (this.way && (this.way.hotspot !== undefined || !onIt)) this.hurry();
-    else if (onIt && !this.state.talk) await this.go({ x, y }, {});
+    else if (onIt && !this.state.talk) await this.go({ x, y }, this.wayTo({ x, y }));
+    else {
+      const at = this.toPixels({ x, y });
+      const { left, top } = this.stage.getBoundingClientRect();
+      this.cursor.ring(left + at.x, top + at.y);
+    }
   }
 
-  private async go(to: Spot, way: Way): Promise<boolean> {
-    const { hero } = this.show;
+  private wayTo(to: Spot): Way {
+    return { again: () => this.go(to, this.wayTo(to)) };
+  }
+
+  /** The button is held down on the ground: the hero goes after the pointer. */
+  private drive(x: number, y: number): void {
+    const { floor } = this.picture.figures;
+    if (!this.free || !floor || this.hero === undefined) return;
+    const to = nearest(floor, { x, y });
+    const at = this.picture.figures.placeOf(this.hero);
+    // The further away the pointer is, the more hurry there is.
+    const hurry = Math.min(Math.max((at ? Math.hypot(at.x - x, at.y - y) : 0) / 350, 1), 2);
+    this.go(to, this.wayTo(to), this.picture.figures.paceOf(this.hero) * hurry);
+  }
+
+  private async go(to: Spot, way: Way, pace?: number): Promise<boolean> {
+    const { hero } = this;
     if (hero === undefined) return true;
-    this.stopWalking();
+    const { figures } = this.picture;
+    // Walking on somewhere else is one walk, so the old one is not stopped first.
+    this.reached?.();
+    this.picture.camera.glance();
     this.quiet();
     this.way = way;
-    const arrived = await this.picture.figures.walk(hero, to);
+    const met = this.picture.calm ? this.firstOn(figures.plan(hero, to)) : undefined;
+    const arrived = await figures.walk(hero, met?.spot ?? to, undefined, pace);
+    if (met && this.way === way) {
+      this.tread(met.region, way);
+      return false;
+    }
     // Somebody who has been sent somewhere else on the way has a new goal by now.
     if (this.way === way) this.way = undefined;
     this.hotspots.follow();
@@ -764,9 +1057,10 @@ class Player<F extends Flags> implements Running<F> {
   }
 
   private stopWalking(): void {
-    if (!this.way || this.show.hero === undefined) return;
+    if (!this.way || this.hero === undefined) return;
     this.way = undefined;
-    this.picture.figures.stop(this.show.hero);
+    this.reached?.();
+    this.picture.figures.stop(this.hero);
   }
 
   // Screen
@@ -789,7 +1083,7 @@ class Player<F extends Flags> implements Running<F> {
       talkOptions(this.def, state).map((o) => o.text),
       (option) => {
         // Somebody who hurries the text on with many clicks must not give an answer that they have not seen.
-        if (performance.now() < this.free + SAME_CLICK) return;
+        if (performance.now() < this.ended + SAME_CLICK) return;
         this.captions.choose([], () => {});
         this.act({ type: 'choose', option });
       },
@@ -819,6 +1113,7 @@ class Player<F extends Flags> implements Running<F> {
     this.backButton.hidden = !possibleActions(this.def, state).some(
       (a) => a.type === 'do' && a.name === BACK,
     );
+    this.heroes.render(this.heroChoices(state));
     const goal = this.show.goals?.(state).find((g) => !g.done)?.text;
     if (goal !== undefined && goal !== this.goalLine.textContent) {
       this.goalLine.textContent = goal;
@@ -828,6 +1123,20 @@ class Player<F extends Flags> implements Running<F> {
       this.goalLine.classList.add('new');
     }
     this.goalLine.hidden = goal === undefined;
+  }
+
+  /** The others whom the player can become. */
+  private heroChoices(state: GameState<F>): { id: string; name: string; icon?: string }[] {
+    if (state.talk || state.box !== null) return [];
+    return heroesFor(this.def, state).map((id) => {
+      const name = this.def.heroes?.[id]?.name ?? id;
+      const icon = this.show.portraits?.[id];
+      return {
+        id,
+        name: typeof name === 'function' ? name(state) : name,
+        icon: typeof icon === 'function' ? icon(state) : icon,
+      };
+    });
   }
 
   private hudButton(label: string, name: string, click: () => void): HTMLButtonElement {
@@ -857,12 +1166,19 @@ class Player<F extends Flags> implements Running<F> {
     document.documentElement.style.setProperty('--u', `${box.unit}px`);
   }
 
+  /** From a place in the picture to a place on the stage. */
   private toPixels(point: { x: number; y: number }): { x: number; y: number } {
-    const { unit } = fitStage(window.innerWidth, window.innerHeight);
-    return { x: point.x * unit, y: point.y * unit };
+    const { width, height } = fitStage(window.innerWidth, window.innerHeight);
+    const { x, y, w, h } = this.picture.camera.box;
+    return { x: ((point.x - x) / w) * width, y: ((point.y - y) / h) * height };
   }
 
   private look(event: PointerEvent): void {
+    // Over a button at the edge the player wants the button, and not what is beyond the edge.
+    const free = event.target instanceof Element && event.target.closest('.hotspots, .canvas') !== null;
+    const { left, width } = this.stage.getBoundingClientRect();
+    this.picture.camera.pointer =
+      free && event.pointerType !== 'touch' ? (event.clientX - left) / width : undefined;
     if (this.settings.stillCamera) return;
     this.picture.panTo(
       (event.clientX / window.innerWidth - 0.5) * 2,
@@ -894,6 +1210,11 @@ class Player<F extends Flags> implements Running<F> {
     } else if (key === 'h' || key === 'H') this.reveal();
     else if (key === 'j' || key === 'J') this.openJournal();
     else if (key === 'l' || key === 'L') this.nextArt();
+    else if (this.def.heroes && /^[1-9]$/.test(key)) {
+      const hero = Object.keys(this.def.heroes)[Number(key) - 1];
+      if (hero !== undefined && heroesFor(this.def, this.state).includes(hero) && !this.state.talk)
+        this.become(hero);
+    }
   }
 
   // Settings and art
@@ -1035,6 +1356,7 @@ class Player<F extends Flags> implements Running<F> {
 
   private start(saved: GameState<F> | undefined): void {
     this.started = true;
+    this.clocks.clear();
     this.hud.hidden = false;
     this.art.ahead?.().catch((error) => console.warn('Not loaded ahead of time', error));
     if (saved) {

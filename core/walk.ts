@@ -1,11 +1,13 @@
 /** Where somebody can walk in a room, and how. Plain geometry in stage units, no screen. */
 
+import type { Area } from './types';
+
 export interface Spot {
   x: number;
   y: number;
 }
 
-type Corner = [number, number];
+export type Corner = [number, number];
 
 export interface Floor {
   /** The outline of the ground on which feet can be. */
@@ -15,6 +17,10 @@ export interface Floor {
   /** How large a figure is at two heights of the picture. Between and beyond them the size follows evenly. */
   far?: { y: number; scale: number };
   near?: { y: number; scale: number };
+  /** Light that colours whoever stands in it. */
+  lights?: { area: Corner[]; tint: number }[];
+  /** The colour that the light of the room gives to everybody. White without this. */
+  tint?: number;
 }
 
 /** How far a path stays from a corner, so that it never runs along the very edge. */
@@ -41,7 +47,7 @@ export function nearest(floor: Floor, spot: Spot): Spot {
     const on = closestOn(a, b, spot);
     // The edge itself belongs to nobody, so a step is taken to the side on which the floor is.
     const beside = besides(a, b, on).filter((place) => onFloor(floor, place));
-    for (const place of beside.length > 0 ? beside : around(on).filter((at) => onFloor(floor, at))) {
+    for (const place of beside.length > 0 ? beside : besideAll(on).filter((at) => onFloor(floor, at))) {
       const far = distance(place, spot);
       if (far < shortest) {
         best = place;
@@ -58,8 +64,11 @@ export function nearest(floor: Floor, spot: Spot): Spot {
  * must never stop at a drawing mistake.
  */
 export function pathOn(floor: Floor, from: Spot, to: Spot): Spot[] {
-  const start = nearest(floor, from);
   const end = nearest(floor, to);
+  return wayOn(floor, nearest(floor, from), end) ?? [end];
+}
+
+function wayOn(floor: Floor, start: Spot, end: Spot): Spot[] | undefined {
   if (sees(floor, start, end)) return [end];
   const spots = [start, end, ...corners(floor)];
   const lengths = spots.map(() => Number.POSITIVE_INFINITY);
@@ -78,10 +87,20 @@ export function pathOn(floor: Floor, from: Spot, to: Spot): Spot[] {
       }
     }
   }
-  if (before[1] === -1) return [end];
+  if (before[1] === -1) return undefined;
   const path: Spot[] = [];
   for (let at = 1; at > 0; at = before[at] as number) path.unshift(spots[at] as Spot);
   return path;
+}
+
+/** Places along a path, close to each other, for finding out what somebody walks over. */
+export function alongAll(from: Spot, path: Spot[], every = 12): Spot[] {
+  const length = lengthOf(from, path);
+  const steps = Math.max(Math.ceil(length / every), 1);
+  return Array.from({ length: steps }, (_, i) => {
+    const { x, y } = alongPath(from, path, ((i + 1) / steps) * length);
+    return { x, y };
+  });
 }
 
 export const distance = (a: Spot, b: Spot): number => Math.hypot(a.x - b.x, a.y - b.y);
@@ -91,22 +110,48 @@ export function lengthOf(from: Spot, path: Spot[]): number {
 }
 
 /** Where somebody is after walking so far along a path. */
-export function alongPath(from: Spot, path: Spot[], walked: number): Spot & { dx: number } {
+export function alongPath(from: Spot, path: Spot[], walked: number): Spot & { dx: number; dy: number } {
   let left = walked;
   let at = from;
   for (const next of path) {
     const step = distance(at, next);
     if (left < step) {
       const part = left / step;
-      return { x: at.x + (next.x - at.x) * part, y: at.y + (next.y - at.y) * part, dx: next.x - at.x };
+      const [dx, dy] = [next.x - at.x, next.y - at.y];
+      return { x: at.x + dx * part, y: at.y + dy * part, dx, dy };
     }
     left -= step;
     at = next;
   }
-  return { x: at.x, y: at.y, dx: 0 };
+  return { x: at.x, y: at.y, dx: 0, dy: 0 };
 }
 
-function inside(shape: Corner[], { x, y }: Spot): boolean {
+/** The ground that somebody takes up, as a thing to walk around. Seen from above it is flat. */
+export function around(at: Spot, half: number): Corner[] {
+  const deep = half * 0.4;
+  return [
+    [at.x - half, at.y],
+    [at.x - half * 0.6, at.y - deep],
+    [at.x + half * 0.6, at.y - deep],
+    [at.x + half, at.y],
+    [at.x + half * 0.6, at.y + deep],
+    [at.x - half * 0.6, at.y + deep],
+  ];
+}
+
+/** Whether there is a way that crosses no edge. */
+export function reaches(floor: Floor, from: Spot, to: Spot): boolean {
+  const end = pathOn(floor, from, to).at(-1);
+  return end !== undefined && wayOn(floor, nearest(floor, from), end) !== undefined;
+}
+
+/** Whether a spot is on an area of a hotspot or a region. */
+export const within = (area: Area, spot: Spot): boolean =>
+  'points' in area
+    ? inside(area.points, spot)
+    : spot.x >= area.x && spot.x <= area.x + area.w && spot.y >= area.y && spot.y <= area.y + area.h;
+
+export function inside(shape: Corner[], { x, y }: Spot): boolean {
   let within = false;
   for (const [[ax, ay], [bx, by]] of sides(shape))
     if (ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) within = !within;
@@ -136,7 +181,7 @@ function besides([ax, ay]: Corner, [bx, by]: Corner, { x, y }: Spot): Spot[] {
   ];
 }
 
-function around({ x, y }: Spot): Spot[] {
+function besideAll({ x, y }: Spot): Spot[] {
   return [0, 1, 2, 3, 4, 5, 6, 7].map((i) => ({
     x: x + Math.cos((i * Math.PI) / 4) * ROOM,
     y: y + Math.sin((i * Math.PI) / 4) * ROOM,
@@ -147,7 +192,7 @@ function around({ x, y }: Spot): Spot[] {
 function corners(floor: Floor): Spot[] {
   return [floor.area, ...(floor.blocks ?? [])]
     .flat()
-    .flatMap(([x, y]) => around({ x, y }).filter((spot) => onFloor(floor, spot)));
+    .flatMap(([x, y]) => besideAll({ x, y }).filter((spot) => onFloor(floor, spot)));
 }
 
 function sees(floor: Floor, a: Spot, b: Spot): boolean {

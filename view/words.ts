@@ -14,6 +14,8 @@ export const WORDS = {
   /** The sensible thing, where a menu shows it and the hotspot has no word of its own for it. */
   sensible: 'Use',
   look: 'Look at',
+  /** The name the first times, while the player may not know that the right button does something too. */
+  alsoRight: '{on} (right button: {verb})',
   goOn: 'Go on',
   loading: 'Loading',
   slowLoading: 'Loading. The connection is slow',
@@ -27,6 +29,8 @@ export const WORDS = {
   whatToDo: 'What to do',
   empty: 'Empty',
   back: 'Step back',
+  /** Another hero. */
+  become: 'Be {name}',
   reveal: 'Show what can be touched (H)',
   journal: 'Journal',
   hints: 'Hints',

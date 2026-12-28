@@ -1,5 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { alongPath, type Floor, lengthOf, nearest, onFloor, pathOn, scaleAt } from '../core/walk';
+import {
+  alongAll,
+  alongPath,
+  around,
+  type Floor,
+  inside,
+  lengthOf,
+  nearest,
+  onFloor,
+  pathOn,
+  reaches,
+  scaleAt,
+  within,
+} from '../core/walk';
 
 /** A wide floor with a pillar in the middle and a corner cut out of it. */
 const floor: Floor = {
@@ -73,8 +86,8 @@ describe('walking', () => {
   });
 
   it('says which way the feet go', () => {
-    expect(alongPath({ x: 100, y: 0 }, [{ x: 0, y: 0 }], 50)).toEqual({ x: 50, y: 0, dx: -100 });
-    expect(alongPath({ x: 100, y: 0 }, [{ x: 0, y: 0 }], 500)).toEqual({ x: 0, y: 0, dx: 0 });
+    expect(alongPath({ x: 100, y: 0 }, [{ x: 0, y: 0 }], 50)).toEqual({ x: 50, y: 0, dx: -100, dy: 0 });
+    expect(alongPath({ x: 100, y: 0 }, [{ x: 0, y: 0 }], 500)).toEqual({ x: 0, y: 0, dx: 0, dy: 0 });
   });
 
   it('makes figures smaller further away', () => {
@@ -82,4 +95,37 @@ describe('walking', () => {
     expect(scaleAt(undefined, 700)).toBe(1);
     expect(scaleAt({ area: [], near: { y: 900, scale: 0.8 } }, 100)).toBe(0.8);
   });
+});
+
+describe('somebody in the way', () => {
+  const at = { x: 1200, y: 900 };
+  const with_ = { ...floor, blocks: [...(floor.blocks ?? []), around(at, 60)] };
+
+  it('is walked around', () => {
+    const [from, to] = [
+      { x: 900, y: 900 },
+      { x: 1700, y: 900 },
+    ];
+    expect(reaches(with_, from, to)).toBe(true);
+    expect(walked(from, pathOn(with_, from, to)).some((spot) => inside(around(at, 58), spot))).toBe(false);
+  });
+
+  it('can close a way, which is told', () => {
+    const wide = { ...floor, blocks: [around(at, 400)] };
+    expect(reaches(wide, { x: 700, y: 950 }, { x: 1800, y: 900 })).toBe(false);
+  });
+});
+
+it('gives places along a path for finding out what is walked over', () => {
+  const spots = alongAll(
+    { x: 0, y: 0 },
+    [
+      { x: 100, y: 0 },
+      { x: 100, y: 50 },
+    ],
+    10,
+  );
+  expect(spots).toHaveLength(15);
+  expect(spots.at(-1)).toEqual({ x: 100, y: 50 });
+  expect(spots.filter((spot) => within({ x: 90, y: 0, w: 20, h: 20 }, spot)).length).toBe(4);
 });

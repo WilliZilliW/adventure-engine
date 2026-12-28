@@ -57,6 +57,12 @@ export class Captions {
     return true;
   }
 
+  /** Somebody who reads at an ordinary speed is not at the end of the last line yet. */
+  get reading(): boolean {
+    const text = this.text.textContent ?? '';
+    return !this.line.hidden && performance.now() - this.since < readingTime(text);
+  }
+
   get waiting(): boolean {
     return this.next !== undefined;
   }

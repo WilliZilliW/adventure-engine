@@ -16,11 +16,22 @@ export interface Layer {
   foot: number;
   /** How much it moves when the player looks around: 0 is far away, 1 is close. Follows from `foot` without this. */
   near?: number;
+  /**
+   * How fast it goes by when the camera moves along a wide place. 1 is with the ground, less is far away and more is
+   * close. It is drawn where it is seen when the camera is at the left edge. 1 without this.
+   */
+  speed?: number;
 }
 
 /** How close something is, from the place where it meets the ground. */
 export const nearness = (foot: number, stageHeight: number): number =>
   Math.min(Math.max(foot / stageHeight, 0), 1);
+
+/** The largest picture that the graphics card takes. More than this is not asked of any. */
+export function largestTexture({ game }: Phaser.Scene): number {
+  const { renderer } = game;
+  return 'getMaxTextureSize' in renderer ? Math.min(renderer.getMaxTextureSize(), 8192) : 4096;
+}
 
 interface Shown {
   layer: Layer;
@@ -31,10 +42,13 @@ interface Shown {
 export class Layers {
   private readonly shown = new Map<string, Shown>();
   private made = 0;
+  /** Large square pixels stay sharp. */
+  pixels = false;
 
   constructor(
     private readonly scene: Phaser.Scene,
-    private readonly size: { w: number; h: number },
+    /** The size of the picture. */
+    public size: { w: number; h: number },
     private readonly tween: (ms: number, step: (t: number) => void) => Promise<void>,
   ) {}
 
@@ -69,10 +83,14 @@ export class Layers {
   }
 
   /** Puts everything where the player's look and the shaking of the picture take it. */
-  move(offset: (near: number) => [number, number]): void {
+  move(offset: (near: number) => [number, number], seen: { x: number; y: number }): void {
     for (const { layer, image } of this.shown.values()) {
       const [dx, dy] = offset(layer.near ?? nearness(layer.foot, this.size.h));
-      image.setPosition((layer.box?.x ?? 0) + dx, (layer.box?.y ?? 0) + dy);
+      const behind = 1 - (layer.speed ?? 1);
+      image.setPosition(
+        (layer.box?.x ?? 0) + dx + seen.x * behind,
+        (layer.box?.y ?? 0) + dy + seen.y * behind,
+      );
     }
   }
 
@@ -84,17 +102,31 @@ export class Layers {
   private draw(layer: Layer): Shown {
     const box = layer.box ?? { x: 0, y: 0, ...this.size };
     const key = `layer-${++this.made}`;
-    const texture = this.scene.textures.createCanvas(key, Math.ceil(box.w), Math.ceil(box.h));
+    // What is larger than the graphics card can take is drawn smaller, and a little softer.
+    const largest = largestTexture(this.scene);
+    const density = Math.min(1, largest / box.w, largest / box.h);
+    const texture = this.scene.textures.createCanvas(
+      key,
+      Math.ceil(box.w * density),
+      Math.ceil(box.h * density),
+    );
     if (!texture) throw new Error('Could not create a canvas texture');
     const ctx = texture.context;
     for (const paint of layer.paint) {
       ctx.save();
+      ctx.scale(density, density);
       ctx.translate(-box.x, -box.y);
       paint(ctx);
       ctx.restore();
     }
     texture.refresh();
-    const image = this.scene.add.image(box.x, box.y, key).setOrigin(0, 0).setDepth(layer.foot).setAlpha(0);
+    if (this.pixels) texture.setFilter(1);
+    const image = this.scene.add
+      .image(box.x, box.y, key)
+      .setOrigin(0, 0)
+      .setScale(1 / density)
+      .setDepth(layer.foot)
+      .setAlpha(0);
     return { layer, image, texture: key };
   }
 

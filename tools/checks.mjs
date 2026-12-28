@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
 import { openGame } from './browser.mjs';
 import { workshopChecks, workshopPages } from './workshop-checks.mjs';
+import { worldChecks, worldPages } from './world-checks.mjs';
 
 /**
  * Checks the engine in a real browser, in the test room and the test yard. Starts a server of its own unless it gets
@@ -625,7 +626,8 @@ const bareChecks = {
 };
 
 const things = workshopChecks(folder);
-Object.assign(checks, yardChecks, things, bareChecks);
+const places = worldChecks(folder);
+Object.assign(checks, yardChecks, things, places, bareChecks);
 
 const settings = (values) => ({ 'test-room.settings': values });
 /** The guard has been paid and the door can be opened. */
@@ -654,6 +656,7 @@ const windows = {
   'hurried clicks skip no text': { stored: paid },
   'what happens does not look like a reply': { stored: paid },
   'a small window with the largest text': { width: 1024, height: 576, stored: settings({ textSize: 1.5 }) },
+  'a still picture has the same things in it': { stored: { 'test-world.settings': { stillCamera: true } } },
   'nobody slides about in a still picture': { stored: { 'test-yard.settings': { stillCamera: true } } },
   'the yard in a small window with the largest text': {
     width: 1024,
@@ -669,6 +672,7 @@ await server?.listen();
 const url = process.argv[3] ?? new URL('tests/room/index.html', server.resolvedUrls.local[0]).href;
 const pageOf = (name) => {
   if (name in things) return new URL(`workshop.html${workshopPages[name] ?? ''}`, url).href;
+  if (name in places) return new URL(`world.html${worldPages[name] ?? ''}`, url).href;
   if (name in bareChecks) return new URL('bare.html', url).href;
   return name in yardChecks ? new URL('yard.html', url).href : url;
 };

@@ -84,7 +84,7 @@ Three groups, decided on 28 December 2026. Nobody has published such a division.
 | Held thing on the cursor, "Use X on Y" | All | ✓ | |
 | Seen that something is a target | C highlights every target, so that it does not give the answer away | ✓ the words show for every target. For two carried things only for those that fit: that rule matters more to us | |
 | More than fits | All: scrolls by one or by a row, and shows whether there is more | ✓ arrows and the wheel. The newest is in sight | |
-| Several people with pockets of their own | All | ✗ | 2, with several heroes |
+| Several people with pockets of their own | All | ✓ `heroes`, and `sharedPockets` | |
 | A reply for what nobody thought of | A: one place that knows what, on what and with which verb. C and P: thing, then room, then everything. V: lists by person and mood, by lot | ✓ the place, the thing, the game | |
 | Containers: a chest one takes from and puts into | C | ✓ `containers` | |
 | Limits to what can be carried | C, O | ✓ `carries`, if a game wants it | |
@@ -101,12 +101,12 @@ Three groups, decided on 28 December 2026. Nobody has published such a division.
 | Verbs in a bar, as in the early nineties | A and P as templates, V | ✓ every verb needs a reply for everything | |
 | Typing what to do | A and P: words that mean the same, and words that are passed over | ✗ | 3: with writing a word |
 | Walk there, turn to it, do it. Called off by another click | All. V keeps what is about to be done as data | ✓ | |
-| Looked at again when the hero gets there: is it still so? | T, and its "can not reach it" | ✗ nothing can change on the way yet | 2 |
-| The hero walks while the button is held down | T | ✗ | 2 |
-| An exit with an arrow in its own direction | T | ◐ one arrow | 2 |
+| Looked at again when the hero gets there: is it still so? | T, and its "can not reach it" | ✓ whether the thing is still there and still carried | |
+| The hero walks while the button is held down | T | ✓ the further away the pointer, the faster | |
+| An exit with an arrow in its own direction | T | ✓ `way` | |
 | A second click is faster, exits at once | A, C | ✓ the hero is there at once | |
 | Show everything that can be touched | V, C | ✓ | |
-| A map to travel by | An ordinary room in A and C | ◐ can be made of hotspots | 2: an example in the test room |
+| A map to travel by | An ordinary room in A and C | ✓ a place with hotspots, example in the test world | |
 | Touch | A: a second finger is the right button. C: the first tap shows, the second does | ◐ a tap does it, and the name is not seen first | 3 |
 | Keys | C, partly P. T and W step through what can be touched, the nearest first | ✓ everything | |
 | Gamepad | V, C, P | ✗ | 3 |
@@ -118,31 +118,31 @@ Three groups, decided on 28 December 2026. Nobody has published such a division.
 | Ways round things | All | ✓ | |
 | Smaller when far away, behind and in front | All | ✓ | |
 | Idle, walking, talking, moods | All | ✓ | |
-| Turning round by way of the directions between | E | ✗ | 2 |
-| Reaching low, in the middle or high, and the thing happens when the hand is there | T | ◐ any move, by hand | 2 |
+| Turning round by way of the directions between | E | ✓ by way of the front | |
+| Reaching low, in the middle or high, and the thing happens when the hand is there | T | ✓ `move` of a `stand`, `at` of the move | |
 | Walks and talks at the same time | T | ✓ | |
-| Seen from the front and the back | A, C, P: four or eight directions | ✗ left and right | 2 |
-| Small idle movements by chance | V: between a shortest and a longest time | ✗ one loop | 2 |
-| Somebody follows | A, C: how near and how eagerly, also to the next room | ✗ | 2 |
-| Somebody does something in the background | A, C, P: scripts that do not stop the player | ✗ | 2 |
-| Several heroes | All: each with a place and pockets | ✗ | 2 |
+| Seen from the front and the back | A, C, P: four or eight directions | ✓ `sides`. Four directions | |
+| Small idle movements by chance | V: between a shortest and a longest time | ✓ `idles` | |
+| Somebody follows | A, C: how near and how eagerly, also to the next room | ✓ `follows`. To the next room by the `cast` | |
+| Somebody does something in the background | A, C, P: scripts that do not stop the player | ✓ `does` | |
+| Several heroes | All: each with a place and pockets | ✓ `heroes` | |
 | Other clothes | V, P | ✓ another puppet | |
-| People step aside or stand in the way | C, P, A | ✗ | 2 |
+| People step aside or stand in the way | C, P, A | ✓ `yields` and `solid` | |
 
 ## Places
 
 | What | How the others do it | Here | Plan |
 |---|---|---|---|
-| Things happen on entering: every time, the first time, before and after it is seen, and not when a save is opened | All. A has the clearest order | ✗ only `after` every action | 2 |
-| Places on the floor that do something when stepped on | All | ✗ | 2 |
-| Wide places that move with the hero | All, with edges and a still area in the middle | ✗ | 2 |
-| The camera looks somewhere, comes nearer, shakes | A, C, P | ◐ a small sway | 2 |
+| Things happen on entering: every time, the first time, before and after it is seen, and not when a save is opened | All. A has the clearest order | ✓ `places` | |
+| Places on the floor that do something when stepped on | All | ✓ `regions` | |
+| Wide places that move with the hero | All, with edges and a still area in the middle | ✓ `size` of a picture, also high ones | |
+| The camera looks somewhere, comes nearer, shakes | A, C, P | ✓ `camera` | |
 | Layers that move at different speeds | V, C, P | ✓ | |
-| From one place to another: cut, dark, across, sideways | A has five, C three | ◐ through the dark, its length can be set | 2 |
+| From one place to another: cut, dark, across, sideways | A has five, C three | ✓ `passing`: dark, cut, through each other, from four sides, circle | |
 | Close-ups | A room of its own in all | ✓ | |
 | A door that opens a way across the floor | S, T | ✓ the floor depends on the state | |
-| Light that colours people | A, V, P by region | ✗ | 2 |
-| Animals, smoke, water | Animated objects in all | ◐ puppets and shaders | 2: with background life |
+| Light that colours people | A, V, P by region | ✓ `lights` and `tint` of the floor | |
+| Animals, smoke, water | Animated objects in all | ✓ puppets with `does` and `idles`, and shaders | |
 
 ## Talk
 
@@ -159,7 +159,7 @@ Three groups, decided on 28 December 2026. Nobody has published such a division.
 | Answers that wait only for a while | C, E and T, A by script | ✗ | 3: a game turns it on. The player can turn it off |
 | The only answer left is given by itself | A, W | ✗ | 3: a game turns it on |
 | Voices, mouths that follow them, music lower while somebody speaks | All | ✗ | 3 |
-| Somebody mutters in the background | All | ✗ | 2 |
+| Somebody mutters in the background | All | ✓ `mutter` in `does` | |
 | Text goes on by itself, or by a click, and a click just after that is not taken twice | A: 15 letters a second, and half a second without clicks | ✓ | |
 | Read again what was said | None of them | ✓ | |
 
@@ -187,7 +187,7 @@ Three groups, decided on 28 December 2026. Nobody has published such a division.
 | Hints in steps, which know what has been done | R, T | ✓ | |
 | What happened before, when one comes back after a while | R | ✗ | 3 |
 | Rewards for finding things | V, T | ✗ | 3 |
-| Clocks | All. They stand still while the game does | ✗ | 2: with background life |
+| Clocks | All. They stand still while the game does | ✓ `clocks` | |
 
 ## Sound, words, comfort
 

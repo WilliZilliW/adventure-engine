@@ -52,9 +52,9 @@ What the interface of a point-and-click adventure should do, where that is said,
 
 | What | Said by | Here |
 |---|---|---|
-| Walking keeps nobody waiting. The most repeated complaint of all | V 14 | ✓ no walk is longer than a second and a half |
+| Walking keeps nobody waiting. The most repeated complaint of all | V 14 | ✓ no walk across the screen is longer than a second and a half. In a wide place a second click takes the hero there at once |
 | Exits at once with a second click | V 11 | ✓ |
-| Places that have been seen can be reached faster | V 11 | ◐ made of hotspots, example in the test room: 2 |
+| Places that have been seen can be reached faster | V 11 | ✓ a map made of hotspots, example in the test world |
 
 ## Menus and saving
 

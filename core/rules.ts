@@ -1,6 +1,7 @@
 import { apart } from './apart';
 import type {
   Action,
+  ClockDef,
   ContainerDef,
   Effect,
   Flags,
@@ -10,6 +11,7 @@ import type {
   HotspotDef,
   Line,
   Recipe,
+  RegionDef,
   Reply,
   TalkOption,
   Turn,
@@ -31,12 +33,57 @@ export function newGame<F extends Flags>(def: GameDef<F>): Result<F> {
     had: [...(start.items ?? [])],
     boxes: boxesOf(def),
     box: null,
+    seen: [],
+    ...castOf(def, start.view),
     talk: null,
     counts: {},
     hints: {},
   };
-  return run(def, state, (turn) => def.opening?.(turn));
+  return run(def, state, (turn) => {
+    turn.arrive(undefined);
+    def.opening?.(turn);
+  });
 }
+
+/** Who the player is when the game begins, and where the others are. The first one is the one in the view of `start`. */
+export function castOf<F extends Flags>(
+  def: GameDef<F>,
+  view: string,
+): Pick<GameState<F>, 'hero' | 'others'> {
+  const all = Object.entries(def.heroes ?? {});
+  const first = all.find(([, hero]) => hero.view === view)?.[0] ?? all[0]?.[0] ?? null;
+  const others = all
+    .filter(([id]) => id !== first)
+    .map(([id, hero]) => [
+      id,
+      { view: hero.view, variant: hero.variant, items: [...(hero.items ?? [])], amounts: {} },
+    ]);
+  return { hero: first, others: Object.fromEntries(others) };
+}
+
+const isHere = <F extends Flags>(
+  there: { view: string; variants?: string[]; when?: (state: Readonly<GameState<F>>) => boolean },
+  state: Readonly<GameState<F>>,
+): boolean =>
+  there.view === state.view &&
+  (there.variants === undefined || there.variants.includes(state.variant)) &&
+  (there.when === undefined || there.when(state));
+
+/** Parts of the ground where something happens now. */
+export const regionsFor = <F extends Flags>(def: GameDef<F>, state: Readonly<GameState<F>>): RegionDef<F>[] =>
+  (def.regions ?? []).filter((region) => isHere(region, state));
+
+/** Clocks that are running, if nothing else is going on. */
+export const clocksFor = <F extends Flags>(
+  def: GameDef<F>,
+  state: Readonly<GameState<F>>,
+): [string, ClockDef<F>][] => Object.entries(def.clocks ?? {}).filter(([, clock]) => clock.when(state));
+
+/** Those whom the player can become now. */
+export const heroesFor = <F extends Flags>(def: GameDef<F>, state: Readonly<GameState<F>>): string[] =>
+  Object.entries(def.heroes ?? {})
+    .filter(([id, hero]) => id !== state.hero && (hero.when === undefined || hero.when(state)))
+    .map(([id]) => id);
 
 /** What is in the containers when the game begins. */
 export const boxesOf = <F extends Flags>(def: GameDef<F>): GameState<F>['boxes'] =>
@@ -47,12 +94,7 @@ export function hotspotsFor<F extends Flags>(
   def: GameDef<F>,
   state: Readonly<GameState<F>>,
 ): HotspotDef<F>[] {
-  return def.hotspots.filter(
-    (h) =>
-      h.view === state.view &&
-      (h.variants === undefined || h.variants.includes(state.variant)) &&
-      (h.when === undefined || h.when(state)),
-  );
+  return def.hotspots.filter((h) => isHere(h, state));
 }
 
 /** Options the player can choose in the open conversation. */
@@ -174,6 +216,12 @@ export function possibleActions<F extends Flags>(def: GameDef<F>, state: Readonl
     ...Object.entries(def.actions ?? {})
       .filter(([, a]) => a.when === undefined || a.when(state))
       .map(([name]): Action => ({ type: 'do', name })),
+    ...regionsFor(def, state).flatMap(({ id: region, on, off }): Action[] => [
+      ...(on ? [{ type: 'step', region } as const] : []),
+      ...(off ? [{ type: 'step', region, off: true } as const] : []),
+    ]),
+    ...clocksFor(def, state).map(([clock]): Action => ({ type: 'tick', clock })),
+    ...heroesFor(def, state).map((hero): Action => ({ type: 'become', hero })),
   ];
 }
 
@@ -186,6 +234,7 @@ export function perform<F extends Flags>(
   if (action.type === 'hint') return showHint(def, state, action.topic);
   return run(def, state, (turn) => {
     act(def, turn, action);
+    turn.settle();
     def.after?.(turn, action);
   });
 }
@@ -275,6 +324,24 @@ function act<F extends Flags>(def: GameDef<F>, turn: Turn<F>, action: Action): v
       box.shut?.(turn);
       return;
     }
+    case 'step': {
+      const region = regionsFor(def, state).find(({ id }) => id === action.region);
+      const happens = action.off ? region?.off : region?.on;
+      if (!happens) throw new Error(`Nothing happens there: ${action.region}`);
+      happens(turn);
+      return;
+    }
+    case 'tick': {
+      const clock = clocksFor(def, state).find(([id]) => id === action.clock);
+      if (!clock) throw new Error(`Clock not running: ${action.clock}`);
+      clock[1].run(turn);
+      return;
+    }
+    case 'become': {
+      if (!heroesFor(def, state).includes(action.hero)) throw new Error(`Not possible now: ${action.hero}`);
+      turn.become(action.hero);
+      return;
+    }
     case 'do': {
       const named = def.actions?.[action.name];
       if (!named || (named.when && !named.when(state))) {
@@ -358,7 +425,7 @@ function openBox<F extends Flags>(
 function run<F extends Flags>(
   def: GameDef<F>,
   state: Readonly<GameState<F>>,
-  body: (turn: Turn<F>) => void,
+  body: (turn: TurnRunner<F>) => void,
 ): Result<F> {
   const turn = new TurnRunner(def, clone(state));
   body(turn);
@@ -373,6 +440,13 @@ function clone<F extends Flags>(state: Readonly<GameState<F>>): GameState<F> {
     amounts: { ...state.amounts },
     had: [...state.had],
     boxes: Object.fromEntries(Object.entries(state.boxes).map(([id, inside]) => [id, { ...inside }])),
+    seen: [...state.seen],
+    others: Object.fromEntries(
+      Object.entries(state.others).map(([id, one]) => [
+        id,
+        { ...one, items: [...one.items], amounts: { ...one.amounts } },
+      ]),
+    ),
     talk: state.talk ? { ...state.talk } : null,
     counts: { ...state.counts },
     hints: { ...state.hints },
@@ -408,6 +482,10 @@ class TurnRunner<F extends Flags> implements Turn<F> {
   private effects: Effect<F>[] = [];
   /** True when the screen does not show the current state yet. */
   private stale = false;
+  /** The place that has been come to in this turn, and where from. What happens there is still to come. */
+  private arrived?: { from?: string };
+  /** The old place is being left, or the new one is made ready in the dark. */
+  private between?: 'leave' | 'before';
 
   constructor(
     private readonly def: GameDef<F>,
@@ -521,12 +599,102 @@ class TurnRunner<F extends Flags> implements Turn<F> {
   }
 
   go(place: { view?: string; variant?: string }): void {
-    this.current.view = place.view ?? this.current.view;
-    this.current.variant = place.variant ?? this.current.variant;
+    if (this.between) throw new Error('One place at a time: nobody can go anywhere while they are leaving');
+    const { view: from } = this.current;
+    const { view = from, variant = this.current.variant } = place;
+    if (view !== from) {
+      this.between = 'leave';
+      this.def.places?.[from]?.leave?.(this, view);
+      this.between = undefined;
+    }
+    this.current.view = view;
+    this.current.variant = variant;
     this.stale = true;
+    if (view !== from) this.arrive(from);
+  }
+
+  /** Makes the place ready before it is seen. What happens there comes when the turn is otherwise over. */
+  arrive(from: string | undefined): void {
+    const place = this.def.places?.[this.current.view];
+    this.arrived = { from };
+    if (!place?.before) return;
+    this.between = 'before';
+    place.before(this, from);
+    this.between = undefined;
+  }
+
+  /** What happens in the place that has been come to. It may take the hero on to the next one. */
+  settle(): void {
+    for (let times = 0; this.arrived; times++) {
+      if (times > 20) throw new Error(`The hero is sent on without end from: ${this.current.view}`);
+      const { from } = this.arrived;
+      const { view } = this.current;
+      const place = this.def.places?.[view];
+      const first = !this.current.seen.includes(view);
+      this.arrived = undefined;
+      if (this.def.places && first) this.current.seen.push(view);
+      if (first) place?.first?.(this);
+      if (!this.arrived) place?.enter?.(this, from);
+    }
+  }
+
+  visited(view: string): boolean {
+    return this.current.seen.includes(view);
+  }
+
+  where(hero: string): string {
+    const view = hero === this.current.hero ? this.current.view : this.current.others[hero]?.view;
+    if (view === undefined) throw new Error(`Unknown hero: ${hero}`);
+    return view;
+  }
+
+  become(hero: string): void {
+    const { current, def } = this;
+    if (hero === current.hero) return;
+    const next = current.others[hero];
+    if (!next || current.hero === null) throw new Error(`Unknown hero: ${hero}`);
+    const { [hero]: _, ...others } = current.others;
+    const ownTime = next.variant !== undefined;
+    const pockets = def.sharedPockets ? { items: [], amounts: {} } : current;
+    others[current.hero] = {
+      view: current.view,
+      ...(ownTime ? { variant: current.variant } : {}),
+      items: pockets.items,
+      amounts: pockets.amounts,
+    };
+    current.others = others;
+    current.hero = hero;
+    current.view = next.view;
+    if (next.variant !== undefined) current.variant = next.variant;
+    if (!def.sharedPockets) {
+      current.items = next.items;
+      current.amounts = next.amounts;
+    }
+    for (const item of current.items) if (!this.had(item)) current.had.push(item);
+    current.talk = null;
+    current.box = null;
+    this.stale = true;
+    if (def.places && !current.seen.includes(current.view)) current.seen.push(current.view);
+    def.heroes?.[hero]?.begin?.(this);
+  }
+
+  hand(item: string, hero: string, count = this.count(item)): boolean {
+    if (count < 1 || count > this.count(item)) throw new Error(`Not that many carried: ${item}`);
+    if (hero === this.current.hero) throw new Error(`${hero} can not hand anything to themselves`);
+    const other = this.current.others[hero];
+    if (!other) throw new Error(`Unknown hero: ${hero}`);
+    if (this.def.sharedPockets) return true;
+    const most = this.def.carries?.most;
+    const has = other.items.includes(item) ? (other.amounts[item] ?? 1) : 0;
+    if (has === 0 && most !== undefined && other.items.length >= most) return false;
+    this.drop(item, count);
+    if (has === 0) other.items.push(item);
+    if (this.def.items[item]?.many && has + count > 1) other.amounts[item] = has + count;
+    return true;
   }
 
   say(...lines: (string | Line)[]): void {
+    if (this.between === 'before') throw new Error('Nothing can be said before the place is seen');
     this.show();
     for (const line of lines) {
       this.effects.push({ type: 'say', line: typeof line === 'string' ? { text: line } : line });
@@ -575,12 +743,13 @@ class TurnRunner<F extends Flags> implements Turn<F> {
   }
 
   finish(): Result<F> {
+    this.settle();
     this.show();
     return { state: clone(this.current), effects: this.effects };
   }
 
   private show(): void {
-    if (!this.stale) return;
+    if (!this.stale || this.between === 'before') return;
     this.stale = false;
     this.effects.push({ type: 'show', state: clone(this.current) });
   }

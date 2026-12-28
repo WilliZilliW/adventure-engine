@@ -126,6 +126,16 @@ function pathTo<F extends Flags>(visits: Map<string, Visit<F>>, key: string): Ac
   return path;
 }
 
+/** The same whatever order it was put together in. */
+const sorted = (value: unknown): string =>
+  JSON.stringify(value, (_, inside) =>
+    Array.isArray(inside)
+      ? [...inside].sort()
+      : inside !== null && typeof inside === 'object'
+        ? Object.fromEntries(Object.entries(inside).sort(([a], [b]) => (a < b ? -1 : 1)))
+        : inside,
+  );
+
 function keyOf<F extends Flags>(state: GameState<F>): string {
   const { view, variant, items, amounts, had, boxes, box, talk, flags } = state;
   // Turns copy the flags in one piece, so they are always in the same order.
@@ -139,6 +149,8 @@ function keyOf<F extends Flags>(state: GameState<F>): string {
         .sort()
         .flatMap((item) => [item, inside[item]]),
     );
+  if (state.seen.length > 0) parts.push('seen', ...[...state.seen].sort());
+  if (state.hero !== null) parts.push('hero', state.hero, sorted(state.others));
   parts.push(talk?.id, talk?.node);
   for (const name in flags) parts.push(flags[name]);
   return parts.join('|');

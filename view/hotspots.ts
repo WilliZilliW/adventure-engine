@@ -6,7 +6,9 @@ export interface PointedAt {
   id: string;
   label: string;
   kind: string;
-  /** The middle of it, in stage units. */
+  /** The direction of the arrow of an exit. */
+  way?: string;
+  /** The middle of it, in units of the picture. */
   x: number;
   y: number;
   keyboard: boolean;
@@ -17,13 +19,20 @@ export interface HotspotEvents {
   choose: (id: string, at: { x: number; y: number }) => void;
   /** The right button, or what stands for it on a keyboard. */
   other: (id: string, at: { x: number; y: number }) => void;
-  /** A click where there is no hotspot, in stage units. */
+  /** A click where there is no hotspot, in units of the picture. */
   miss?: (x: number, y: number) => void;
+  /** The button is held down where there is no hotspot. Comes again and again, with the place where the pointer is. */
+  drive?: (x: number, y: number) => void;
   /** Where a figure is, for the hotspots that follow one. */
   figure?: (id: string) => { x: number; y: number; scale: number } | undefined;
   /** The pointer or the keyboard focus is on a hotspot, or on none. */
   point: (spot: PointedAt | undefined) => void;
 }
+
+/** Milliseconds after which a button that is down is held and not clicked. */
+const HELD = 280;
+/** How often the hero is told where the pointer is now. */
+const DRIVE = 90;
 
 /** Hotspots are real buttons on top of the picture, so they work with a keyboard as well. */
 export class HotspotLayer {
@@ -35,16 +44,52 @@ export class HotspotLayer {
   /** The hotspot a keyboard player was on, so that they do not lose their place. */
   private place: string | null = null;
   private following: { shape: SVGElement; on: string }[] = [];
+  private box = '';
+  private seen = { x: 0, y: 0, w: STAGE_WIDTH, h: STAGE_HEIGHT };
+  /** The button was held down, so the click at the end of it is not one. */
+  private drove = false;
 
   constructor(private readonly events: HotspotEvents) {
     this.root.addEventListener('click', (event) => {
-      if (event.target !== this.root) return;
-      const box = this.root.getBoundingClientRect();
-      this.events.miss?.(
-        ((event.clientX - box.left) / box.width) * STAGE_WIDTH,
-        ((event.clientY - box.top) / box.height) * STAGE_HEIGHT,
-      );
+      if (event.target !== this.root || this.drove) return;
+      this.events.miss?.(...this.inPicture(event));
     });
+    this.root.addEventListener('pointerdown', (event) => {
+      this.drove = false;
+      if (event.button !== 0 || event.target !== this.root || !this.events.drive) return;
+      let at: PointerEvent = event;
+      const move = (next: PointerEvent) => {
+        at = next;
+      };
+      const begun = performance.now();
+      const timer = window.setInterval(() => {
+        if (performance.now() - begun < HELD) return;
+        this.drove = true;
+        this.events.drive?.(...this.inPicture(at));
+      }, DRIVE);
+      const end = () => {
+        window.clearInterval(timer);
+        window.removeEventListener('pointermove', move);
+      };
+      window.addEventListener('pointermove', move);
+      for (const type of ['pointerup', 'pointercancel', 'blur'])
+        window.addEventListener(type, end, { once: true });
+    });
+  }
+
+  /** Shows the part of the picture that the camera sees. */
+  look({ x, y, w, h }: { x: number; y: number; w: number; h: number }): void {
+    const box = [x, y, w, h].map((n) => Math.round(n * 100) / 100).join(' ');
+    if (box === this.box) return;
+    this.box = box;
+    this.seen = { x, y, w, h };
+    this.root.setAttribute('viewBox', box);
+  }
+
+  private inPicture({ clientX, clientY }: MouseEvent): [number, number] {
+    const { left, top, width, height } = this.root.getBoundingClientRect();
+    const { x, y, w, h } = this.seen;
+    return [x + ((clientX - left) / width) * w, y + ((clientY - top) / height) * h];
   }
 
   render<F extends Flags>(hotspots: HotspotDef<F>[], state: Readonly<GameState<F>>): void {
@@ -67,6 +112,7 @@ export class HotspotLayer {
             id: h.id,
             label,
             kind: h.kind,
+            way: h.way,
             x: x + (box.x + box.w / 2) * scale,
             y: y + (box.y + box.h / 2) * scale,
             keyboard,

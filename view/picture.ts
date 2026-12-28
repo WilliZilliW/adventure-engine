@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
+import { Camera } from './camera';
 import { Figures } from './figures';
-import { type Layer, Layers } from './layers';
+import { type Layer, Layers, largestTexture } from './layers';
 import { STAGE_HEIGHT, STAGE_WIDTH } from './stage-size';
 
 /** Draws something on a 1920 x 1080 canvas. An image, a crop of one, or shapes. */
@@ -16,6 +17,8 @@ export interface Picture {
   passes: Record<string, Paint[]>;
   /** What stands in front of the picture. Figures can go behind these. */
   layers?: Layer[];
+  /** A place that is wider or higher than the stage. The camera follows the hero, or the pointer if there is none. */
+  size?: { w: number; h: number };
 }
 
 export type UniformValue = number | number[];
@@ -27,7 +30,10 @@ export interface Look {
   /**
    * GLSL that defines `vec3 look(vec2 uv)`. Samplers `uPass0`, `uPass1` ... follow `passes`, then
    * `uExtra0` ... follow `extras`. `uTime` and `uPan` are always there,
-   * and `uCalm`, which is 1 when the player wants no movement that is not part of the story.
+   * and `uCalm`, which is 1 when the player wants no movement that is not part of the story. `STAGE` is the size of the
+   * picture. `uv` goes over the whole of it, also when it is wider than what is seen, and `uSeen` tells which part that
+   * is: left, top, width and height. For something that belongs to the screen, like darker corners, use
+   * `(uv - uSeen.xy) / uSeen.zw`.
    */
   fragment: string;
   extras?: HTMLCanvasElement[] | (() => HTMLCanvasElement[]);
@@ -36,6 +42,8 @@ export interface Look {
    * moves only if the look itself does that with `uPan`.
    */
   lean?: [number, number];
+  /** Drawings of large square pixels stay sharp when they are made larger, instead of soft. */
+  pixels?: boolean;
   uniforms: (seconds: number) => Record<string, UniformValue>;
 }
 
@@ -43,7 +51,9 @@ class Sheet {
   readonly shader: Phaser.GameObjects.Shader;
   key = '';
   opacity = 0;
+  size = { w: STAGE_WIDTH, h: STAGE_HEIGHT };
   private readonly canvases: Phaser.Textures.CanvasTexture[];
+  private readonly largest: number;
 
   constructor(
     scene: Phaser.Scene,
@@ -52,9 +62,11 @@ class Sheet {
     extras: string[],
     screen: PictureScene,
   ) {
+    this.largest = largestTexture(scene);
     this.canvases = look.passes.map((_, i) => {
       const texture = scene.textures.createCanvas(`${name}-${i}`, STAGE_WIDTH, STAGE_HEIGHT);
       if (!texture) throw new Error('Could not create a canvas texture');
+      if (look.pixels) texture.setFilter(Phaser.Textures.FilterMode.NEAREST);
       return texture;
     });
     const samplers = [...look.passes.map((_, i) => `uPass${i}`), ...extras.map((_, i) => `uExtra${i}`)];
@@ -72,6 +84,9 @@ class Sheet {
           set('uShake', screen.shake);
           set('uOpacity', this.opacity);
           set('uDark', screen.veiled ? 0 : screen.darkness);
+          const { x, y, w, h } = screen.camera.box;
+          set('uStage', [this.size.w, this.size.h]);
+          set('uSeen', [x / this.size.w, y / this.size.h, w / this.size.w, h / this.size.h]);
           for (const [key, value] of Object.entries(look.uniforms(screen.seconds))) set(key, value);
         },
       },
@@ -86,12 +101,19 @@ class Sheet {
   draw(picture: Picture): void {
     if (this.key === picture.key) return;
     this.key = picture.key;
+    const { w, h } = picture.size ?? { w: STAGE_WIDTH, h: STAGE_HEIGHT };
+    // A graphics card has a largest size for a picture. What is larger is drawn smaller, and a little softer.
+    const density = Math.min(1, this.largest / w, this.largest / h);
+    this.size = { w, h };
+    this.shader.setSize(w, h).setOrigin(0, 0).setPosition(0, 0);
     this.look.passes.forEach((pass, i) => {
       const texture = this.canvases[i] as Phaser.Textures.CanvasTexture;
+      texture.setSize(Math.round(w * density), Math.round(h * density));
       const ctx = texture.context;
       ctx.save();
+      ctx.scale(density, density);
       ctx.fillStyle = '#000';
-      ctx.fillRect(0, 0, STAGE_WIDTH, STAGE_HEIGHT);
+      ctx.fillRect(0, 0, w, h);
       for (const paint of picture.passes[pass] ?? []) {
         ctx.save();
         paint(ctx);
@@ -132,6 +154,9 @@ export class PictureScene extends Phaser.Scene {
   /** Those who move, and what stands in front of the picture. A game without them has nothing of them on the screen. */
   figures!: Figures;
   private layers!: Layers;
+  camera!: Camera;
+  /** Called in every frame, when everything is in its place. */
+  onFrame?: (ms: number) => void;
   private veil?: Phaser.GameObjects.Rectangle;
 
   constructor(private readonly onReady: () => void) {
@@ -140,6 +165,7 @@ export class PictureScene extends Phaser.Scene {
 
   create(): void {
     const tween = (ms: number, step: (t: number) => void) => this.tween(ms, step);
+    this.camera = new Camera(tween, () => this.calm);
     this.figures = new Figures(this, STAGE_HEIGHT, tween, () => this.calm);
     this.layers = new Layers(this, { w: STAGE_WIDTH, h: STAGE_HEIGHT }, tween);
     this.onReady();
@@ -154,6 +180,8 @@ export class PictureScene extends Phaser.Scene {
     this.front?.destroy();
     this.back?.destroy();
     this.layers.clear();
+    this.figures.pixels = look.pixels === true;
+    this.layers.pixels = look.pixels === true;
     this.look = look;
     this.generation++;
     const extras = (typeof look.extras === 'function' ? look.extras() : (look.extras ?? [])).map(
@@ -180,6 +208,10 @@ export class PictureScene extends Phaser.Scene {
   async show(picture: Picture, ms: number): Promise<void> {
     if (!this.front || !this.back) return;
     this.current = picture;
+    const size = picture.size ?? { w: STAGE_WIDTH, h: STAGE_HEIGHT };
+    this.camera.world = size;
+    this.layers.size = size;
+    this.figures.stageHeight = size.h;
     if (this.front.key === picture.key) return;
     const layers = this.layers.show(picture.layers ?? [], this.front.key === '' ? 0 : ms);
     if (ms <= 0 || this.front.key === '') {
@@ -255,7 +287,18 @@ export class PictureScene extends Phaser.Scene {
         fade.done();
       }
     }
-    this.arrange(Math.min(delta, 100));
+    const ms = Math.min(delta, 100);
+    this.camera.step(ms);
+    this.arrange(ms);
+    const { x, y } = this.camera.box;
+    const [shakeX, shakeY] = this.camera.jolt;
+    this.cameras.main
+      .setZoom(this.camera.nearness)
+      .setScroll(
+        x + (this.camera.box.w - STAGE_WIDTH) / 2 + shakeX,
+        y + (this.camera.box.h - STAGE_HEIGHT) / 2 + shakeY,
+      );
+    this.onFrame?.(ms);
   }
 
   /** Moves figures and layers with the look of the player, and covers them when it is dark. */
@@ -268,13 +311,18 @@ export class PictureScene extends Phaser.Scene {
     this.veil ??= this.add
       .rectangle(STAGE_WIDTH / 2, STAGE_HEIGHT / 2, STAGE_WIDTH, STAGE_HEIGHT, 0)
       .setDepth(FOREMOST);
-    this.veil.setAlpha(this.darkness).setVisible(this.darkness > 0);
+    const { w, h } = this.camera.world;
+    this.veil
+      .setAlpha(this.darkness)
+      .setVisible(this.darkness > 0)
+      .setPosition(w / 2, h / 2)
+      .setSize(w * 1.2, h * 1.2);
     const [leanX, leanY] = this.look?.lean ?? LEAN;
     const offset = (near: number): [number, number] => [
       -this.pan[0] * leanX * near - this.shake[0],
       -this.pan[1] * leanY * near - this.shake[1],
     ];
-    this.layers.move(offset);
+    this.layers.move(offset, this.camera.box);
     this.figures.step(ms, offset);
   }
 }
@@ -293,8 +341,10 @@ uniform float uOpacity;
 uniform float uDark;
 uniform vec2 uPan;
 uniform vec2 uShake;
+uniform vec2 uStage;
+uniform vec4 uSeen;
 ${samplers.map((s) => `uniform sampler2D ${s};`).join('\n')}
-const vec2 STAGE = vec2(${STAGE_WIDTH}.0, ${STAGE_HEIGHT}.0);
+#define STAGE uStage
 ${look.fragment}
 void main () {
   vec3 colour = look(clamp(outTexCoord + uShake / STAGE, 0.0, 1.0)) * (1.0 - uDark);

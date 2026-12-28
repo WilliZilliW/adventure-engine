@@ -9,6 +9,8 @@ const SHAPES: Record<string, string> = {
   back: '<path d="M16 6v20M7 17l9 9 9-9" fill="none"/>',
 };
 
+const TURNS: Record<string, number> = { right: 0, down: 90, left: 180, up: 270 };
+
 /**
  * The game draws its own cursor. Besides the look, this allows scenes in which the cursor does not
  * do what the player wants, which a web page cannot do with the real one.
@@ -20,6 +22,7 @@ export class Cursor {
   readonly root = el('div', { class: 'cursor', 'aria-hidden': 'true' }, this.shape, this.item, this.label);
   private drawn = '';
   private kind = 'idle';
+  private way = 'right';
   private name = '';
   private waiting?: string;
 
@@ -37,8 +40,9 @@ export class Cursor {
   }
 
   /** Points at something. Without a place the label follows the mouse. */
-  set(kind: string, label = '', at?: { x: number; y: number }): void {
+  set(kind: string, label = '', at?: { x: number; y: number }, way = 'right'): void {
     this.kind = kind;
+    this.way = way;
     this.name = label;
     this.draw();
     if (at) {
@@ -54,6 +58,14 @@ export class Cursor {
     this.draw();
   }
 
+  /** The answer to a click where nothing is: a small ring, so that the player sees that it was heard. */
+  ring(x: number, y: number): void {
+    const { left, top } = this.stage.getBoundingClientRect();
+    const ring = el('div', { class: 'ring', 'aria-hidden': 'true', animationend: () => ring.remove() });
+    ring.style.translate = `${x - left}px ${y - top}px`;
+    this.stage.append(ring);
+  }
+
   hold(icon: string | undefined): void {
     this.item.hidden = icon === undefined;
     if (icon) this.item.src = icon;
@@ -66,6 +78,7 @@ export class Cursor {
       this.drawn = kind;
       this.shape.innerHTML = `<svg viewBox="0 0 32 32">${SHAPES[kind] ?? SHAPES.act}</svg>`;
     }
+    this.shape.style.rotate = kind === 'go' ? `${TURNS[this.way] ?? 0}deg` : '';
     this.label.textContent = label;
     this.label.hidden = label === '';
   }

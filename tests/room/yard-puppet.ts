@@ -244,3 +244,46 @@ export function framed(coat: string, skin: string): DrawnPuppet {
     blink: { lids: { shows: 'shut' } },
   };
 }
+
+/** The figure of paper, seen from three sides, with hands that take something and feet that do not keep still. */
+export function turning(coat: string, skin: string): DrawnPuppet {
+  const side = jointed(coat, skin);
+  const reach: DrawnPuppet['moves'][string] = {
+    ms: 700,
+    at: 0.5,
+    frames: [
+      [0, {}],
+      [0.5, { 'near-arm': { turn: -95 }, body: { turn: 6 } }],
+      [1, {}],
+    ],
+  };
+  const nod: DrawnPuppet['moves'][string] = {
+    ms: 600,
+    frames: [
+      [0, {}],
+      [0.5, { head: { turn: 10 } }],
+      [1, {}],
+    ],
+  };
+  const moves = { ...side.moves, reach, nod };
+  const FACE = ['eyes', 'brows', 'mouth'];
+  /** The arms hang on both sides when somebody is seen from the front. */
+  const across: Record<string, number> = { 'near-arm': -44, 'far-arm': 44, 'near-leg': -18, 'far-leg': 18 };
+  const from = (parts: DrawnPuppet['parts']): DrawnPuppet => ({
+    ...side,
+    moves,
+    parts: parts.map((p) => ({ ...p, at: [across[p.id] ?? 0, p.at[1]] })),
+  });
+  const {
+    talk: _,
+    blink: __,
+    moods: ___,
+    ...behind
+  } = from(side.parts.filter(({ id }) => !FACE.includes(id)));
+  return {
+    ...side,
+    moves,
+    sides: { front: from(side.parts), back: behind },
+    idles: { moves: ['nod'], every: [900, 1600] },
+  };
+}

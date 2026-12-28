@@ -1,4 +1,4 @@
-import { boxesOf } from './rules';
+import { boxesOf, castOf } from './rules';
 import type { Flags, GameDef, GameState } from './types';
 
 /** The part of `Storage` that saves need, so tests can use their own. */
@@ -83,8 +83,17 @@ function mended<F extends Flags>(def: GameDef<F>, state: unknown): unknown {
   if (!isRecord(state) || !isRecord(state.flags)) return state;
   const items = Array.isArray(state.items) ? state.items : [];
   const boxes = { ...boxesOf(def), ...(isRecord(state.boxes) ? state.boxes : {}) };
-  const flags = { ...def.start().flags, ...state.flags };
-  return { amounts: {}, had: [...items], box: null, ...state, boxes, flags };
+  const start = def.start();
+  const flags = { ...start.flags, ...state.flags };
+  const cast = castOf(def, start.view);
+  // Heroes that a new version brings are where the game puts them in the beginning.
+  const hero = state.hero ?? cast.hero;
+  const { [hero as string]: _, ...others } = {
+    ...cast.others,
+    ...(isRecord(state.others) ? state.others : {}),
+  };
+  const seen = [state.view];
+  return { amounts: {}, had: [...items], box: null, seen, ...state, boxes, flags, hero, others };
 }
 
 /** Checks the shape, so a damaged save cannot break the game later. */
@@ -94,6 +103,10 @@ function isState<F extends Flags>(def: GameDef<F>, value: unknown): value is Gam
   if (typeof view !== 'string' || typeof variant !== 'string') return false;
   if (!isRecord(flags) || ![amounts, counts, hints].every(isRecord)) return false;
   if (!Array.isArray(had) || !isRecord(boxes) || !Object.values(boxes).every(isRecord)) return false;
+  const { seen, hero, others } = value;
+  if (!Array.isArray(seen) || !isRecord(others) || !Object.values(others).every(isRecord)) return false;
+  if (hero !== null && !(typeof hero === 'string' && def.heroes?.[hero])) return false;
+  if (!Object.keys(others).every((id) => def.heroes?.[id])) return false;
   if (box !== null && !(typeof box === 'string' && def.containers?.[box])) return false;
   if (!Array.isArray(items) || !items.every((i) => typeof i === 'string' && i in def.items)) return false;
   if (talk !== null && !isRecord(talk)) return false;

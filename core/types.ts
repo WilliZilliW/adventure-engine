@@ -24,6 +24,12 @@ export interface GameState<F extends Flags = Flags> {
   boxes: Record<string, Record<string, number>>;
   /** The container that is open, if any. */
   box: string | null;
+  /** The views that have been entered, in a game that has `places`. */
+  seen: string[];
+  /** Who the player is now, in a game that has `heroes`. */
+  hero: string | null;
+  /** Where the other heroes are, and what they carry. */
+  others: Record<string, Absent>;
   /** The open conversation, if any. */
   talk: { id: string; node: string } | null;
   /** How often a varied reply has been given. Never used by rules. */
@@ -40,8 +46,13 @@ export interface Stand {
   x: number;
   y: number;
   /** Which way they look. Towards the hotspot without this. */
-  face?: 'left' | 'right';
+  face?: Faces;
+  /** What the hero does there: the name of a move. The thing happens at its moment `at`, or when it is over. */
+  move?: string;
 }
+
+/** Front is towards the player. A figure that has no drawings for a side is seen from the nearest one it has. */
+export type Faces = 'left' | 'right' | 'front' | 'back';
 
 export type HotspotKind = 'look' | 'act' | 'take' | 'go' | 'back';
 
@@ -79,6 +90,72 @@ export interface HotspotDef<F extends Flags = Flags> {
   useAny?: (turn: Turn<F>, item: string) => unknown;
   /** Things are given to a person. They are used on everything else. */
   person?: boolean;
+  /** The direction of the arrow of an exit. To the right without this. */
+  way?: 'left' | 'right' | 'up' | 'down';
+}
+
+/** A hero that the player is not at the moment. */
+export interface Absent {
+  view: string;
+  /** Only in a game in which every hero has a variant of their own. */
+  variant?: string;
+  items: string[];
+  amounts: Record<string, number>;
+}
+
+/** Somebody whom the player can be. */
+export interface HeroDef<F extends Flags = Flags> {
+  name: Text<F>;
+  /** Where they are when the game begins. The one who begins is where `start` says. */
+  view: string;
+  /** For heroes who live at different times or under different lights. Without this the variant is the same for all. */
+  variant?: string;
+  items?: string[];
+  /** Whether the player can choose them now. Always without this. */
+  when?: (state: Readonly<GameState<F>>) => boolean;
+  /** What happens when the player becomes them. */
+  begin?: Handler<F>;
+}
+
+/** What happens when somebody comes to a view or leaves it. Opening a saved game is neither. */
+export interface PlaceDef<F extends Flags = Flags> {
+  /** Every time, before it is seen: things are put in their places here. Nothing can be said yet. */
+  before?: (turn: Turn<F>, from?: string) => void;
+  /** Only the first time, when it is on the screen and what brought the hero here has been said. */
+  first?: Handler<F>;
+  /** Every time, when it is on the screen, and after `first`. */
+  enter?: (turn: Turn<F>, from?: string) => void;
+  /** While the old one is still on the screen. */
+  leave?: (turn: Turn<F>, to: string) => void;
+}
+
+/**
+ * A part of the ground where something happens when the hero steps on it. The rules do not know where anybody stands,
+ * so in tests it can happen at any time when the region is there.
+ */
+export interface RegionDef<F extends Flags = Flags> {
+  id: string;
+  view: string;
+  variants?: string[];
+  when?: (state: Readonly<GameState<F>>) => boolean;
+  area: Area;
+  /** The hero stops there, and this happens. */
+  on?: Handler<F>;
+  off?: Handler<F>;
+  /** The hero goes on afterwards to where they were going. */
+  passes?: boolean;
+}
+
+/**
+ * Something that happens by itself after a while. The clock stands still while something is shown, a page is open or
+ * nobody looks at the game, and begins anew when `when` has been false in between. Not for puzzles: nobody should lose
+ * anything by being slow.
+ */
+export interface ClockDef<F extends Flags = Flags> {
+  when: (state: Readonly<GameState<F>>) => boolean;
+  /** Milliseconds, or the shortest and the longest time. */
+  ms: number | [number, number];
+  run: Handler<F>;
 }
 
 /** Something that can be done with a place, a person or a carried thing. */
@@ -195,6 +272,16 @@ export interface GameDef<F extends Flags = Flags> {
   opening?: Handler<F>;
   hotspots: HotspotDef<F>[];
   items: Record<string, ItemDef<F>>;
+  /** What happens on coming and going, by the names of the views. */
+  places?: Record<string, PlaceDef<F>>;
+  /** Parts of the ground where something happens. */
+  regions?: RegionDef<F>[];
+  /** What happens by itself. */
+  clocks?: Record<string, ClockDef<F>>;
+  /** For a game with several heroes. `start` tells who begins. Each has a place and pockets of their own. */
+  heroes?: Record<string, HeroDef<F>>;
+  /** All heroes carry the same things. */
+  sharedPockets?: boolean;
   /** Carried things that become something else together. For anything out of the ordinary there is `use` of an item. */
   recipes?: Recipe<F>[];
   /** Things are put into these and taken out of them, once `turn.open` has opened one. */
@@ -229,6 +316,9 @@ export type Action =
   | { type: 'put'; item: string }
   | { type: 'take'; item: string }
   | { type: 'shut' }
+  | { type: 'become'; hero: string }
+  | { type: 'step'; region: string; off?: boolean }
+  | { type: 'tick'; clock: string }
   | { type: 'do'; name: string }
   | { type: 'choose'; option: number }
   | { type: 'hint'; topic: string };
@@ -260,6 +350,14 @@ export interface Turn<F extends Flags = Flags> {
   put(item: string, container: string, count?: number): void;
   /** From a container into the pocket. */
   take(item: string, container: string, count?: number): void;
+  /** The player is somebody else from now on. */
+  become(hero: string): void;
+  /** Into the pocket of another hero, all of them or as many as told. False if there is no room for it. */
+  hand(item: string, hero: string, count?: number): boolean;
+  /** The view in which a hero is. */
+  where(hero: string): string;
+  /** Whether the player has been in a view, in a game that has `places`. */
+  visited(view: string): boolean;
   go(place: { view?: string; variant?: string }): void;
   say(...lines: (string | Line)[]): void;
   /** Like `say`, for what happens in the story, as against what a click tells about a thing. */

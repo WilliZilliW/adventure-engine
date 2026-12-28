@@ -4,7 +4,11 @@ What each version means for a game that uses the engine. Newest first.
 
 ## Not yet a version
 
-The first step of [docs/roadmap.md](docs/roadmap.md): things, and what one does with them. A game that uses none of it has to change nothing but the calls of `canCombine`.
+The first two steps of [docs/roadmap.md](docs/roadmap.md): things and what one does with them, and places and people. A game that uses none of it has to change nothing but the calls of `canCombine`.
+
+What a player of an older game can notice: a click on nothing is answered with a small ring, a hero who is told to go somewhere else on the way does not stop first, and the name beside the cursor tells about the right button in a game that has `look`.
+
+### Things
 
 - Changed: `canCombine` takes the state as its second argument, because recipes depend on it.
 - New: `recipes` in the rules. Any number of things become something else together, whichever is used on which. A recipe tells what is used up, what is kept, how many are needed and what is said when it is too early.
@@ -24,6 +28,30 @@ The first step of [docs/roadmap.md](docs/roadmap.md): things, and what one does 
 - New: whatever a game does not use is nowhere to be seen in it, and does not have to be written. In `Presentation` only `title` and `arts` are needed. Without `settings` the game offers those that it has use for: no volumes without sounds. The settings of a game with sounds are as before.
 - New: a game without a `journal` still has the hints and the goals behind the same button.
 - New: a save from an earlier version gets the flags and everything else that it lacks, with the values that a new game begins with. `migrate` is needed only for more than that.
+### Places and people
+
+- New: `places`. `before`, `first`, `enter` and `leave` tell what happens when somebody comes to a view or leaves it. Opening a save is neither. `turn.visited` tells whether the player has been in a view.
+- New: `regions` of the ground, where something happens when the hero steps on them or off them. A hurried click does not jump over them. With `passes` the hero goes on afterwards to where they were going.
+- New: `clocks` for what happens by itself after a while. They stand still while something is shown, a page is open, or the player reads.
+- New: `heroes`. The player can be several people, each with a place and pockets of their own, or with `sharedPockets`. `turn.become`, `turn.hand` and `turn.where` go with them. Buttons at the edge and the number keys change the hero, and `portraits` in `Presentation` gives the pictures.
+- New: a picture has a `size`, and can be wider or higher than the screen. The camera follows the hero, or the pointer when there is nobody. What the keyboard goes to comes into sight. `speed` of a layer makes it go by faster or slower.
+- New: `camera` in `Presentation` tells from where and how near a place is seen. In a cue, `camera.look` and `camera.shake` do it for a while.
+- New: `passing` in `Presentation`: a cut, one picture through another, sliding in from a side, or a circle that shuts and opens. The short darkness is still what a game gets if it says nothing.
+- New: figures can be drawn from the front and from behind with `sides`. Those who turn round do it by way of the front.
+- New: figures that live. `idles` are small movements by chance, `does` is what somebody does over and over by themselves, also words to nobody over the head, and `follows` makes somebody come after another. They stand still when the player points at them, so that nobody has to chase them.
+- New: `solid` figures are walked around, and those who `yields` step aside.
+- New: `move` of a `stand` is what the hero does there with the hands. The thing happens at the moment `at` of the move.
+- New: `lights` and `tint` of a floor colour whoever stands there.
+- New: the hero walks after the pointer while the button is held down on the ground.
+- New: `way` of a hotspot turns the arrow of an exit.
+- New: `pixels` of a look keeps drawings of large square pixels sharp.
+- New: when another place takes long to load, the cursor tells how far it is.
+- New: a look gets `uSeen`, the part of the picture that is seen, and `uStage`. `STAGE` is the size of the picture, which is the same as before in one of the ordinary size.
+- New: `hardToHit` takes the sizes of the views that are larger than the screen.
+- Changed: a figure that has far to go in a wide place takes longer than a second and a half. Across one screen nothing has changed.
+
+### Mended
+
 - Fixed: a reply no longer covers the things of a player who carries more than three.
 - Fixed: a keyboard player who has done something with a carried thing goes on from the same thing.
 - Fixed: somebody who moves the text on with many clicks or keys no longer starts something new with the one that comes just after the last text.
