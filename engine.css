@@ -107,11 +107,41 @@ button {
   position: absolute;
   left: calc(24 * var(--u));
   bottom: calc(20 * var(--u));
+}
+
+.inventory,
+.inventory .row {
   display: flex;
   gap: calc(12 * var(--u));
 }
 
+.more-items {
+  width: max(44px, calc(64 * var(--u)));
+  background: var(--veil) center / 50% no-repeat;
+  border: 2px solid rgb(230 220 200 / 25%);
+  border-radius: calc(10 * var(--u));
+}
+
+.more-items.before {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='none' stroke='%23e6dcc8' stroke-width='3'%3E%3Cpath d='M20 6l-9 10 9 10'/%3E%3C/svg%3E");
+}
+
+.more-items.after {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='none' stroke='%23e6dcc8' stroke-width='3'%3E%3Cpath d='M12 6l9 10-9 10'/%3E%3C/svg%3E");
+}
+
+.more-items:hover {
+  border-color: rgb(240 200 130 / 70%);
+}
+
+.more-items[aria-disabled="true"] {
+  opacity: 0.35;
+}
+
 .item {
+  position: relative;
+  box-sizing: border-box;
+  touch-action: none;
   width: max(44px, calc(104 * var(--u)));
   height: max(44px, calc(104 * var(--u)));
   background: var(--veil);
@@ -123,6 +153,16 @@ button {
   width: 100%;
   height: 100%;
   object-fit: contain;
+}
+
+.item .count {
+  position: absolute;
+  right: 0.3em;
+  bottom: 0.1em;
+  font-size: 0.8em;
+  text-shadow:
+    0 0 0.15em #000,
+    0 0 0.3em #000;
 }
 
 .item:hover {
@@ -160,6 +200,100 @@ button {
     transform: translateY(calc(-60 * var(--u)));
     opacity: 0;
   }
+}
+
+/* An open chest or shelf, above the carried things. */
+
+.container-box {
+  position: absolute;
+  left: 50%;
+  /* A reply has room below it. */
+  bottom: calc(400 * var(--u));
+  translate: -50%;
+  box-sizing: border-box;
+  min-width: calc(620 * var(--u));
+  max-width: calc(1100 * var(--u));
+  padding: calc(24 * var(--u)) calc(34 * var(--u)) calc(34 * var(--u));
+  background: var(--veil);
+  border: 2px solid rgb(240 192 112 / 60%);
+  border-radius: calc(12 * var(--u));
+}
+
+.container-box h2 {
+  margin: 0 max(44px, calc(70 * var(--u))) 0.4em 0;
+  font-weight: normal;
+  font-size: 1.1em;
+}
+
+.container-box .row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(12 * var(--u));
+  min-height: max(44px, calc(104 * var(--u)));
+}
+
+.container-box .close {
+  position: absolute;
+  right: calc(10 * var(--u));
+  top: calc(8 * var(--u));
+  width: max(44px, calc(70 * var(--u)));
+  height: max(44px, calc(70 * var(--u)));
+  font-size: 1.6em;
+  line-height: 1;
+}
+
+/* Verbs: a small menu beside the cursor, or all of them in a bar. */
+
+.verb-menu {
+  position: absolute;
+  inset: 0;
+}
+
+.verb-menu .verbs {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  min-width: max(120px, calc(220 * var(--u)));
+  background: var(--veil);
+  border: 1px solid rgb(240 192 112 / 60%);
+  border-radius: calc(8 * var(--u));
+}
+
+.verb-menu button,
+.verb-bar button {
+  min-height: max(44px, calc(60 * var(--u)));
+  padding: 0 1em;
+  text-align: left;
+}
+
+.verb-menu button:hover,
+.verb-menu button:focus-visible {
+  background: rgb(240 192 112 / 20%);
+  outline-offset: -3px;
+}
+
+.verb-bar {
+  position: absolute;
+  left: calc(24 * var(--u));
+  bottom: calc(136 * var(--u));
+  display: flex;
+  gap: calc(8 * var(--u));
+}
+
+.verb-bar button {
+  background: var(--veil);
+  border: 2px solid rgb(230 220 200 / 25%);
+  border-radius: calc(8 * var(--u));
+  font-size: 0.85em;
+}
+
+.verb-bar button:hover {
+  border-color: rgb(240 200 130 / 70%);
+}
+
+.verb-bar button[aria-pressed="true"] {
+  border-color: var(--glow);
+  background: rgb(80 60 30 / 85%);
 }
 
 .buttons {
@@ -252,6 +386,15 @@ html:not(.still) .goal.new {
   gap: calc(14 * var(--u));
   padding-bottom: calc(22 * var(--u));
   box-sizing: border-box;
+}
+
+/* Nothing is said on top of the things that the player carries. */
+.captions.lifted {
+  padding-bottom: calc(max(44px, 104 * var(--u)) + 36 * var(--u));
+}
+
+.captions.over-verbs {
+  padding-bottom: calc(max(44px, 104 * var(--u)) + max(44px, 60 * var(--u)) + 60 * var(--u));
 }
 
 .captions .line,
@@ -603,6 +746,12 @@ details {
   min-width: min(92%, 700px);
   background: var(--paper);
   color: var(--paper-ink);
+}
+
+.book:has(.margin[hidden]),
+.book.only-margin {
+  grid-template-columns: 1fr;
+  width: calc(1000 * var(--u));
 }
 
 .book .page {

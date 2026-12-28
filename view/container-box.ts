@@ -1,0 +1,94 @@
+import { el } from './dom';
+import { dragFrom } from './drag';
+import type { CarriedItem } from './inventory-bar';
+import { fill, type Words } from './words';
+
+export interface ContainerEvents {
+  take: (item: string) => void;
+  look: (item: string) => void;
+  shut: () => void;
+  /** A thing is on the way out of it, or no longer. */
+  drag: (item: CarriedItem | undefined) => void;
+  point: (label: string | undefined) => void;
+}
+
+/** What is in an open container. A click takes something out, and a click on a carried thing puts it in. */
+export class ContainerBox {
+  readonly root = el('div', { class: 'container-box', role: 'dialog', hidden: true });
+  private readonly close: HTMLButtonElement;
+  /** The place of the keyboard in it. */
+  private place = 0;
+
+  constructor(
+    private readonly events: ContainerEvents,
+    private readonly words: Words,
+  ) {
+    this.close = el(
+      'button',
+      { type: 'button', class: 'close', 'aria-label': words.close, click: events.shut },
+      '×',
+    );
+  }
+
+  render(label: string | undefined, items: CarriedItem[], byKeyboard: boolean): void {
+    const all = [...this.root.querySelectorAll('button')];
+    const at = all.indexOf(document.activeElement as HTMLButtonElement);
+    if (at >= 0) this.place = at;
+    if (label === undefined) this.place = 0;
+    this.root.hidden = label === undefined;
+    if (label === undefined) return;
+    this.root.setAttribute('aria-label', label);
+    this.root.replaceChildren(
+      el('h2', {}, label),
+      el(
+        'div',
+        { class: 'row' },
+        ...items.map((item) => this.button(item)),
+        items.length === 0 && el('p', { class: 'help' }, this.words.empty),
+      ),
+      this.close,
+    );
+    const now = [...this.root.querySelectorAll('button')];
+    if (byKeyboard) now[Math.min(this.place, now.length - 1)]?.focus({ preventScroll: true });
+  }
+
+  private button(item: CarriedItem): HTMLElement {
+    const name = item.count > 1 ? fill(this.words.amount, { item: item.name, count: item.count }) : item.name;
+    const label = fill(this.words.takeOut, { item: item.name });
+    return el(
+      'button',
+      {
+        type: 'button',
+        class: 'item',
+        'data-id': item.id,
+        'aria-label': name,
+        click: () => this.events.take(item.id),
+        contextmenu: (event: MouseEvent) => {
+          event.preventDefault();
+          event.stopPropagation();
+          this.events.look(item.id);
+        },
+        keydown: (event: KeyboardEvent) => {
+          if (event.key !== 'Enter' || !event.shiftKey) return;
+          event.preventDefault();
+          event.stopPropagation();
+          this.events.look(item.id);
+        },
+        pointerdown: (event: PointerEvent) =>
+          dragFrom(
+            event,
+            () => this.events.drag(item),
+            (on) => {
+              this.events.drag(undefined);
+              // Anywhere outside it is out of it.
+              if (on && !this.root.contains(on)) this.events.take(item.id);
+            },
+          ),
+        pointerenter: () => this.events.point(label),
+        pointerleave: () => this.events.point(undefined),
+      },
+      el('img', { src: item.icon, alt: '', draggable: 'false' }),
+      item.count > 1 && el('span', { class: 'count', 'aria-hidden': 'true' }, String(item.count)),
+    );
+  }
+}

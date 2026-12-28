@@ -183,7 +183,10 @@ describe('two carried items', () => {
       a.type === 'combine' ? [`${a.item}+${a.on}`] : [],
     );
     expect(pairs).toEqual(['coin+glue', 'glue+coin']);
-    expect([canCombine(def, 'glue', 'coin'), canCombine(def, 'hat', 'glue')]).toEqual([true, false]);
+    expect([canCombine(def, both, 'glue', 'coin'), canCombine(def, both, 'hat', 'glue')]).toEqual([
+      true,
+      false,
+    ]);
     expect(() => perform(def, both, { type: 'combine', item: 'hat', on: 'glue' })).toThrow('combined');
     expect(() => perform(def, both, { type: 'combine', item: 'glue', on: 'glue' })).toThrow('combined');
   });

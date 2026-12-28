@@ -2,6 +2,33 @@
 
 What each version means for a game that uses the engine. Newest first.
 
+## Not yet a version
+
+The first step of [docs/roadmap.md](docs/roadmap.md): things, and what one does with them. A game that uses none of it has to change nothing but the calls of `canCombine`.
+
+- Changed: `canCombine` takes the state as its second argument, because recipes depend on it.
+- New: `recipes` in the rules. Any number of things become something else together, whichever is used on which. A recipe tells what is used up, what is kept, how many are needed and what is said when it is too early.
+- New: `turn.swap` turns a thing into another one in the same place.
+- New: things with `many` are carried in numbers. `give` and `drop` take a number, `turn.count` tells how many there are, and the number stands in the corner of the picture.
+- New: `verbs`. Besides the sensible thing, places and carried things can have others: look, push, smell. The right button looks, or opens a small menu if more can be done. With `verbs: 'menu'` in `Presentation` the left button opens it as well, and with `verbs: 'bar'` all verbs are in sight. Shift and Enter are the right button of a keyboard.
+- New: the right button puts back what is in the hand, and looks at a carried thing. The menu of the browser no longer opens over the picture.
+- New: a carried thing can be dragged where it is to be used. Click and click works as before.
+- New: things are given to a hotspot with `person`, and used on others.
+- New: `useAny` of a hotspot and of an item, for the reply to anything that has none of its own. They come before `useAnything`.
+- New: `turn.vary` can begin again after the last reply, or take them by lot without ever saying the same one twice in a row.
+- New: `containers`. `turn.open` shows what is in a chest, and the player takes things out and puts others in.
+- New: `carries` limits how much can be carried at once, and `turn.hasRoom` tells whether there is room.
+- New: `turn.had` tells whether something has ever been carried.
+- New: only eight things are in sight at a time, and the rest behind arrows. `pocket` in `Presentation` changes the number.
+- New: `words` in `Presentation` changes any word that the engine itself puts on the screen. `view/words.ts` has all of them.
+- New: whatever a game does not use is nowhere to be seen in it, and does not have to be written. In `Presentation` only `title` and `arts` are needed. Without `settings` the game offers those that it has use for: no volumes without sounds. The settings of a game with sounds are as before.
+- New: a game without a `journal` still has the hints and the goals behind the same button.
+- New: a save from an earlier version gets the flags and everything else that it lacks, with the values that a new game begins with. `migrate` is needed only for more than that.
+- Fixed: a reply no longer covers the things of a player who carries more than three.
+- Fixed: a keyboard player who has done something with a carried thing goes on from the same thing.
+- Fixed: somebody who moves the text on with many clicks or keys no longer starts something new with the one that comes just after the last text.
+- Fixed: on a slow computer a line is seen for a third of a second before a click can move it on. Before, the time was counted from when it was written and not from when it was seen.
+
 ## v0.4.0 (28 December 2026)
 
 What happens to carried things is seen in the inventory, and only things that are meant for each other can be used on each other.

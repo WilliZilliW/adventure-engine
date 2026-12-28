@@ -55,10 +55,6 @@ const running = await play(
   game,
   {
     title: 'My game',
-    tagline: 'One lamp.',
-    warnings: [],
-    startLabel: 'Start',
-    continueLabel: 'Go on',
     arts: [
       {
         look: plainLook(),
@@ -76,12 +72,6 @@ const running = await play(
         }),
       },
     ],
-    icons: {},
-    sounds: {},
-    loops: () => ({}),
-    cues: {},
-    hintsTitle: 'Help',
-    hintsIntro: 'One step at a time.',
   },
   document.querySelector('#app') as HTMLElement,
 );
@@ -90,19 +80,33 @@ const running = await play(
 Object.assign(window, { running });
 ```
 
-`tests/room/` is a slightly larger example with every part in use.
+That is all there is in it. A game takes from the engine what suits its story, and whatever it does not use is nowhere to be seen: no inventory, no journal, no settings for sounds that it does not have. [docs/features.md](docs/features.md) lists what there is to choose from, and the pages in `tests/room/` show every part in use.
 
 What a game decides for itself:
 
-| What                                                                | Where                                    |
-| ------------------------------------------------------------------- | ---------------------------------------- |
-| Rules, texts, hotspots, items, talks and hints                      | `GameDef` in `core/types.ts`             |
-| Titles and labels, pictures, sounds and shows                       | `Presentation` in `play.ts`              |
-| The journal: its pages with `journal`, its name with `journalTitle` | `Presentation` in `play.ts`              |
-| Goals in the corner, and which settings there are                   | `Presentation` in `play.ts`              |
-| Colours and fonts                                                   | The variables at the top of `engine.css` |
+| What                                                                | Where                                             |
+| ------------------------------------------------------------------- | ------------------------------------------------- |
+| Rules, texts, hotspots, items, talks and hints                      | `GameDef` in `core/types.ts`                      |
+| Titles and labels, pictures, sounds and shows                       | `Presentation` in `play.ts`                       |
+| The journal: its pages with `journal`, its name with `journalTitle` | `Presentation` in `play.ts`                       |
+| Goals in the corner, and which settings there are                   | `Presentation` in `play.ts`                       |
+| The words of the engine: labels, buttons, settings                  | `words` in `Presentation`, out of `view/words.ts` |
+| Colours and fonts                                                   | The variables at the top of `engine.css`          |
 
 All places on the screen are given on a stage of 1920 × 1080 units.
+
+### Things
+
+What the player carries needs only a name, a picture and `look`. The rest is there for a game that wants it. The test workshop in `tests/room/` is a small example of each.
+
+| What                                       | How                                                                                                    |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
+| Things that become something else together | `recipes`: what is needed, what is used up, what comes of it                                           |
+| Several of one kind                        | `many` of the item, and a number for `turn.give` and `turn.drop`                                       |
+| Something is used on a place               | `use` of the hotspot. Then `useAny` of the hotspot, of the item, and last `useAnything`                |
+| Looking and doing apart, and other verbs   | `verbs` of the game, of a hotspot and of an item. `verbs` in `Presentation` tells how they are offered |
+| A chest that things are put into           | `containers`, and `turn.open`                                                                          |
+| A limit to what is carried                 | `carries`, and `turn.hasRoom`                                                                          |
 
 ### Figures
 
@@ -122,7 +126,7 @@ A hotspot says with `stand` where something is done, and with `on` that it belon
 | `core/`               | Rules, saves, settings, hints, walking and the joints of figures. No screen                     |
 | `view/`               | Picture, figures, hotspots, texts, cursor, panels and sound                                     |
 | `play.ts`             | Puts the two together and runs the game                                                         |
-| `tests/`              | Tests, the test room and the test yard                                                          |
+| `tests/`              | Tests, the test room, the test yard and the test workshop                                       |
 | `tools/`              | Plays a game in Chrome with a real mouse, checks the engine in the test room and counts flashes |
 | `docs/game-design.md` | Design rules for any point-and-click adventure                                                  |
 
@@ -143,7 +147,7 @@ npm install
 npm run dev
 ```
 
-`npm run dev` opens the test room. The test yard, where somebody walks, is at `/tests/room/yard.html`. `npm run check` checks types, lint and tests. `npm run check:browser` checks the engine in the test room with a real mouse and keyboard, in Chrome without a window. Set `CHROME` if Chrome is somewhere else than in its usual place. On a computer without a graphics card `SLOW=4 AT_ONCE=4` gives the checks more time and runs four of them at once.
+`npm run dev` opens the test room. The test yard, where somebody walks, is at `/tests/room/yard.html`, and the workshop, with everything that can be done with things, at `/tests/room/workshop.html`. `npm run check` checks types, lint and tests. `npm run check:browser` checks the engine in the test room with a real mouse and keyboard, in Chrome without a window. Set `CHROME` if Chrome is somewhere else than in its usual place. On a computer without a graphics card `SLOW=4 AT_ONCE=4` gives the checks more time and runs four of them at once.
 
 In a game that has the engine as a submodule, all of these except `npm install` work in `src/engine` as well. They use the packages of the game.
 

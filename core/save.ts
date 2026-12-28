@@ -1,3 +1,4 @@
+import { boxesOf } from './rules';
 import type { Flags, GameDef, GameState } from './types';
 
 /** The part of `Storage` that saves need, so tests can use their own. */
@@ -64,20 +65,36 @@ function open<F extends Flags>(def: GameDef<F>, raw: string): GameState<F> | und
   try {
     const file = JSON.parse(raw) as Partial<SaveFile>;
     if (file.game !== def.id || typeof file.version !== 'number') return undefined;
-    const state =
-      file.version === def.version ? (file.state as GameState<F>) : def.migrate?.(file.state, file.version);
-    return state && isState(def, state) ? state : undefined;
+    const state = mended(
+      def,
+      file.version === def.version ? file.state : def.migrate?.(file.state, file.version),
+    );
+    return isState(def, state) ? state : undefined;
   } catch {
     return undefined;
   }
 }
 
+/**
+ * A save from an earlier version of the game or the engine lacks what has been added since. New flags get the value that
+ * they have at the beginning. Whatever needs more than that is for `migrate`.
+ */
+function mended<F extends Flags>(def: GameDef<F>, state: unknown): unknown {
+  if (!isRecord(state) || !isRecord(state.flags)) return state;
+  const items = Array.isArray(state.items) ? state.items : [];
+  const boxes = { ...boxesOf(def), ...(isRecord(state.boxes) ? state.boxes : {}) };
+  const flags = { ...def.start().flags, ...state.flags };
+  return { amounts: {}, had: [...items], box: null, ...state, boxes, flags };
+}
+
 /** Checks the shape, so a damaged save cannot break the game later. */
 function isState<F extends Flags>(def: GameDef<F>, value: unknown): value is GameState<F> {
   if (!isRecord(value)) return false;
-  const { view, variant, flags, items, talk, counts, hints } = value;
+  const { view, variant, flags, items, amounts, had, boxes, box, talk, counts, hints } = value;
   if (typeof view !== 'string' || typeof variant !== 'string') return false;
-  if (!isRecord(flags) || !isRecord(counts) || !isRecord(hints)) return false;
+  if (!isRecord(flags) || ![amounts, counts, hints].every(isRecord)) return false;
+  if (!Array.isArray(had) || !isRecord(boxes) || !Object.values(boxes).every(isRecord)) return false;
+  if (box !== null && !(typeof box === 'string' && def.containers?.[box])) return false;
   if (!Array.isArray(items) || !items.every((i) => typeof i === 'string' && i in def.items)) return false;
   if (talk !== null && !isRecord(talk)) return false;
   const expected = def.start().flags;

@@ -7,8 +7,10 @@ The shared base of our point-and-click adventures, made for `a-hundred-years-of-
 **Somebody names a book and a style, and Claude can make a good point-and-click adventure out of it with this engine.** Any book, any style. Decided by Vili on 28 December 2026. Everything here is measured by that:
 
 - **The engine can do what an adventure needs before a game asks for it.** What players know from other adventures is there, works in the way they expect, and is tested. `docs/roadmap.md` tells what is missing.
+- **Every feature is a choice of the game.** No game needs all of them. One that a game does not use is nowhere to be seen in it: not on the screen, not in the settings, and nothing has to be written to leave it out. `tests/room/bare.html` is the smallest game there is, and a check looks that nothing extra is in it. Decided by Vili on 28 December 2026.
 - **A game is mostly data**: places, things, people, talks, texts and pictures. Code is for what only that game has.
 - **The way from a book to a game is written down for Claude**, step by step, so that a new session without any memory of the earlier games can follow it.
+- **What can be looked up is looked up.** Before something is decided, it is checked from outside sources, and the source is written beside the decision. `docs/sources-to-check.md` tells what is still open. Decided by Vili on 28 December 2026.
 - **A mistake is found by a tool, not by the player.** What can go wrong in every game has a check in the engine: dead ends, missing replies, missing pictures, targets that are too small, text that does not fit.
 
 ## No game in the engine

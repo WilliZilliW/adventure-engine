@@ -2,14 +2,27 @@ import type { Area, Flags, GameState, HotspotDef } from '../core/types';
 import { svgEl } from './dom';
 import { STAGE_HEIGHT, STAGE_WIDTH } from './stage-size';
 
+export interface PointedAt {
+  id: string;
+  label: string;
+  kind: string;
+  /** The middle of it, in stage units. */
+  x: number;
+  y: number;
+  keyboard: boolean;
+}
+
 export interface HotspotEvents {
-  choose: (id: string) => void;
+  /** The place is in pixels of the window. */
+  choose: (id: string, at: { x: number; y: number }) => void;
+  /** The right button, or what stands for it on a keyboard. */
+  other: (id: string, at: { x: number; y: number }) => void;
   /** A click where there is no hotspot, in stage units. */
   miss?: (x: number, y: number) => void;
   /** Where a figure is, for the hotspots that follow one. */
   figure?: (id: string) => { x: number; y: number; scale: number } | undefined;
   /** The pointer or the keyboard focus is on a hotspot, or on none. */
-  point: (spot: { label: string; kind: string; x: number; y: number; keyboard: boolean } | undefined) => void;
+  point: (spot: PointedAt | undefined) => void;
 }
 
 /** Hotspots are real buttons on top of the picture, so they work with a keyboard as well. */
@@ -51,6 +64,7 @@ export class HotspotLayer {
           const on = h.on === undefined ? undefined : this.events.figure?.(h.on);
           const { x, y, scale } = on ?? { x: 0, y: 0, scale: 1 };
           this.events.point({
+            id: h.id,
             label,
             kind: h.kind,
             x: x + (box.x + box.w / 2) * scale,
@@ -64,13 +78,27 @@ export class HotspotLayer {
         shape.setAttribute('tabindex', '0');
         shape.setAttribute('aria-label', label);
         shape.setAttribute('data-id', h.id);
-        shape.addEventListener('click', () => this.events.choose(h.id));
+        const middle = () => {
+          const { x, y, width, height } = shape.getBoundingClientRect();
+          return { x: x + width / 2, y: y + height / 2 };
+        };
+        shape.addEventListener('click', (event) => {
+          const { clientX: x, clientY: y } = event as MouseEvent;
+          this.events.choose(h.id, { x, y });
+        });
+        shape.addEventListener('contextmenu', (event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          const { clientX: x, clientY: y, button } = event as MouseEvent;
+          this.events.other(h.id, button === 2 ? { x, y } : middle());
+        });
         shape.addEventListener('keydown', (event) => {
-          const { key } = event as KeyboardEvent;
+          const { key, shiftKey } = event as KeyboardEvent;
           if (key !== 'Enter' && key !== ' ') return;
           event.preventDefault();
           event.stopPropagation();
-          this.events.choose(h.id);
+          if (shiftKey) this.events.other(h.id, middle());
+          else this.events.choose(h.id, middle());
         });
         shape.addEventListener('pointerenter', () => point(false));
         shape.addEventListener('pointerleave', () => this.events.point(undefined));

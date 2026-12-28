@@ -127,9 +127,18 @@ function pathTo<F extends Flags>(visits: Map<string, Visit<F>>, key: string): Ac
 }
 
 function keyOf<F extends Flags>(state: GameState<F>): string {
-  const { view, variant, items, talk, flags } = state;
+  const { view, variant, items, amounts, had, boxes, box, talk, flags } = state;
   // Turns copy the flags in one piece, so they are always in the same order.
   const parts: unknown[] = [view, variant, items.length > 1 ? [...items].sort() : items[0]];
+  for (const item of Object.keys(amounts).sort()) parts.push(item, amounts[item]);
+  parts.push('had', ...had.filter((item) => !items.includes(item)).sort(), 'box', box);
+  for (const inside of Object.values(boxes))
+    parts.push(
+      'in',
+      ...Object.keys(inside)
+        .sort()
+        .flatMap((item) => [item, inside[item]]),
+    );
   parts.push(talk?.id, talk?.node);
   for (const name in flags) parts.push(flags[name]);
   return parts.join('|');

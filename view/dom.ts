@@ -1,6 +1,6 @@
 import { emphasis } from '../core/emphasis';
 
-type Child = Node | string | undefined | false;
+type Child = Node | string | undefined | false | 0;
 
 /** A small helper for building elements. */
 export function el<K extends keyof HTMLElementTagNameMap>(
@@ -14,7 +14,7 @@ export function el<K extends keyof HTMLElementTagNameMap>(
     else if (value === true) node.setAttribute(name, '');
     else if (value !== false) node.setAttribute(name, value);
   }
-  node.append(...children.filter((c): c is Node | string => c !== undefined && c !== false));
+  node.append(...children.filter((c): c is Node | string => c !== undefined && c !== false && c !== 0));
   return node;
 }
 

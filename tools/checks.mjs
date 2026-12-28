@@ -4,6 +4,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
 import { openGame } from './browser.mjs';
+import { workshopChecks, workshopPages } from './workshop-checks.mjs';
 
 /**
  * Checks the engine in a real browser, in the test room and the test yard. Starts a server of its own unless it gets
@@ -27,8 +28,9 @@ const watchText = (game) =>
     const line = document.querySelector('${line}');
     const text = line.hidden ? '' : line.querySelector('.text').textContent;
     const now = performance.now();
+    // A text is on the screen until the frame in which another one takes its place.
+    if (texts.length > 0) texts.at(-1).ms = now - texts.at(-1).from;
     if (texts.at(-1)?.text !== text) texts.push({ text, from: now, ms: 0, waits: !line.querySelector('.more').hidden });
-    texts.at(-1).ms = now - texts.at(-1).from;
     requestAnimationFrame(look);
   })()`);
 const textsSeen = async (game) =>
@@ -597,7 +599,33 @@ const yardChecks = {
     await game.shot(`${folder}/yard-small.png`);
   },
 };
-Object.assign(checks, yardChecks);
+const bareChecks = {
+  async 'a game that uses nothing extra shows nothing extra'(game) {
+    // What the player sees and can reach with the keyboard, by its class.
+    const seen = () =>
+      game.run(`[...document.querySelectorAll('.stage button, .stage input, .goal, .verb-bar, .container-box, .item')]
+        .filter((e) => e.checkVisibility()).map((e) => e.className || e.type).sort()`);
+    assert.deepEqual(await seen(), ['hud-button hud-reveal', 'hud-button hud-settings']);
+    await game.tap('[data-id="lamp"]', 'right');
+    await game.sleep(100);
+    assert.deepEqual([await game.run('running.busy'), (await game.state()).flags.lit], [false, false]);
+    assert.equal(await game.run('document.querySelector(".verb-menu").hidden'), true);
+    await game.press('j');
+    assert.equal(await game.run('!!document.querySelector(".panel")'), false);
+    await game.tap('[data-id="lamp"]');
+    await game.until(`!running.busy && ${text} === "That is better."`);
+    await game.press('Escape');
+    const names = await game.run(
+      '[...document.querySelectorAll(".settings b, .settings legend")].map((e) => e.textContent)',
+    );
+    assert.deepEqual(names, ['Text goes on by itself', 'Still picture', 'Normal cursor', 'Text size']);
+    assert.equal(await game.run('document.querySelectorAll(".slider").length'), 0);
+    await game.shot(`${folder}/bare-settings.png`);
+  },
+};
+
+const things = workshopChecks(folder);
+Object.assign(checks, yardChecks, things, bareChecks);
 
 const settings = (values) => ({ 'test-room.settings': values });
 /** The guard has been paid and the door can be opened. */
@@ -639,7 +667,11 @@ const server = process.argv[3]
   : await createServer({ root, logLevel: 'error', server: { port: 0 } });
 await server?.listen();
 const url = process.argv[3] ?? new URL('tests/room/index.html', server.resolvedUrls.local[0]).href;
-const yardUrl = new URL('yard.html', url).href;
+const pageOf = (name) => {
+  if (name in things) return new URL(`workshop.html${workshopPages[name] ?? ''}`, url).href;
+  if (name in bareChecks) return new URL('bare.html', url).href;
+  return name in yardChecks ? new URL('yard.html', url).href : url;
+};
 
 const words = process.env.CHECKS?.split(',') ?? [''];
 const wanted = Object.entries(checks).filter(([name]) => words.some((w) => name.includes(w)));
@@ -654,7 +686,7 @@ const worker = async () => {
   }
 };
 const runCheck = async ([name, check], i) => {
-  const game = await openGame(name in yardChecks ? yardUrl : url, windows[name] ?? {});
+  const game = await openGame(pageOf(name), windows[name] ?? {});
   try {
     await game.until('!!document.querySelector(".title-screen .main:not(:disabled)")');
     await game.begin();

@@ -33,7 +33,7 @@ const SOFTWARE = process.platform === 'linux' ? ['--enable-unsafe-swiftshader'] 
  */
 const SLOW = Math.max(Number(process.env.SLOW) || 1, 1);
 
-const KEYS = { Enter: 13, Escape: 27, Tab: 9, h: 72, j: 74, l: 76 };
+const KEYS = { Enter: 13, Escape: 27, Tab: 9, ArrowDown: 40, ArrowUp: 38, h: 72, j: 74, l: 76 };
 
 export async function openGame(url, { width = 1920, height = 1080, stored = {} } = {}) {
   const profile = mkdtempSync(join(tmpdir(), 'adventure-'));
@@ -124,14 +124,20 @@ export async function openGame(url, { width = 1920, height = 1080, stored = {} }
       await sleep(40);
     }
   };
-  const mouse = async (type, x, y) =>
-    send('Input.dispatchMouseEvent', {
+  /** Whether the left button is down, for the movements in between. */
+  let down = false;
+  const mouse = async (type, x, y, button = 'left') => {
+    if (button === 'left' && type !== 'mouseMoved') down = type === 'mousePressed';
+    const moving = type === 'mouseMoved';
+    return send('Input.dispatchMouseEvent', {
       type,
       x,
       y,
-      button: type === 'mouseMoved' ? 'none' : 'left',
-      clickCount: 1,
+      button: moving ? (down ? 'left' : 'none') : button,
+      buttons: down ? 1 : 0,
+      clickCount: moving ? 0 : 1,
     });
+  };
   /** Two clicks as close together as the browser can take them. */
   const doubleClick = async (x, y) => {
     await mouse('mouseMoved', x, y);
@@ -139,10 +145,27 @@ export async function openGame(url, { width = 1920, height = 1080, stored = {} }
       ['mousePressed', 'mouseReleased', 'mousePressed', 'mouseReleased'].map((t) => mouse(t, x, y)),
     );
   };
-  const click = async (x, y) => {
+  const click = async (x, y, button = 'left') => {
     await mouse('mouseMoved', x, y);
-    await mouse('mousePressed', x, y);
-    await mouse('mouseReleased', x, y);
+    await mouse('mousePressed', x, y, button);
+    await mouse('mouseReleased', x, y, button);
+  };
+  /** Where an element can be hit with the mouse. */
+  const findSpot = async (selector) => {
+    const spot = await run(`(() => {
+      const el = document.querySelector(${JSON.stringify(selector)});
+      if (!el) return 'missing';
+      if (el instanceof HTMLElement) el.scrollIntoView({ block: 'nearest' });
+      const b = el.getBoundingClientRect();
+      for (const fx of [.5,.3,.7,.1,.9]) for (const fy of [.5,.3,.7,.1,.9]) {
+        const x = b.x + b.width * fx, y = b.y + b.height * fy;
+        const top = document.elementFromPoint(x, y);
+        if (top && (top === el || el.contains(top))) return [x, y];
+      }
+      return 'covered';
+    })()`);
+    if (typeof spot === 'string') throw new Error(`${spot}: ${selector}`);
+    return spot;
   };
 
   const heard = [];
@@ -180,21 +203,29 @@ export async function openGame(url, { width = 1920, height = 1080, stored = {} }
       lastLine = '';
     },
     /** Finds a spot of an element that nothing covers and clicks there with the mouse. */
-    async tap(selector) {
-      const spot = await run(`(() => {
-        const el = document.querySelector(${JSON.stringify(selector)});
-        if (!el) return 'missing';
-        if (el instanceof HTMLElement) el.scrollIntoView({ block: 'nearest' });
-        const b = el.getBoundingClientRect();
-        for (const fx of [.5,.3,.7,.1,.9]) for (const fy of [.5,.3,.7,.1,.9]) {
-          const x = b.x + b.width * fx, y = b.y + b.height * fy;
-          const top = document.elementFromPoint(x, y);
-          if (top && (top === el || el.contains(top))) return [x, y];
-        }
-        return 'covered';
-      })()`);
-      if (typeof spot === 'string') throw new Error(`${spot}: ${selector}`);
-      await click(...spot);
+    async tap(selector, button = 'left') {
+      await click(...(await findSpot(selector)), button);
+    },
+    /** Moves the mouse over an element without pressing anything. */
+    async over(selector) {
+      await mouse('mouseMoved', ...(await findSpot(selector)));
+    },
+    /** Presses the button on one element and lets go on another, or at a place. */
+    async drag(from, to, half) {
+      const [x, y] = await findSpot(from);
+      const [tx, ty] = Array.isArray(to) ? to : await findSpot(to);
+      await mouse('mouseMoved', x, y);
+      await mouse('mousePressed', x, y);
+      for (const t of [0.3, 0.6, 0.9, 1]) {
+        await mouse('mouseMoved', x + (tx - x) * t, y + (ty - y) * t);
+        await sleep(20);
+      }
+      await half?.();
+      await mouse('mouseReleased', tx, ty);
+    },
+    async wheel(selector, deltaY) {
+      const [x, y] = await findSpot(selector);
+      await send('Input.dispatchMouseEvent', { type: 'mouseWheel', x, y, deltaX: 0, deltaY });
     },
     async spot(...ids) {
       for (const name of ids) {
@@ -224,7 +255,7 @@ export async function openGame(url, { width = 1920, height = 1080, stored = {} }
         await game.say((await run(`document.querySelectorAll('.options button').length`)) - 1);
       if ((await game.state()).talk) throw new Error('The conversation does not end');
     },
-    async press(key, times = 1) {
+    async press(key, times = 1, { shift = false } = {}) {
       const text = key === 'Enter' ? '\r' : key.length === 1 ? key : undefined;
       for (let i = 0; i < times; i++) {
         await send('Input.dispatchKeyEvent', {
@@ -233,12 +264,14 @@ export async function openGame(url, { width = 1920, height = 1080, stored = {} }
           code: key,
           text,
           windowsVirtualKeyCode: KEYS[key],
+          modifiers: shift ? 8 : 0,
         });
         await send('Input.dispatchKeyEvent', {
           type: 'keyUp',
           key,
           code: key,
           windowsVirtualKeyCode: KEYS[key],
+          modifiers: shift ? 8 : 0,
         });
         await sleep(30);
       }

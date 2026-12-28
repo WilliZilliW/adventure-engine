@@ -16,6 +16,14 @@ export interface GameState<F extends Flags = Flags> {
   flags: F;
   /** What the player carries, in the order it was picked up. */
   items: string[];
+  /** How many there are of what is carried in numbers. What is not here is carried once. */
+  amounts: Record<string, number>;
+  /** Everything that has ever been carried, also what is gone by now. */
+  had: string[];
+  /** What is in the containers, and how many of each. */
+  boxes: Record<string, Record<string, number>>;
+  /** The container that is open, if any. */
+  box: string | null;
   /** The open conversation, if any. */
   talk: { id: string; node: string } | null;
   /** How often a varied reply has been given. Never used by rules. */
@@ -37,7 +45,7 @@ export interface Stand {
 
 export type HotspotKind = 'look' | 'act' | 'take' | 'go' | 'back';
 
-type Text<F extends Flags> = string | ((state: Readonly<GameState<F>>) => string);
+export type Text<F extends Flags> = string | ((state: Readonly<GameState<F>>) => string);
 
 export type Handler<F extends Flags> = (turn: Turn<F>) => void;
 
@@ -56,9 +64,67 @@ export interface HotspotDef<F extends Flags = Flags> {
   stand?: Stand;
   label: Text<F>;
   kind: HotspotKind;
+  /** The sensible thing to do here. */
   click: Handler<F>;
+  /** What that is called where a menu shows it: "Open". */
+  does?: Text<F>;
+  /**
+   * Other things to do here, by the names in `verbs` of the game. `look` is what the right button does, in every game
+   * and without walking there.
+   */
+  verbs?: Record<string, Handler<F>>;
   /** Replies for a carried item used here. */
   use?: Record<string, Handler<F>>;
+  /** The reply for every other item. Returns false to leave it to the item, or to the game. */
+  useAny?: (turn: Turn<F>, item: string) => unknown;
+  /** Things are given to a person. They are used on everything else. */
+  person?: boolean;
+}
+
+/** Something that can be done with a place, a person or a carried thing. */
+export interface VerbDef<F extends Flags = Flags> {
+  /** As it stands before a name: "Push" or "Look at". */
+  label: Text<F>;
+  /** The reply where there is no other. Without one, the verb is offered only where there is something to do. */
+  other?: (turn: Turn<F>, on: { label: string; hotspot?: string; item?: string }) => void;
+}
+
+/** Something that things are put into and taken out of: a chest, a shelf, the floor of a room. */
+export interface ContainerDef<F extends Flags = Flags> {
+  label: Text<F>;
+  /** What is in it when the game begins. */
+  holds?: Record<string, number>;
+  /** How many kinds of things fit. Any number without this. */
+  room?: number;
+  /** If this returns a handler, the thing stays where it is and the handler tells why. */
+  refuses?: (item: string, state: Readonly<GameState<F>>) => Handler<F> | undefined;
+  /** What else happens when something has been put in or taken out, or when it is shut. */
+  put?: (turn: Turn<F>, item: string) => void;
+  taken?: (turn: Turn<F>, item: string) => void;
+  shut?: Handler<F>;
+  /** The reply when nothing more fits. Needed where there is `room`. */
+  full?: Handler<F>;
+}
+
+/** Things that become something else together. */
+export interface Recipe<F extends Flags = Flags> {
+  /** Two things or more. It does not matter which one is used on which. */
+  of: string[];
+  /** What comes of them. It takes the place of the thing that the other one was used on. */
+  makes?: string;
+  /** Those of them that are not used up. */
+  keeps?: string[];
+  /** How many are used up of something that is carried in numbers. One of each without this. */
+  needs?: Record<string, number>;
+  /** More that has to be true. */
+  when?: (state: Readonly<GameState<F>>) => boolean;
+  /** What is said, and what else happens. The things have changed by then. */
+  run: Handler<F>;
+  /**
+   * The reply when the two belong together but it is too early: something is missing, or `when` is not true. Without
+   * this they have nothing to do with each other until then.
+   */
+  early?: (turn: Turn<F>, missing: string[]) => void;
 }
 
 export interface ItemDef<F extends Flags = Flags> {
@@ -66,9 +132,15 @@ export interface ItemDef<F extends Flags = Flags> {
   look: Handler<F>;
   /**
    * What happens when another carried item is used on this one. It does not matter which of the two is in the hand. Only
-   * things that are named here can be used on each other.
+   * things that are named here or in `recipes` can be used on each other.
    */
   use?: Record<string, Handler<F>>;
+  /** The reply when this is used on a place that has none of its own. Returns false to leave it to the game. */
+  useAny?: (turn: Turn<F>, hotspot: HotspotDef<F>) => unknown;
+  /** Other things to do with it, by the names in `verbs` of the game. */
+  verbs?: Record<string, Handler<F>>;
+  /** Several of these can be carried, and they are counted. */
+  many?: boolean;
   /** If this returns a handler, the item cannot be used now and the handler says why. */
   blocked?: (state: Readonly<GameState<F>>) => Handler<F> | undefined;
 }
@@ -123,6 +195,17 @@ export interface GameDef<F extends Flags = Flags> {
   opening?: Handler<F>;
   hotspots: HotspotDef<F>[];
   items: Record<string, ItemDef<F>>;
+  /** Carried things that become something else together. For anything out of the ordinary there is `use` of an item. */
+  recipes?: Recipe<F>[];
+  /** Things are put into these and taken out of them, once `turn.open` has opened one. */
+  containers?: Record<string, ContainerDef<F>>;
+  /**
+   * For a game in which not everything can be carried at once. Giving more than that is a mistake in the game, so look
+   * at `turn.hasRoom` first. Out of a container nothing more can be taken, and `full` is the reply.
+   */
+  carries?: { most: number; full: Handler<F> };
+  /** What can be done besides the sensible thing, in the order in which it is offered. */
+  verbs?: Record<string, VerbDef<F>>;
   talks?: Record<string, TalkDef<F>>;
   hints: HintTopic<F>[];
   /** Things the player can do that are not hotspots, for example buttons on a panel. */
@@ -141,6 +224,11 @@ export type Action =
   | { type: 'use'; item: string; hotspot: string }
   | { type: 'combine'; item: string; on: string }
   | { type: 'look'; item: string }
+  | { type: 'verb'; verb: string; hotspot: string }
+  | { type: 'handle'; verb: string; item: string }
+  | { type: 'put'; item: string }
+  | { type: 'take'; item: string }
+  | { type: 'shut' }
   | { type: 'do'; name: string }
   | { type: 'choose'; option: number }
   | { type: 'hint'; topic: string };
@@ -153,15 +241,34 @@ export type Effect<F extends Flags = Flags> =
 export interface Turn<F extends Flags = Flags> {
   readonly state: Readonly<GameState<F>>;
   set(changes: Partial<F>): void;
-  give(item: string): void;
-  drop(item: string): void;
+  /** One more, or as many as told. Something that is not carried in numbers is there only once. */
+  give(item: string, count?: number): void;
+  /** All of them, or as many as told. */
+  drop(item: string, count?: number): void;
+  /** Something becomes something else, in the same place. */
+  swap(item: string, by: string): void;
   has(item: string): boolean;
+  count(item: string): number;
+  /** Whether it has ever been carried, also if it is gone by now. */
+  had(item: string): boolean;
+  /** False when nothing more can be carried, in a game that has `carries`. */
+  readonly hasRoom: boolean;
+  /** Shows what is in a container. The player puts things in and takes them out until it is shut. */
+  open(container: string): void;
+  shut(): void;
+  /** From the pocket into a container, all of them or as many as told. */
+  put(item: string, container: string, count?: number): void;
+  /** From a container into the pocket. */
+  take(item: string, container: string, count?: number): void;
   go(place: { view?: string; variant?: string }): void;
   say(...lines: (string | Line)[]): void;
   /** Like `say`, for what happens in the story, as against what a click tells about a thing. */
   tell(...lines: string[]): void;
-  /** Gives the next reply of a list each time, and stays on the last one. */
-  vary(id: string, replies: Reply[]): void;
+  /**
+   * Gives the next reply of a list each time. After the last one it stays there, begins again, or, with `chance`, takes
+   * them all along by lot, never the same one twice in a row.
+   */
+  vary(id: string, replies: Reply[], after?: 'stay' | 'again' | 'chance'): void;
   /** Asks the presentation to play a sound or an animation by name. */
   cue(name: string): void;
   talk(id: string): void;

@@ -1,5 +1,6 @@
 import type { Settings } from '../core/settings';
 import { el } from './dom';
+import { WORDS, type Words } from './words';
 
 type Numeric = 'volume' | 'ambience' | 'effects';
 type Switch = 'captions' | 'autoText' | 'soft' | 'stillCamera' | 'plainText' | 'systemCursor';
@@ -10,14 +11,15 @@ export function settingsForm(
   change: (changes: Partial<Settings>) => void,
   /** The settings that the game has use for. All of them without a list. */
   only?: (keyof Settings)[],
+  words: Words = WORDS,
 ): HTMLElement {
   const has = (name: keyof Settings) => !only || only.includes(name);
-  const slider = (name: Numeric, label: string) =>
+  const slider = (name: Numeric) =>
     has(name) &&
     el(
       'label',
       { class: 'slider' },
-      el('span', {}, label),
+      el('span', {}, words[name]),
       el('input', {
         type: 'range',
         min: '0',
@@ -27,7 +29,7 @@ export function settingsForm(
         input: (event: Event) => change({ [name]: Number((event.target as HTMLInputElement).value) }),
       }),
     );
-  const toggle = (name: Switch, label: string, help: string) =>
+  const toggle = (name: Switch) =>
     has(name) &&
     el(
       'label',
@@ -37,7 +39,7 @@ export function settingsForm(
         checked: settings[name],
         change: (event: Event) => change({ [name]: (event.target as HTMLInputElement).checked }),
       }),
-      el('span', {}, el('b', {}, label), el('small', {}, help)),
+      el('span', {}, el('b', {}, words[name]), el('small', {}, words[`${name}Help`])),
     );
   const size = (value: Settings['textSize'], label: string) =>
     el(
@@ -54,23 +56,23 @@ export function settingsForm(
   return el(
     'div',
     { class: 'settings' },
-    toggle('soft', 'Gentler scares', 'Sudden sounds and pictures come slowly instead. Nothing is left out.'),
-    toggle('captions', 'Describe sounds', 'Shows important sounds as text.'),
-    toggle('autoText', 'Text goes on by itself', 'After time enough to read it. A click anywhere is faster.'),
-    toggle('stillCamera', 'Still picture', 'No camera movement, no shaking and no flickering grain.'),
-    toggle('plainText', 'Plain letters', 'Handwriting is shown in an ordinary typeface.'),
-    toggle('systemCursor', 'Normal cursor', 'Uses the cursor of your computer.'),
+    toggle('soft'),
+    toggle('captions'),
+    toggle('autoText'),
+    toggle('stillCamera'),
+    toggle('plainText'),
+    toggle('systemCursor'),
     has('textSize') &&
       el(
         'fieldset',
         { class: 'sizes' },
-        el('legend', {}, 'Text size'),
-        size(1, 'Normal'),
-        size(1.25, 'Large'),
-        size(1.5, 'Larger'),
+        el('legend', {}, words.textSize),
+        size(1, words.textNormal),
+        size(1.25, words.textLarge),
+        size(1.5, words.textLarger),
       ),
-    slider('volume', 'Volume'),
-    slider('ambience', 'Background'),
-    slider('effects', 'Sounds'),
+    slider('volume'),
+    slider('ambience'),
+    slider('effects'),
   );
 }
