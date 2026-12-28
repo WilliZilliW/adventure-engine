@@ -4,6 +4,7 @@ import { STAGE_HEIGHT, STAGE_WIDTH } from './stage-size';
 
 export interface PointedAt {
   id: string;
+  /** The name, as it is written in the game. */
   label: string;
   kind: string;
   /** The direction of the arrow of an exit. */
@@ -25,6 +26,8 @@ export interface HotspotEvents {
   drive?: (x: number, y: number) => void;
   /** Where a figure is, for the hotspots that follow one. */
   figure?: (id: string) => { x: number; y: number; scale: number } | undefined;
+  /** Puts a name into the language of the player. */
+  say: (name: string) => string;
   /** The pointer or the keyboard focus is on a hotspot, or on none. */
   point: (spot: PointedAt | undefined) => void;
 }
@@ -122,7 +125,7 @@ export class HotspotLayer {
         shape.setAttribute('class', `hotspot hotspot-${h.kind}`);
         shape.setAttribute('role', 'button');
         shape.setAttribute('tabindex', '0');
-        shape.setAttribute('aria-label', label);
+        shape.setAttribute('aria-label', this.events.say(label));
         shape.setAttribute('data-id', h.id);
         const middle = () => {
           const { x, y, width, height } = shape.getBoundingClientRect();

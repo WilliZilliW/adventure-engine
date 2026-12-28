@@ -554,6 +554,108 @@ html:not(.still) .goal.new {
   font-style: normal;
 }
 
+/* The words of somebody stand over their head, in their colour and without a box. */
+.captions .line.at-head,
+.captions .line.at-bottom,
+.captions .line.at-none {
+  border: 0;
+  background: none;
+  color: var(--speaker, #f6ead0);
+  text-align: center;
+  text-shadow:
+    0 0 0.12em #000,
+    0 0 0.2em #000,
+    0 0 0.5em rgb(0 0 0 / 90%);
+}
+
+.captions .line.at-head {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: max-content;
+  max-width: calc(620 * var(--u));
+  padding: 0 0.4em;
+  font-size: 1.05em;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+/* Where somebody stands tells who speaks. Those who do not see it hear the name. */
+.captions .line.at-head .speaker,
+.captions .line.at-none .speaker,
+.captions .line.at-none .text {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.captions .line.at-bottom {
+  max-width: calc(820 * var(--u));
+  text-wrap: balance;
+}
+
+.captions .line .shows {
+  display: block;
+  height: calc(150 * var(--u));
+  margin: 0 auto 0.2em;
+  object-fit: contain;
+}
+
+/* The thought of somebody in a game without words. */
+.captions .line.at-none .shows {
+  padding: calc(20 * var(--u));
+  background: rgb(250 246 236 / 94%);
+  border-radius: 50%;
+}
+
+.captions .line:has(> .portrait:not([hidden])) {
+  display: flex;
+  align-items: center;
+}
+
+.captions .line .portrait {
+  flex: none;
+  width: calc(130 * var(--u));
+  height: calc(130 * var(--u));
+  margin: 0 0.8em 0 -0.2em;
+  object-fit: cover;
+  border-radius: calc(8 * var(--u));
+}
+
+.captions .line.silent.silent {
+  display: none;
+}
+
+/* For whoever needs it, every text has something dark behind it. */
+.text-back .captions .line:not(.at-none),
+.text-back .mutter {
+  background: rgb(0 0 0 / 88%);
+  border-radius: calc(8 * var(--u));
+}
+
+.text-back .captions .line.apart::before {
+  display: none;
+}
+
+/* How much is left of the time for an answer. */
+.captions .time-left {
+  width: calc(400 * var(--u));
+  height: max(4px, calc(8 * var(--u)));
+  background: rgb(230 220 200 / 20%);
+  border-radius: 1em;
+}
+
+.captions .time-left::before {
+  content: "";
+  display: block;
+  width: calc(var(--left) * 100%);
+  height: 100%;
+  background: var(--glow);
+  border-radius: inherit;
+}
+
 .captions .sound {
   color: var(--dim);
   font-style: italic;
@@ -565,7 +667,7 @@ html:not(.still) .goal.new {
 }
 
 .captions .speaker {
-  color: var(--glow);
+  color: var(--speaker, var(--glow));
 }
 
 .captions .more {
@@ -612,6 +714,84 @@ html:not(.still) .captions .more {
 
 .captions .options button:hover {
   border-color: var(--glow);
+}
+
+/* While a scene is skipped nothing of it flickers past. */
+.stage::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #000;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 200ms;
+}
+
+.stage.skipping::after {
+  opacity: 1;
+}
+
+.skip {
+  position: absolute;
+  right: calc(24 * var(--u));
+  top: calc(20 * var(--u));
+  min-height: max(44px, calc(60 * var(--u)));
+  padding: 0 1em;
+  background: var(--veil);
+  border: 1px solid rgb(230 220 200 / 25%);
+  border-radius: calc(8 * var(--u));
+  color: var(--dim);
+  font-size: 0.8em;
+  opacity: 0;
+  /* Nothing asks for attention in the first moments of a scene. */
+  animation: skip-comes 400ms 1200ms forwards;
+}
+
+@keyframes skip-comes {
+  to {
+    opacity: 1;
+  }
+}
+
+.skip:hover,
+.skip.asks {
+  border-color: var(--glow);
+  color: var(--ink);
+  opacity: 1;
+  animation: none;
+}
+
+/* Small messages in the corner. */
+.notices {
+  position: absolute;
+  right: calc(24 * var(--u));
+  top: calc(100 * var(--u));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: calc(10 * var(--u));
+  pointer-events: none;
+}
+
+.notice {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  max-width: calc(700 * var(--u));
+  min-height: 44px;
+  padding: 0.4em 1em;
+  background: var(--veil);
+  border: 1px solid var(--glow);
+  border-radius: calc(8 * var(--u));
+  font-size: 0.85em;
+  text-align: start;
+  pointer-events: auto;
+}
+
+.notice img {
+  width: calc(60 * var(--u));
+  height: calc(60 * var(--u));
+  object-fit: contain;
 }
 
 /* Cursor */
@@ -770,6 +950,21 @@ html:not(.still) .captions .more {
   min-height: 1.3em;
 }
 
+/* In the middle of the first line of its words, however large they are. */
+.settings :is([type="radio"], [type="checkbox"]) {
+  flex: none;
+  width: 1.1em;
+  height: 1.1em;
+  min-width: 0;
+  min-height: 0;
+  margin: calc((1lh - 1.1em) / 2) 0 0;
+  font: inherit;
+}
+
+.settings .slider {
+  align-items: center;
+}
+
 .settings .slider span {
   width: 7em;
 }
@@ -827,6 +1022,226 @@ html:not(.still) .captions .more {
 
 details {
   margin-top: 1.2em;
+}
+
+summary {
+  min-height: 1.6em;
+}
+
+.all-settings section {
+  margin-bottom: 1em;
+}
+
+.settings .key {
+  align-items: center;
+}
+
+.settings .key button {
+  min-width: 3.2em;
+  min-height: 44px;
+  padding: 0 0.6em;
+  border: 1px solid rgb(230 220 200 / 35%);
+  border-radius: 6px;
+}
+
+.settings .key button.asks {
+  border-color: var(--glow);
+  color: var(--glow);
+}
+
+.the-game {
+  margin: 1.4em 0;
+}
+
+.the-game:first-child {
+  margin-top: 0;
+}
+
+.more-settings > :not(summary) {
+  margin-top: 0.8em;
+}
+
+.files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6em;
+  margin-top: 0.8em;
+}
+
+.files button,
+.deeds button {
+  min-height: 44px;
+  padding: 0.2em 0.9em;
+  border: 1px solid rgb(230 220 200 / 25%);
+  border-radius: 6px;
+  font-size: 0.85em;
+}
+
+.files button:hover,
+.deeds button:hover,
+.files button.sure,
+.deeds button.sure {
+  border-color: var(--glow);
+}
+
+.saves {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, max(7em, 260 * var(--u))), 1fr));
+  gap: 0.8em;
+  margin-top: 0.6em;
+}
+
+.saved {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4em;
+  padding: 0.5em;
+  background: rgb(230 220 200 / 6%);
+  border-radius: 6px;
+}
+
+.saved .picture {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 9;
+  background: rgb(0 0 0 / 40%);
+  color: var(--dim);
+  font-size: 1.4em;
+}
+
+.saved.free .picture {
+  opacity: 0.6;
+}
+
+.saved .picture img {
+  width: 100%;
+}
+
+.saved small {
+  display: block;
+  color: var(--dim);
+}
+
+.saved.free b {
+  color: var(--dim);
+}
+
+.saved b,
+.rewards b {
+  font-weight: normal;
+}
+
+.saved .deeds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4em;
+}
+
+.rewards ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16em), 1fr));
+  gap: 0.6em 2em;
+  padding: 0;
+  list-style: none;
+}
+
+.rewards li {
+  display: flex;
+  gap: 0.6em;
+  align-items: center;
+  color: var(--dim);
+}
+
+.rewards li:not(.earned) img {
+  opacity: 0.35;
+  filter: grayscale(1);
+}
+
+.rewards li.earned b {
+  color: var(--glow);
+}
+
+.rewards li img {
+  width: calc(70 * var(--u));
+}
+
+.rewards small {
+  display: block;
+}
+
+/* Something to read */
+
+.paper {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  width: calc(860 * var(--u));
+  min-width: min(92%, 460px);
+  max-width: 92%;
+  height: calc(960 * var(--u));
+  max-height: 94%;
+  padding: calc(70 * var(--u)) calc(80 * var(--u)) calc(30 * var(--u));
+  background: var(--paper);
+  color: var(--paper-ink);
+  font-family: var(--font-hand);
+}
+
+.plain-text .paper {
+  font-family: var(--font-text);
+}
+
+.paper .page {
+  flex: 1;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+
+.paper .page img {
+  display: block;
+  max-width: 100%;
+  max-height: calc(420 * var(--u));
+  margin: 0 auto 0.8em;
+}
+
+.paper .below {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  margin-top: 0.8em;
+  font-family: var(--font-text);
+}
+
+.paper .number {
+  font-size: 0.8em;
+}
+
+.paper .below .main {
+  margin-inline-start: auto;
+  border-color: var(--paper-ink);
+}
+
+.paper .turn {
+  width: 48px;
+  height: 48px;
+  border: 1px solid rgb(42 32 24 / 45%);
+  border-radius: 6px;
+  background: center / 60% no-repeat;
+}
+
+.paper .turn:disabled {
+  opacity: 0.3;
+}
+
+.paper .lastPage {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='none' stroke='%232a2018' stroke-width='3'%3E%3Cpath d='M20 6l-9 10 9 10'/%3E%3C/svg%3E");
+}
+
+.paper .nextPage {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='none' stroke='%232a2018' stroke-width='3'%3E%3Cpath d='M12 6l9 10-9 10'/%3E%3C/svg%3E");
+}
+
+.paper :focus-visible {
+  outline-color: #7a3b12;
 }
 
 /* Journal: a page and its margin */

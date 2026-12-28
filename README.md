@@ -144,6 +144,22 @@ A hotspot says with `stand` where something is done, and with `on` that it belon
 | One picture gives way to another in a certain way | `passing` in `Presentation`                                                            |
 | A map to travel by                                | A place like any other. Its hotspots are there `when` the place has been `seen`        |
 
+### Talk, words and sounds
+
+The test theatre, `tests/room/theatre.ts` and `theatre-main.ts`, has a small example of each.
+
+| What                                                         | How                                                                                                |
+| ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
+| Answers that are there once, or lead back                    | `once`, `stay` and `into` of an answer                                                             |
+| An answer has to come in time                                | `silence` of a question                                                                            |
+| Words over the head, a portrait, colours, or no words at all | `textAt` and `speakers` in `Presentation`                                                          |
+| Something to read, with pages                                | `papers` of the game, and `turn.read`                                                              |
+| Rewards                                                      | `rewards` of the game                                                                              |
+| Music, voices and steps                                      | `music`, `voices` and `steps` in `Presentation`                                                    |
+| Other languages                                              | `languages` in `Presentation`. `phrase` in `core/phrase.ts` puts names and numbers into a sentence |
+| Places to save in                                            | `saves` in `Presentation`                                                                          |
+| What has happened, for somebody who comes back               | `recap` in `Presentation`                                                                          |
+
 ## What is where
 
 | Folder                | What                                                                                            |
@@ -151,13 +167,14 @@ A hotspot says with `stand` where something is done, and with `on` that it belon
 | `core/`               | Rules, saves, settings, hints, walking and the joints of figures. No screen                     |
 | `view/`               | Picture, figures, hotspots, texts, cursor, panels and sound                                     |
 | `play.ts`             | Puts the two together and runs the game                                                         |
-| `tests/`              | Tests, the test room, the yard, the workshop and the world                                      |
+| `tests/`              | Tests, the test room, the yard, the workshop, the world and the theatre                         |
 | `tools/`              | Plays a game in Chrome with a real mouse, checks the engine in the test room and counts flashes |
 | `docs/game-design.md` | Design rules for any point-and-click adventure                                                  |
 
 A game can use these in its own tests:
 
 - `core/explore.ts` plays the game in every order.
+- `core/texts.ts` collects every text of the game, and tells what is missing from the table of a language.
 - `core/puppet.ts` finds moves and moods that use parts or drawings that do not exist, with `missingIn`.
 - `view/targets.ts` finds hotspots that are too small, outside the picture or behind something.
 - `tools/browser.mjs` opens the game in Chrome, also in the middle, and clicks, reads and photographs it.
@@ -172,7 +189,7 @@ npm install
 npm run dev
 ```
 
-`npm run dev` opens the test room. The test yard, where somebody walks, is at `/tests/room/yard.html`, the test world, with large places and people who live in them, at `/tests/room/world.html`, and the workshop, with everything that can be done with things, at `/tests/room/workshop.html`. `npm run check` checks types, lint and tests. `npm run check:browser` checks the engine in the test room with a real mouse and keyboard, in Chrome without a window. Set `CHROME` if Chrome is somewhere else than in its usual place. On a computer without a graphics card `SLOW=4 AT_ONCE=4` gives the checks more time and runs four of them at once.
+`npm run dev` opens the test room. The test yard, where somebody walks, is at `/tests/room/yard.html`, the test world, with large places and people who live in them, at `/tests/room/world.html`, the workshop, with everything that can be done with things, at `/tests/room/workshop.html`, and the theatre, with talk, words and sounds, at `/tests/room/theatre.html`. `npm run check` checks types, lint and tests. `npm run check:browser` checks the engine in the test room with a real mouse and keyboard, in Chrome without a window. Set `CHROME` if Chrome is somewhere else than in its usual place. On a computer without a graphics card `SLOW=4 AT_ONCE=4` gives the checks more time and runs four of them at once.
 
 In a game that has the engine as a submodule, all of these except `npm install` work in `src/engine` as well. They use the packages of the game.
 

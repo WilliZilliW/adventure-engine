@@ -74,6 +74,8 @@ export interface Puppet<Source = unknown> {
   blink?: Pose;
   /** How far two steps take it, in units. */
   stride?: number;
+  /** When in them a foot comes down, 0 to 1, for the sound of the steps. At the beginning and in the middle without this. */
+  lands?: number[];
   /** The same figure seen from the front and from behind. Without one, it is seen from the side it last looked to. */
   sides?: { front?: Puppet<Source>; back?: Puppet<Source> };
   /** Small movements by chance while nothing happens. */

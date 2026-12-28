@@ -1,4 +1,5 @@
-import { newGame, perform, possibleActions } from './rules';
+import { wordsOf } from './phrase';
+import { newGame, perform, possibleActions, rewardsIn } from './rules';
 import type { Action, Effect, Flags, GameDef, GameState } from './types';
 
 export interface Exploration<F extends Flags> {
@@ -16,6 +17,11 @@ export interface Exploration<F extends Flags> {
   events: Set<string>;
   /** Every cue that was played. */
   cues: Set<string>;
+  /** What was spoken and by whom, as it is written in the game, for the tables of other languages. See `core/texts.ts`. */
+  texts: Set<string>;
+  /** Everything that was read, and every reward that was earned. What is missing here can never be seen. */
+  papers: Set<string>;
+  rewards: Set<string>;
   visited: GameState<F>[];
 }
 
@@ -48,16 +54,25 @@ export function explore<F extends Flags>(
   const spoken = new Set<string>();
   const events = new Set<string>();
   const cues = new Set<string>();
+  const texts = new Set<string>();
+  const papers = new Set<string>();
+  const rewards = new Set<string>();
   const silent: Exploration<F>['silent'] = [];
   let actions = 0;
 
   const note = (effects: Effect<F>[]) => {
     for (const e of effects) {
-      if (e.type === 'say') (e.line.apart ? events : spoken).add(e.line.text);
+      if (e.type === 'say') {
+        (e.line.apart ? events : spoken).add(wordsOf(e.line.text));
+        texts.add(e.line.text);
+        if (e.line.speaker !== undefined) texts.add(e.line.speaker);
+      }
+      if (e.type === 'read') papers.add(e.paper);
       if (e.type === 'cue') cues.add(e.name);
     }
   };
   const add = (state: GameState<F>, from?: Visit<F>['from']) => {
+    for (const id of rewardsIn(def, state)) rewards.add(id);
     const key = keyOf(state);
     if (!visits.has(key)) {
       if (visits.size >= limit) throw new Error(`More than ${limit} states`);
@@ -114,6 +129,9 @@ export function explore<F extends Flags>(
     spoken: new Set([...spoken, ...events]),
     events,
     cues,
+    texts,
+    papers,
+    rewards,
     visited: [...visits.values()].map((v) => v.state),
   };
 }
@@ -152,6 +170,8 @@ function keyOf<F extends Flags>(state: GameState<F>): string {
   if (state.seen.length > 0) parts.push('seen', ...[...state.seen].sort());
   if (state.hero !== null) parts.push('hero', state.hero, sorted(state.others));
   parts.push(talk?.id, talk?.node);
+  if (talk?.given || talk?.back) parts.push(sorted(talk.given), sorted(talk.back));
+  if (state.given.length > 0) parts.push('given', ...[...state.given].sort());
   for (const name in flags) parts.push(flags[name]);
   return parts.join('|');
 }

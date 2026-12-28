@@ -10,10 +10,15 @@ import type {
   Handler,
   HotspotDef,
   Line,
+  Lines,
+  OpenTalk,
+  PaperDef,
   Recipe,
   RegionDef,
   Reply,
+  TalkNode,
   TalkOption,
+  Text,
   Turn,
 } from './types';
 
@@ -34,6 +39,7 @@ export function newGame<F extends Flags>(def: GameDef<F>): Result<F> {
     boxes: boxesOf(def),
     box: null,
     seen: [],
+    given: [],
     ...castOf(def, start.view),
     talk: null,
     counts: {},
@@ -103,9 +109,28 @@ export function talkOptions<F extends Flags>(
   state: Readonly<GameState<F>>,
 ): TalkOption<F>[] {
   if (!state.talk) return [];
-  const node = def.talks?.[state.talk.id]?.nodes[state.talk.node];
-  return (node?.options ?? []).filter((o) => o.when === undefined || o.when(state));
+  const { talk } = state;
+  const node = def.talks?.[talk.id]?.nodes[talk.node];
+  return (node?.options ?? []).filter((o) => {
+    if (o.when && !o.when(state)) return false;
+    if (!o.once) return true;
+    const key = onceKey(def, talk, o);
+    return !(o.once === 'ever' ? state.given : (talk.given ?? [])).includes(key);
+  });
 }
+
+/** What happens now if the player does not answer, if anything. */
+export function silenceOf<F extends Flags>(
+  def: GameDef<F>,
+  { talk }: Readonly<GameState<F>>,
+): TalkNode<F>['silence'] {
+  return talk ? def.talks?.[talk.id]?.nodes[talk.node]?.silence : undefined;
+}
+
+const onceKey = <F extends Flags>(def: GameDef<F>, talk: OpenTalk, option: TalkOption<F>): string =>
+  option.id === undefined
+    ? `${talk.id}/${talk.node}/${optionIndex(def, talk, option)}`
+    : `${talk.id}/${option.id}`;
 
 /** For every option of the open conversation, whether the player has chosen it before. */
 export function triedOptions<F extends Flags>(def: GameDef<F>, state: Readonly<GameState<F>>): boolean[] {
@@ -116,8 +141,27 @@ export function triedOptions<F extends Flags>(def: GameDef<F>, state: Readonly<G
   );
 }
 
-const triedKey = (talk: { id: string; node: string }, option: number): string =>
-  `tried:${talk.id}/${talk.node}/${option}`;
+const triedKey = (talk: OpenTalk, option: number): string => `tried:${talk.id}/${talk.node}/${option}`;
+
+/** The pages of something to read, as they are now. */
+export function pagesOf<F extends Flags>(
+  { pages }: PaperDef<F>,
+  state: Readonly<GameState<F>>,
+): { text?: string; picture?: string; shows?: string }[] {
+  const now = (text: Text<F> | undefined) =>
+    text === undefined ? undefined : textOf(text, state) || undefined;
+  return pages
+    .map((page) =>
+      typeof page === 'object'
+        ? { text: now(page.text), picture: page.picture, shows: now(page.shows) }
+        : { text: now(page) },
+    )
+    .filter(({ text, picture }) => text !== undefined || picture !== undefined);
+}
+
+/** What the player has earned in this state, by the names in `rewards`. */
+export const rewardsIn = <F extends Flags>(def: GameDef<F>, state: Readonly<GameState<F>>): string[] =>
+  Object.entries(def.rewards ?? {}).flatMap(([id, { when }]) => (when(state) ? [id] : []));
 
 const textOf = <F extends Flags>(
   text: string | ((state: Readonly<GameState<F>>) => string),
@@ -186,7 +230,10 @@ export function verbsFor<F extends Flags>(
 /** Every action the player could take now. */
 export function possibleActions<F extends Flags>(def: GameDef<F>, state: Readonly<GameState<F>>): Action[] {
   if (state.talk) {
-    return talkOptions(def, state).map((_, option) => ({ type: 'choose', option }));
+    return [
+      ...talkOptions(def, state).map((_, option): Action => ({ type: 'choose', option })),
+      ...(silenceOf(def, state) ? [{ type: 'silence' } as const] : []),
+    ];
   }
   if (state.box !== null) {
     const inside = Object.keys(state.boxes[state.box] ?? {});
@@ -354,8 +401,19 @@ function act<F extends Flags>(def: GameDef<F>, turn: Turn<F>, action: Action): v
       const option = talkOptions(def, state)[action.option];
       const talk = state.talk;
       if (!option || !talk) throw new Error(`No such option: ${action.option}`);
-      if (def.marksTried) (turn as TurnRunner<F>).remember(triedKey(talk, optionIndex(def, talk, option)));
-      choose(def, turn as TurnRunner<F>, talk.id, option);
+      choose(def, turn as TurnRunner<F>, talk, option);
+      return;
+    }
+    case 'silence': {
+      const silence = silenceOf(def, state);
+      const { talk } = state;
+      if (!silence || !talk) throw new Error('Nobody waits for an answer');
+      const runner = turn as TurnRunner<F>;
+      runner.endTalk();
+      silence.run?.(turn);
+      if (turn.state.talk) return;
+      if (silence.next) runner.enter(def, { ...talk, node: silence.next });
+      else runner.resume(def, talk.back);
       return;
     }
     case 'hint':
@@ -363,25 +421,38 @@ function act<F extends Flags>(def: GameDef<F>, turn: Turn<F>, action: Action): v
   }
 }
 
-function optionIndex<F extends Flags>(
-  def: GameDef<F>,
-  talk: { id: string; node: string },
-  option: TalkOption<F>,
-): number {
+function optionIndex<F extends Flags>(def: GameDef<F>, talk: OpenTalk, option: TalkOption<F>): number {
   return (def.talks?.[talk.id]?.nodes[talk.node]?.options ?? []).indexOf(option);
 }
 
 function choose<F extends Flags>(
   def: GameDef<F>,
   turn: TurnRunner<F>,
-  talk: string,
+  open: OpenTalk,
   option: TalkOption<F>,
 ): void {
+  if (def.marksTried) turn.remember(triedKey(open, optionIndex(def, open, option)));
+  const key = onceKey(def, open, option);
+  if (option.once === 'ever') turn.spend(key);
+  const talk = option.once === 'talk' ? { ...open, given: [...(open.given ?? []), key] } : open;
+  const aloud = option.lines ?? (def.saysAnswers ? [textOf(option.text, turn.state)] : []);
   turn.endTalk();
+  turn.say(...linesOf(aloud, turn.state));
   option.run?.(turn);
-  // The option may have started another conversation or moved the player.
-  if (option.next && !turn.state.talk) turn.enter(def, talk, option.next);
+  // The option may have started another conversation.
+  if (turn.state.talk) return;
+  if (option.into) {
+    const { start } = def.talks?.[option.into] ?? {};
+    if (start === undefined) throw new Error(`Unknown conversation: ${option.into}`);
+    turn.enter(def, { id: option.into, node: start, back: talk });
+  } else if (option.next) turn.enter(def, { ...talk, node: option.next });
+  else turn.resume(def, option.stay ? talk : talk.back);
 }
+
+const linesOf = <F extends Flags>(
+  lines: Lines<F> | undefined,
+  state: Readonly<GameState<F>>,
+): (string | Line)[] => (typeof lines === 'function' ? lines(state) : (lines ?? []));
 
 function showHint<F extends Flags>(
   def: GameDef<F>,
@@ -447,7 +518,8 @@ function clone<F extends Flags>(state: Readonly<GameState<F>>): GameState<F> {
         { ...one, items: [...one.items], amounts: { ...one.amounts } },
       ]),
     ),
-    talk: state.talk ? { ...state.talk } : null,
+    talk: state.talk && structuredClone(state.talk),
+    given: [...state.given],
     counts: { ...state.counts },
     hints: { ...state.hints },
   };
@@ -484,6 +556,8 @@ class TurnRunner<F extends Flags> implements Turn<F> {
   private stale = false;
   /** The place that has been come to in this turn, and where from. What happens there is still to come. */
   private arrived?: { from?: string };
+  /** How many answers have given themselves in this turn. */
+  private alone = 0;
   /** The old place is being left, or the new one is made ready in the dark. */
   private between?: 'leave' | 'before';
 
@@ -718,6 +792,12 @@ class TurnRunner<F extends Flags> implements Turn<F> {
     this.current.counts[key] = (this.current.counts[key] ?? 0) + 1;
   }
 
+  read(paper: string): void {
+    if (!this.def.papers?.[paper]) throw new Error(`Unknown paper: ${paper}`);
+    this.show();
+    this.effects.push({ type: 'read', paper });
+  }
+
   cue(name: string): void {
     this.show();
     this.effects.push({ type: 'cue', name });
@@ -726,15 +806,46 @@ class TurnRunner<F extends Flags> implements Turn<F> {
   talk(id: string): void {
     const talk = this.def.talks?.[id];
     if (!talk) throw new Error(`Unknown conversation: ${id}`);
-    this.enter(this.def, id, talk.start);
+    this.enter(this.def, { id, node: talk.start });
   }
 
-  enter(def: GameDef<F>, id: string, node: string): void {
-    const found = def.talks?.[id]?.nodes[node];
-    if (!found) throw new Error(`Unknown conversation node: ${id}/${node}`);
-    this.current.talk = found.options?.length ? { id, node } : null;
+  /** Goes to a question: says what belongs to it, and then the answers are there. */
+  enter(def: GameDef<F>, talk: OpenTalk): void {
+    const found = def.talks?.[talk.id]?.nodes[talk.node];
+    if (!found) throw new Error(`Unknown conversation node: ${talk.id}/${talk.node}`);
+    this.current.talk = talk;
+    // Nobody is left with a question that has no answers.
+    const over = talkOptions(def, this.current).length === 0;
+    if (over) this.current.talk = null;
     this.stale = true;
-    this.say(...found.lines);
+    this.say(...linesOf(found.lines, this.current));
+    if (over) this.resume(def, talk.back);
+    else this.giveOnly(def);
+  }
+
+  /** Goes on with an earlier question without saying it again, or with the one before it if all has been said. */
+  resume(def: GameDef<F>, talk: OpenTalk | undefined): void {
+    this.current.talk = talk ?? null;
+    this.stale = true;
+    if (!talk) return;
+    if (talkOptions(def, this.current).length === 0) this.resume(def, talk.back);
+    else this.giveOnly(def);
+  }
+
+  /** In a game that wants it, the only answer that is left gives itself. */
+  private giveOnly(def: GameDef<F>): void {
+    const { talk } = this.current;
+    if (!def.givesOnlyAnswer || !talk) return;
+    const [only, ...others] = talkOptions(def, this.current);
+    if (!only || others.length > 0) return;
+    if (++this.alone > 50)
+      throw new Error(`The conversation goes round without end: ${talk.id}/${talk.node}`);
+    choose(def, this, talk, only);
+  }
+
+  /** An answer that can not be given again. */
+  spend(key: string): void {
+    if (!this.current.given.includes(key)) this.current.given.push(key);
   }
 
   endTalk(): void {

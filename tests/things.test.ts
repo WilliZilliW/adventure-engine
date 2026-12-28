@@ -4,7 +4,7 @@ import { canCombine, drawn, newGame, perform, possibleActions, verbsFor } from '
 import { type SaveStore, saveSlot } from '../core/save';
 import type { Action, GameDef, GameState } from '../core/types';
 import { hardToHit } from '../view/targets';
-import { fill } from '../view/words';
+import { Tongue } from '../view/tongue';
 import { type WorkshopFlags, workshop } from './room/workshop';
 
 type State = GameState<WorkshopFlags>;
@@ -249,5 +249,6 @@ describe('the workshop', () => {
 });
 
 it('puts names into the words of the engine', () => {
-  expect(fill('Give {item} to: {on}', { item: 'coin', on: 'Mate' })).toBe('Give coin to: Mate');
+  const tongue = new Tongue({ giveTo: 'Give {item} to: {on}' });
+  expect(tongue.word('giveTo', { item: 'coin', on: 'Mate' })).toBe('Give coin to: Mate');
 });

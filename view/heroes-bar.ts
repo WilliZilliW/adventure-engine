@@ -15,10 +15,11 @@ export class HeroesBar {
   constructor(
     private readonly events: { become: (hero: string) => void; point: (label?: string) => void },
     private readonly label: (name: string) => string,
+    private readonly say: (name: string) => string,
   ) {}
 
   render(choices: HeroChoice[]): void {
-    const now = JSON.stringify(choices);
+    const now = JSON.stringify([choices, choices.map(({ name }) => this.label(name))]);
     if (now === this.shown) return;
     this.shown = now;
     this.root.hidden = choices.length === 0;
@@ -34,7 +35,7 @@ export class HeroesBar {
             pointerenter: () => this.events.point(this.label(name)),
             pointerleave: () => this.events.point(),
           },
-          icon ? el('img', { src: icon, alt: '' }) : [...name][0],
+          icon ? el('img', { src: icon, alt: '' }) : [...this.say(name)][0],
         ),
       ),
     );

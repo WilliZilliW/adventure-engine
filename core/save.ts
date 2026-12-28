@@ -1,4 +1,4 @@
-import { boxesOf, castOf } from './rules';
+import { boxesOf, castOf, talkOptions } from './rules';
 import type { Flags, GameDef, GameState } from './types';
 
 /** The part of `Storage` that saves need, so tests can use their own. */
@@ -15,21 +15,25 @@ export interface SaveSlot<F extends Flags> {
   write(state: GameState<F>): boolean;
   /** Undefined if there is no save or it cannot be used. */
   read(): GameState<F> | undefined;
+  /** When it was written. Undefined if there is nothing. */
+  savedAt(): Date | undefined;
   clear(): void;
 }
+
+/** A game as text, to be kept in a file. Browsers may forget what a page has saved. */
+export const sealed = <F extends Flags>(def: GameDef<F>, state: GameState<F>, savedAt = new Date()): string =>
+  JSON.stringify({ game: def.id, version: def.version, savedAt: savedAt.toISOString(), state });
+
+/** Opens what `sealed` has made, also in an earlier version. Undefined if it is something else. */
+export const unsealed = <F extends Flags>(def: GameDef<F>, text: string): GameState<F> | undefined =>
+  open(def, text);
 
 export function saveSlot<F extends Flags>(def: GameDef<F>, store: SaveStore, slot = 'auto'): SaveSlot<F> {
   const key = `${def.id}.save.${slot}`;
   return {
     write(state) {
-      const file: SaveFile = {
-        game: def.id,
-        version: def.version,
-        savedAt: new Date().toISOString(),
-        state,
-      };
       try {
-        store.setItem(key, JSON.stringify(file));
+        store.setItem(key, sealed(def, state));
         return true;
       } catch {
         // Storage can be full or switched off. The game goes on without saving.
@@ -52,6 +56,15 @@ export function saveSlot<F extends Flags>(def: GameDef<F>, store: SaveStore, slo
         } catch {}
       }
       return state;
+    },
+    savedAt() {
+      try {
+        const { savedAt } = JSON.parse(store.getItem(key) ?? '') as SaveFile;
+        const at = new Date(savedAt);
+        return Number.isNaN(at.getTime()) ? undefined : at;
+      } catch {
+        return undefined;
+      }
     },
     clear() {
       try {
@@ -93,7 +106,31 @@ function mended<F extends Flags>(def: GameDef<F>, state: unknown): unknown {
     ...(isRecord(state.others) ? state.others : {}),
   };
   const seen = [state.view];
-  return { amounts: {}, had: [...items], box: null, seen, ...state, boxes, flags, hero, others };
+  const all = {
+    amounts: {},
+    had: [...items],
+    box: null,
+    seen,
+    given: [],
+    ...state,
+    boxes,
+    flags,
+    hero,
+    others,
+  };
+  // A conversation that is no longer there, or has other questions now, would leave the player without an answer to give.
+  return {
+    ...all,
+    talk: isRecord(state.talk) && !talks(def, all as unknown as GameState<F>) ? null : state.talk,
+  };
+}
+
+function talks<F extends Flags>(def: GameDef<F>, state: GameState<F>): boolean {
+  try {
+    return talkOptions(def, state).length > 0;
+  } catch {
+    return false;
+  }
 }
 
 /** Checks the shape, so a damaged save cannot break the game later. */
@@ -103,8 +140,14 @@ function isState<F extends Flags>(def: GameDef<F>, value: unknown): value is Gam
   if (typeof view !== 'string' || typeof variant !== 'string') return false;
   if (!isRecord(flags) || ![amounts, counts, hints].every(isRecord)) return false;
   if (!Array.isArray(had) || !isRecord(boxes) || !Object.values(boxes).every(isRecord)) return false;
-  const { seen, hero, others } = value;
-  if (!Array.isArray(seen) || !isRecord(others) || !Object.values(others).every(isRecord)) return false;
+  const { seen, given, hero, others } = value;
+  if (
+    !Array.isArray(given) ||
+    !Array.isArray(seen) ||
+    !isRecord(others) ||
+    !Object.values(others).every(isRecord)
+  )
+    return false;
   if (hero !== null && !(typeof hero === 'string' && def.heroes?.[hero])) return false;
   if (!Object.keys(others).every((id) => def.heroes?.[id])) return false;
   if (box !== null && !(typeof box === 'string' && def.containers?.[box])) return false;

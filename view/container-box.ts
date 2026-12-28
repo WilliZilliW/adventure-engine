@@ -1,7 +1,7 @@
 import { el } from './dom';
 import { dragFrom } from './drag';
-import type { CarriedItem } from './inventory-bar';
-import { fill, type Words } from './words';
+import { type CarriedItem, nameOf } from './inventory-bar';
+import type { Tongue } from './tongue';
 
 export interface ContainerEvents {
   take: (item: string) => void;
@@ -15,19 +15,15 @@ export interface ContainerEvents {
 /** What is in an open container. A click takes something out, and a click on a carried thing puts it in. */
 export class ContainerBox {
   readonly root = el('div', { class: 'container-box', role: 'dialog', hidden: true });
-  private readonly close: HTMLButtonElement;
+  private readonly close = el('button', { type: 'button', class: 'close' }, '×');
   /** The place of the keyboard in it. */
   private place = 0;
 
   constructor(
     private readonly events: ContainerEvents,
-    private readonly words: Words,
+    private readonly tongue: Tongue,
   ) {
-    this.close = el(
-      'button',
-      { type: 'button', class: 'close', 'aria-label': words.close, click: events.shut },
-      '×',
-    );
+    this.close.addEventListener('click', events.shut);
   }
 
   render(label: string | undefined, items: CarriedItem[], byKeyboard: boolean): void {
@@ -37,14 +33,16 @@ export class ContainerBox {
     if (label === undefined) this.place = 0;
     this.root.hidden = label === undefined;
     if (label === undefined) return;
-    this.root.setAttribute('aria-label', label);
+    const { say, word } = this.tongue;
+    this.root.setAttribute('aria-label', say(label));
+    this.close.setAttribute('aria-label', word('close'));
     this.root.replaceChildren(
-      el('h2', {}, label),
+      el('h2', {}, say(label)),
       el(
         'div',
         { class: 'row' },
         ...items.map((item) => this.button(item)),
-        items.length === 0 && el('p', { class: 'help' }, this.words.empty),
+        items.length === 0 && el('p', { class: 'help' }, word('empty')),
       ),
       this.close,
     );
@@ -53,15 +51,14 @@ export class ContainerBox {
   }
 
   private button(item: CarriedItem): HTMLElement {
-    const name = item.count > 1 ? fill(this.words.amount, { item: item.name, count: item.count }) : item.name;
-    const label = fill(this.words.takeOut, { item: item.name });
+    const label = this.tongue.word('takeOut', { item: item.name });
     return el(
       'button',
       {
         type: 'button',
         class: 'item',
         'data-id': item.id,
-        'aria-label': name,
+        'aria-label': nameOf(item, this.tongue),
         click: () => this.events.take(item.id),
         contextmenu: (event: MouseEvent) => {
           event.preventDefault();

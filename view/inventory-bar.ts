@@ -1,7 +1,7 @@
 import type { Flags, GameDef, GameState } from '../core/types';
 import { el } from './dom';
 import { dragFrom } from './drag';
-import { fill, type Words } from './words';
+import type { Tongue } from './tongue';
 
 /** The picture of a carried thing. It may depend on what has been done to the thing. */
 export type Icon<F extends Flags> = string | ((state: Readonly<GameState<F>>) => string);
@@ -33,6 +33,10 @@ export function carriedItems<F extends Flags>(
   });
 }
 
+/** The name of a carried thing, and how many there are. */
+export const nameOf = ({ name, count }: CarriedItem, { say, word }: Tongue): string =>
+  count > 1 ? word('amount', { item: name, count }) : say(name);
+
 export interface InventoryEvents {
   hold: (item: CarriedItem | undefined) => void;
   look: (id: string) => void;
@@ -43,7 +47,8 @@ export interface InventoryEvents {
   combine: (item: string, on: string) => void;
   /** The thing in the hand has been let go over this. */
   letGo: (on: Element | null) => void;
-  point: (label: string | undefined) => void;
+  /** What stands beside the cursor. With a name alone, that of the thing comes with it. */
+  point: (label: string | undefined, name?: string) => void;
   /** What a click means now instead of taking the thing in the hand, if anything. */
   instead: (id: string) => (() => void) | undefined;
 }
@@ -71,28 +76,26 @@ export class InventoryBar {
 
   constructor(
     private readonly events: InventoryEvents,
-    private readonly words: Words,
+    private readonly tongue: Tongue,
     /** How many fit in sight. */
     private readonly room: number,
   ) {
-    const arrow = (label: string, step: number) =>
+    const arrow = (label: 'moreBefore' | 'moreAfter', step: number) =>
       el('button', {
         type: 'button',
         class: `more-items ${step < 0 ? 'before' : 'after'}`,
-        'aria-label': label,
         hidden: true,
         click: () => this.scroll(step * (this.room - 1)),
-        pointerenter: () => this.events.point(label),
+        pointerenter: () => this.events.point(this.tongue.word(label)),
         pointerleave: () => this.events.point(undefined),
       });
-    this.before = arrow(words.moreBefore, -1);
-    this.after = arrow(words.moreAfter, 1);
+    this.before = arrow('moreBefore', -1);
+    this.after = arrow('moreAfter', 1);
     this.root = el(
       'div',
       {
         class: 'inventory',
         role: 'toolbar',
-        'aria-label': words.carried,
         wheel: (event: WheelEvent) => this.scroll(Math.sign(event.deltaY || event.deltaX)),
       },
       this.before,
@@ -102,6 +105,10 @@ export class InventoryBar {
   }
 
   render(items: CarriedItem[]): void {
+    const { word } = this.tongue;
+    this.root.setAttribute('aria-label', word('carried'));
+    this.before.setAttribute('aria-label', word('moreBefore'));
+    this.after.setAttribute('aria-label', word('moreAfter'));
     const old = new Map(this.items.map((item) => [item.id, item]));
     // Something new comes in, and something that has another picture than before draws the eye to it.
     let fresh: string | undefined;
@@ -154,8 +161,7 @@ export class InventoryBar {
         class: `item${item.blocked ? ' blocked' : ''}${news ? ` ${news.how}` : ''}`,
         style: news ? goingOn(news.since) : '',
         'data-id': item.id,
-        'aria-label':
-          item.count > 1 ? fill(this.words.amount, { item: item.name, count: item.count }) : item.name,
+        'aria-label': nameOf(item, this.tongue),
         'aria-pressed': String(this.held?.id === item.id),
         click: () => this.pick(item),
         contextmenu: (event: MouseEvent) => {
@@ -170,7 +176,7 @@ export class InventoryBar {
           this.other(item, event);
         },
         pointerdown: (event: PointerEvent) => this.press(item, event),
-        pointerenter: () => this.events.point(this.labelFor(item)),
+        pointerenter: () => this.events.point(...this.labelFor(item)),
         pointerleave: () => this.events.point(undefined),
       },
       el('img', { src: item.icon, alt: '', draggable: 'false' }),
@@ -186,12 +192,13 @@ export class InventoryBar {
     this.events.hold(item);
   }
 
-  private labelFor(item: CarriedItem): string {
-    const { held, words } = this;
-    if (held?.id === item.id) return this.dragging ? item.name : fill(words.lookAt, { item: item.name });
-    return held && this.events.fits(held.id, item.id)
-      ? fill(words.useOn, { item: held.name, on: item.name })
-      : item.name;
+  private labelFor({ id, name }: CarriedItem): [label: string, name?: string] {
+    const { held } = this;
+    const { say, word } = this.tongue;
+    if (held?.id === id && !this.dragging) return [word('lookAt', { item: name })];
+    if (held && held.id !== id && this.events.fits(held.id, id))
+      return [word('useOn', { item: held.name, on: name })];
+    return [say(name), name];
   }
 
   private pick(item: CarriedItem): void {

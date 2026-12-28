@@ -38,14 +38,14 @@ What the interface of a point-and-click adventure should do, where that is said,
 
 | What | Said by | Here |
 |---|---|---|
-| The player sets the pace. Text that goes on by itself can be made to wait before the first line comes | R 5, R 12 | ✓ on the first page. Slower steps for those who read slowly: 3 |
-| Time enough: 1.5 s and 65 ms for a letter is slower than the subtitles of films, but too fast for a slow reader of a foreign language, who needs about twice as long | R 13 | ◐ 3 |
+| The player sets the pace. Text that goes on by itself can be made to wait before the first line comes | R 5, R 12 | ✓ on the first page, and slower steps for those who read slowly |
+| Time enough: 1.5 s and 65 ms for a letter is slower than the subtitles of films, but too fast for a slow reader of a foreign language, who needs about twice as long | R 13 | ✓ the player can have half as long again, or two and a half times as long |
 | A hurried click does not take the next line with it | V 11 | ✓ |
-| Every line can be skipped, and a whole scene too | V 14 | ◐ lines and single shows. The whole scene: 3 |
+| Every line can be skipped, and a whole scene too | V 14 | ✓ Esc asks once before a whole scene goes, so that nobody loses one by mistake |
 | What was said can be read again | R 5 | ✓ |
-| Letters: at least 18 pixels in a window of 1080, better near 46 for subtitles, and 200 % larger if wanted | R 15 | ◐ 30, and up to 45. More: 3 |
-| Lines of about 40 letters, two of them, three at most | R 15 | ◐ up to 68. That is meant for subtitles that one can not stop, but shorter is easier: 3 |
-| A background behind the text, or one that can be turned on | R 15 | ◐ not behind what happens: 3 |
+| Letters: at least 18 pixels in a window of 1080, better near 46 for subtitles, and 200 % larger if wanted | R 15 | ✓ 30, and up to 60 |
+| Lines of about 40 letters, two of them, three at most | R 15 | ◐ up to 68 in the box, about 40 over a head and at the bottom. The number is meant for subtitles that one can not stop |
+| A background behind the text, or one that can be turned on | R 15 | ✓ a setting puts it behind everything |
 | The name of the speaker, not only a colour | R 15 | ✓ |
 
 ## Moving about
@@ -60,9 +60,9 @@ What the interface of a point-and-click adventure should do, where that is said,
 
 | What | Said by | Here |
 |---|---|---|
-| Saved by itself, and by hand as well | R 5 | ◐ by itself. By hand: 3 |
-| A save can be taken out as a file. Browsers may erase what a page has saved: Safari after seven days without a visit, all of them when space runs out, and a save made on one site is not seen on another | R 16 | ✗ 3 |
-| Settings are remembered, and speech, music and effects have a volume each | R 5 | ◐ no speech or music yet: 3 |
+| Saved by itself, and by hand as well | R 5 | ✓ by hand if the game gives places for it, and always into a file |
+| A save can be taken out as a file. Browsers may erase what a page has saved: Safari after seven days without a visit, all of them when space runs out, and a save made on one site is not seen on another | R 16 | ✓ and a word when saving does not work |
+| Settings are remembered, and speech, music and effects have a volume each | R 5 | ✓ and one for the background. Only those that the game has sounds for |
 | The way back is always in the same place. Esc undoes one thing at a time | R 17 | ✓ |
 | Only what can not be undone is asked about twice | R 8 | ✓ starting over |
 | After one second something shows that it goes on, after ten how far it has come | R 1 | ✓ |
@@ -82,7 +82,7 @@ What the interface of a point-and-click adventure should do, where that is said,
 | A long press is the right button. Safari on a phone does not tell about it, so the engine has to count the time | R 21 | ✗ 3 |
 | Everything with the keyboard alone, and with a gamepad alone | R 17 | ◐ the keyboard. A gamepad: 3 |
 | Arrow keys move to the nearest thing in that direction, and no way leads into a corner without a way out | R 17 | ✗ 3, with the gamepad |
-| The keys can be changed | R 5 | ✗ 3 |
+| The keys can be changed | R 5 | ✓ all but Enter, Tab, Esc, the arrows and the numbers |
 | A screen reader hears what is said, and the names of all things | R 22 | ◐ real buttons and spoken lines. Not tried with a real one: 3 |
 
 ## Where the sources disagree

@@ -9,7 +9,7 @@ export class Panels {
 
   constructor(
     private readonly behind: () => HTMLElement[],
-    private readonly closeLabel: string,
+    private readonly closeLabel: () => string,
   ) {}
 
   get open(): boolean {
@@ -40,7 +40,7 @@ export class Panels {
       },
       options.body,
       closable &&
-        el('button', { type: 'button', class: 'close', 'aria-label': this.closeLabel, click: close }, '×'),
+        el('button', { type: 'button', class: 'close', 'aria-label': this.closeLabel(), click: close }, '×'),
     );
     panel.addEventListener('keydown', (event) => {
       if (event.key === 'Escape' && closable) {

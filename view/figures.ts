@@ -75,6 +75,11 @@ const LONG = 1500;
 /** Nobody hurries more than this, in units in a second. Across one stage it is just enough for that. */
 const HURRY = 1280;
 const MOUTH = 110;
+/** A voice that is not louder than this has a shut mouth. */
+const QUIET = 0.05;
+/** How far somebody without a `stride` goes with two steps, and when the feet come down. */
+const STRIDE = 250;
+const LANDS = [0, 0.5];
 /** A turn from one side to the other shows the front for this long, if there is a drawing of it. */
 const TURN = 90;
 /** Milliseconds in which light changes the colour of somebody. */
@@ -143,6 +148,8 @@ class Figure {
   private loopPassed = 0;
   private gesture?: { move: Move; passed: number };
   private speaking = 0;
+  /** How loud its voice is now, if it has one. */
+  private level?: () => number;
   private untilBlink = 1500;
   private last: Pose = {};
   private soft?: { from: Pose; passed: number };
@@ -260,8 +267,9 @@ class Figure {
     this.mood = mood;
   }
 
-  speak(ms: number): void {
+  speak(ms: number, level?: () => number): void {
     this.speaking = ms;
+    this.level = level;
   }
 
   step(ms: number, calm: boolean): void {
@@ -359,7 +367,14 @@ class Figure {
     const { glide } = walk;
     const gone = glide?.pace?.(part) ?? part;
     const { x, y, dx, dy } = alongPath(walk.from, walk.path, walk.length * gone);
-    if (!glide) this.trod += Math.hypot(x - this.at.x, y - this.at.y) / this.scale;
+    if (!glide) {
+      const before = this.trod;
+      this.trod += Math.hypot(x - this.at.x, y - this.at.y) / this.scale;
+      const { stride = STRIDE, lands = LANDS } = this.seen;
+      const round = (far: number, land: number) => Math.floor(far / stride - land);
+      if (lands.some((land) => round(this.trod, land) > round(before, land)))
+        this.figures.trodden?.(this.cast.id);
+    }
     this.at = { x, y: y - (glide?.rise ?? 0) * 4 * part * (1 - part) };
     if (glide && this.hold)
       this.hold.scale = glide.fromScale + ((glide.scale ?? glide.fromScale) - glide.fromScale) * gone;
@@ -413,18 +428,22 @@ class Figure {
     else if (walk && walking)
       base = poseAt(walking, puppet.stride ? (this.trod / puppet.stride) * walking.ms : walk.passed);
     else if (resting) base = poseAt(resting, calm && resting.loop ? 0 : this.loopPassed);
-    const mouth = puppet.talk;
     const target = together(
       base,
       this.mood === undefined ? undefined : puppet.moods?.[this.mood],
-      mouth && this.speaking > 0
-        ? { [mouth.part]: { shows: mouth.shows[Math.floor(this.speaking / MOUTH) % mouth.shows.length] } }
-        : undefined,
+      this.speaking > 0 ? this.mouth() : undefined,
       this.untilBlink < 0 && !calm ? puppet.blink : undefined,
       this.gesture && poseAt(this.gesture.move, this.gesture.passed),
     );
     this.last = this.softly(target);
     this.show(this.last);
+  }
+
+  /** With a voice the mouth is shut in the pauses, and otherwise it goes on evenly. */
+  private mouth(): Pose | undefined {
+    const { talk } = this.seen;
+    if (!talk || (this.level && this.level() < QUIET)) return undefined;
+    return { [talk.part]: { shows: talk.shows[Math.floor(this.speaking / MOUTH) % talk.shows.length] } };
   }
 
   private softly(target: Pose): Pose {
@@ -486,6 +505,8 @@ export class Figures {
   pixels = false;
   /** Somebody says something to nobody. */
   mutter?: (id: string, text: string) => void;
+  /** A foot of somebody comes down. */
+  trodden?: (id: string) => void;
   /** How long the frame that is being drawn took, in milliseconds. */
   frame = 0;
   private puppets: Record<string, DrawnPuppet> = {};
@@ -618,8 +639,9 @@ export class Figures {
     return undefined;
   }
 
-  speak(id: string, ms: number): void {
-    this.all.get(id)?.speak(ms);
+  /** `level` tells how loud a voice is, so that the mouth goes with it. */
+  speak(id: string, ms: number, level?: () => number): void {
+    this.all.get(id)?.speak(ms, level);
   }
 
   /** Looks towards a place. */
@@ -772,6 +794,15 @@ export class Figures {
   /** How fast somebody walks who is in no hurry, in units in a second. */
   paceOf(id: string): number {
     return this.all.get(id)?.pace ?? SPEED;
+  }
+
+  /** Whatever has begun is over: nobody is on the way or in the middle of a move. */
+  settleDown(): void {
+    for (const figure of this.all.values()) {
+      figure.endWalk(true);
+      figure.settle(figure.cast.move ?? 'rest');
+      figure.speak(0);
+    }
   }
 
   /** Somebody who is walking is there at once. */

@@ -7,42 +7,69 @@ export const SAME_CLICK = 350;
 /** Milliseconds that are enough to read a text without hurry, also for someone who reads a foreign language. */
 export const readingTime = (text: string): number => 1500 + 65 * text.length;
 
+/**
+ * Where a line is written. `box` is a dark box low in the picture, with a portrait if the speaker has one. `head` is over
+ * the head of the speaker, and low in the picture for somebody who is not in sight. `bottom` is low in the picture
+ * without a box, like the subtitles of a film. `none` is for a game without words: only the picture of the line is seen,
+ * and the text is there for those who can not see it.
+ */
+export type TextPlace = 'box' | 'head' | 'bottom' | 'none';
+
+/** A line that is ready to be shown, in the language of the player. */
+export interface Shown {
+  line: Line;
+  place: TextPlace;
+  /** The colour of the speaker, for the name or for the whole text. */
+  colour?: string;
+  portrait?: string;
+  /** What the line shows besides its words. */
+  picture?: string;
+  /** Where the head of the speaker is, in pixels of the stage. Asked for in every frame. */
+  head?: () => { x: number; y: number } | undefined;
+  /** When it goes on by itself, in milliseconds. Never without this. */
+  ms?: number;
+  /** It is only heard, because the player does not want to read what is said aloud. */
+  silent?: boolean;
+}
+
 /** Spoken lines, choices in a conversation and descriptions of sounds. */
 export class Captions {
   private readonly speaker = el('span', { class: 'speaker' });
   private readonly text = el('span', { class: 'text' });
   private readonly more = el('span', { class: 'more', 'aria-hidden': 'true' });
+  private readonly portrait = el('img', { class: 'portrait', alt: '', hidden: true });
+  private readonly picture = el('img', { class: 'shows', alt: '', hidden: true });
   private readonly options = el('div', { class: 'options' });
   private readonly line = el(
     'div',
     { class: 'line', 'aria-live': 'polite', hidden: true, click: () => this.close() },
-    this.speaker,
-    this.text,
-    this.more,
+    this.portrait,
+    el('div', {}, this.picture, this.speaker, this.text, this.more),
   );
   private readonly sound = el('div', { class: 'sound', 'aria-live': 'polite', hidden: true });
-  readonly root = el('div', { class: 'captions' }, this.sound, this.line, this.options);
+  private readonly clock = el('div', { class: 'time-left', 'aria-hidden': 'true', hidden: true });
+  readonly root = el('div', { class: 'captions' }, this.sound, this.line, this.clock, this.options);
   private next?: () => void;
   private readTimer = 0;
   private since = 0;
+  private lasts = 0;
+  private head?: Shown['head'];
   private soundTimer = 0;
   private soundSince = 0;
   soundsOn = true;
-  /** Moves on without a click when the text has had time to be read. */
-  auto = true;
 
-  /** Shows a line and waits until the player moves on, or until it has had time to be read. */
-  say(line: Line): Promise<void> {
-    this.put(line, true);
+  /** Shows a line and waits until the player moves on, or until its time is over. */
+  say(shown: Shown): Promise<void> {
+    this.put(shown, true);
     return new Promise((done) => {
       this.next = done;
-      this.goOnLater(line.text);
+      if (shown.ms !== undefined) this.goOnLater(shown.ms);
     });
   }
 
   /** Shows a line without waiting. It stays until something replaces it. */
-  leave(line: Line): void {
-    this.put(line, false);
+  leave(shown: Shown): void {
+    this.put(shown, false);
   }
 
   /** Returns true if a line was waiting for the player. */
@@ -59,8 +86,7 @@ export class Captions {
 
   /** Somebody who reads at an ordinary speed is not at the end of the last line yet. */
   get reading(): boolean {
-    const text = this.text.textContent ?? '';
-    return !this.line.hidden && performance.now() - this.since < readingTime(text);
+    return !this.line.hidden && performance.now() - this.since < this.lasts;
   }
 
   get waiting(): boolean {
@@ -70,6 +96,7 @@ export class Captions {
   /** Makes room for the next action. A sound that has just been described stays readable. */
   clear(): void {
     this.line.hidden = true;
+    this.head = undefined;
     if (performance.now() - this.soundSince > 2000) this.sound.hidden = true;
   }
 
@@ -84,7 +111,14 @@ export class Captions {
       ),
     );
     if (options.length > 0) this.more.hidden = true;
+    this.timeLeft(undefined);
     (this.options.firstElementChild as HTMLElement | null)?.focus({ preventScroll: true });
+  }
+
+  /** How much is left of the time for an answer, 1 to 0. Nothing is seen when there is no hurry. */
+  timeLeft(part: number | undefined): void {
+    this.clock.hidden = part === undefined;
+    if (part !== undefined) this.clock.style.setProperty('--left', String(Math.max(part, 0)));
   }
 
   /** Describes a sound, for players who cannot hear it. */
@@ -99,33 +133,71 @@ export class Captions {
     }, ms);
   }
 
+  /** What is written over a head goes where the head goes. */
+  step(): void {
+    if (!this.head || this.line.hidden) return;
+    const { line, root } = this;
+    const { clientWidth: width, clientHeight: height } = root;
+    const at = this.head();
+    // Nobody speaks from outside the picture. Then it stands where the text of others does.
+    const seen = at !== undefined && at.x >= 0 && at.x <= width && at.y <= height;
+    line.classList.toggle('at-head', seen);
+    line.classList.toggle('at-bottom', !seen);
+    if (!seen) {
+      line.style.transform = '';
+      return;
+    }
+    const half = line.offsetWidth / 2 + 8;
+    const x = Math.min(Math.max(at.x, half), Math.max(width - half, half));
+    // The answers never cover what they answer.
+    const { offsetTop, offsetLeft, offsetWidth, hidden } = this.options;
+    const beside = hidden || x + half < offsetLeft || x - half > offsetLeft + offsetWidth;
+    const lowest = beside ? at.y - 10 : Math.min(at.y - 10, offsetTop - 8);
+    line.style.transform = `translate(${x}px, ${Math.max(lowest, line.offsetHeight + 8)}px) translate(-50%, -100%)`;
+  }
+
   /** The last line has nothing after it. A click on it puts it away. */
   private close(): void {
     if (this.next || performance.now() - this.since < SAME_CLICK) return;
     this.line.hidden = true;
   }
 
-  private goOnLater(text: string): void {
-    if (!this.auto) return;
+  private goOnLater(ms: number): void {
     this.readTimer = window.setTimeout(() => {
       // Nobody reads a page that is not on the screen.
       if (document.hidden)
-        document.addEventListener('visibilitychange', () => this.next && this.goOnLater(text), {
-          once: true,
-        });
+        document.addEventListener('visibilitychange', () => this.next && this.goOnLater(ms), { once: true });
       else this.advance();
-    }, readingTime(text));
+    }, ms);
   }
 
-  private put(line: Line, waits: boolean): void {
+  private put(shown: Shown, waits: boolean): void {
+    const { line, place, colour, portrait, picture, head, silent } = shown;
     this.since = performance.now();
+    this.lasts = shown.ms ?? readingTime(line.text);
     this.speaker.textContent = line.speaker ?? '';
     this.speaker.hidden = !line.speaker;
     this.text.replaceChildren(...spoken(line.text));
+    for (const [image, source] of [
+      [this.portrait, place === 'box' && !line.apart ? portrait : undefined],
+      [this.picture, picture],
+    ] as const) {
+      image.hidden = !source;
+      if (source && image.getAttribute('src') !== source) image.src = source;
+    }
     this.more.hidden = !waits;
-    this.line.classList.toggle('waits', waits);
-    this.line.classList.toggle('apart', line.apart === true);
+    const { classList, style } = this.line;
+    for (const other of ['box', 'head', 'bottom', 'none'] as const)
+      classList.toggle(`at-${other}`, other === place && (!line.apart || place === 'none'));
+    classList.toggle('waits', waits);
+    classList.toggle('apart', line.apart === true);
+    classList.toggle('silent', silent === true);
+    style.transform = '';
+    if (colour) style.setProperty('--speaker', colour);
+    else style.removeProperty('--speaker');
     this.line.hidden = false;
+    this.head = place === 'head' && !line.apart ? (head ?? (() => undefined)) : undefined;
+    this.step();
     // It comes out of the dark. With several in a row the change of text has to show.
     if (line.apart)
       this.line.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 450, easing: 'ease-out' });

@@ -262,6 +262,25 @@ export class PictureScene extends Phaser.Scene {
     });
   }
 
+  /** What is on the screen now, as a small picture. Undefined if the browser does not give it. */
+  snapshot(width: number): Promise<string | undefined> {
+    return new Promise((done) => {
+      // The picture can be read only right after it has been drawn.
+      this.game.events.once('postrender', () => {
+        const { canvas } = this.game;
+        const small = document.createElement('canvas');
+        small.width = width;
+        small.height = Math.round((width * canvas.height) / canvas.width);
+        try {
+          small.getContext('2d')?.drawImage(canvas, 0, 0, small.width, small.height);
+          done(small.toDataURL('image/jpeg', 0.7));
+        } catch {
+          done(undefined);
+        }
+      });
+    });
+  }
+
   darken(to: number, ms: number): Promise<void> {
     const from = this.darkness;
     return this.tween(ms, (t) => {

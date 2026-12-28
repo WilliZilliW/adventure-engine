@@ -55,7 +55,7 @@ Three groups, decided on 28 December 2026. Nobody has published such a division.
 | Rewards | A question of where it is published | 15 of 16 |
 | Touch and gamepad | A question of where it is published | 13 of 13, 6 of 7 |
 
-**What is basic and still missing here:** skipping a whole scene, music with a volume of its own, other languages, and a finger instead of a mouse. They are the first things in step 3.
+**What is basic and still missing here:** a finger instead of a mouse. It is in step 3.
 
 **How far to trust this.** The hints and the key that shows everything rest mostly on one article [FL]. The sixteen games: The Secret of Monkey Island SE, Day of the Tentacle Remastered, Broken Sword Reforged, Grim Fandango Remastered, Machinarium, Samorost 3, Deponia, Thimbleweed Park, Return to Monkey Island, The Excavation of Hob's Barrow, Unavowed, Kathy Rain, The Procession to Calvary, Lost in Play, Rusty Lake Hotel and Primordia, from their pages at Steam and Wikipedia and from reviews. About half of the cells of that table could not be filled.
 
@@ -149,16 +149,16 @@ Three groups, decided on 28 December 2026. Nobody has published such a division.
 | What | How the others do it | Here | Plan |
 |---|---|---|---|
 | Answers that are there only sometimes | All | ✓ `when` | |
-| Answers that are there once: until the talk ends, or for good | All. T has four kinds | ✗ by hand with flags | 3 |
+| Answers that are there once: until the talk ends, or for good | All. T has four kinds | ✓ `once`: for this talk or for good. The other two of T are made with `when` | |
 | Used answers look used | A, V, P | ✓ | |
-| Back to the last question, talks inside talks | A, V, P, E | ◐ by name | 3 |
-| Lines and answers that depend on what has happened | C, P: words from variables | ✗ fixed texts | 3 |
-| What is said differs from what was clicked, or nothing is said aloud | A, V, T | ◐ by hand | 3 |
-| A choice in the middle of anything, without a conversation | P | ✗ | 3 |
-| Words over the head of the speaker, a portrait, or a box | A, C, P: any of the three | ◐ a box | 3 |
-| Answers that wait only for a while | C, E and T, A by script | ✗ | 3: a game turns it on. The player can turn it off |
-| The only answer left is given by itself | A, W | ✗ | 3: a game turns it on |
-| Voices, mouths that follow them, music lower while somebody speaks | All | ✗ | 3 |
+| Back to the last question, talks inside talks | A, V, P, E | ✓ `stay` and `into` | |
+| Lines and answers that depend on what has happened | C, P: words from variables | ✓ functions of the state, and `phrase` for names and numbers | |
+| What is said differs from what was clicked, or nothing is said aloud | A, V, T | ✓ `saysAnswers`, and `lines` of an answer | |
+| A choice in the middle of anything, without a conversation | P | ✓ a question without lines | |
+| Words over the head of the speaker, a portrait, or a box | A, C, P: any of the three | ✓ `textAt`: box, head, bottom, or only pictures. `speakers` for colours and portraits | |
+| Answers that wait only for a while | C, E and T, A by script | ✓ `silence`. The player can turn the hurry off | |
+| The only answer left is given by itself | A, W | ✓ `givesOnlyAnswer` | |
+| Voices, mouths that follow them, music lower while somebody speaks | All | ✓ `voices` | |
 | Somebody mutters in the background | All | ✓ `mutter` in `does` | |
 | Text goes on by itself, or by a click, and a click just after that is not taken twice | A: 15 letters a second, and half a second without clicks | ✓ | |
 | Read again what was said | None of them | ✓ | |
@@ -168,7 +168,7 @@ Three groups, decided on 28 December 2026. Nobody has published such a division.
 | What | How the others do it | Here | Plan |
 |---|---|---|---|
 | Skip one thing | All | ✓ | |
-| Skip the whole scene, and everything still happens | A, C, P. In S and O the author sees to it. In V some of it can be lost | ✗ | 3 |
+| Skip the whole scene, and everything still happens | A, C, P. In S and O the author sees to it. In V some of it can be lost | ✓ a button, or Esc twice. Nothing is lost | |
 | Several things at once, and waiting for one of them | All | ✓ in a cue | |
 | Scenes written as data and not as code | C, V | ◐ moods and moves in lines | 3 |
 
@@ -177,16 +177,16 @@ Three groups, decided on 28 December 2026. Nobody has published such a division.
 | What | How the others do it | Here | Plan |
 |---|---|---|---|
 | Saved by itself | V, C | ✓ after every action | |
-| Places to save in, with a picture and a name | All | ✗ | 3 |
-| Start over, back to the title | All | ◐ only by loading the page again | 3 |
+| Places to save in, with a picture and a name | All | ✓ `saves` | |
+| Start over, back to the title | All | ✓ | |
 | Old saves in a new version | P fills in what is missing, O leaves out what is gone. E lets the author change them. A refuses them unless told otherwise | ✓ what is missing is filled in, `migrate` does the rest | |
-| A save as a file | None. A browser can forget everything | ✗ | 3 |
+| A save as a file | None. A browser can forget everything | ✓ | |
 | Replies in turn, in a circle, by lot | A, C, P | ✓ `vary` | |
 | Goals, big and small | C | ✓ | |
-| Papers and books with pages | C | ◐ the journal | 3 |
+| Papers and books with pages | C | ✓ `papers` | |
 | Hints in steps, which know what has been done | R, T | ✓ | |
-| What happened before, when one comes back after a while | R | ✗ | 3 |
-| Rewards for finding things | V, T | ✗ | 3 |
+| What happened before, when one comes back after a while | R | ✓ `recap`, after half a day | |
+| Rewards for finding things | V, T | ✓ `rewards` | |
 | Clocks | All. They stand still while the game does | ✓ `clocks` | |
 
 ## Sound, words, comfort
@@ -194,13 +194,13 @@ Three groups, decided on 28 December 2026. Nobody has published such a division.
 | What | How the others do it | Here | Plan |
 |---|---|---|---|
 | Background sounds that change softly | All | ✓ | |
-| Music that goes on, changes softly, and has a volume of its own | All | ✗ as a background sound | 3 |
-| Volumes for speech | All | ✗ | 3 |
-| Steps, with a sound for each ground | A, C | ✗ | 3 |
-| Other languages: every word of the game and of the buttons | All: a table to translate, changed while playing | ✗ the words of the buttons are English in the code | 3 |
+| Music that goes on, changes softly, and has a volume of its own | All | ✓ `music` | |
+| Volumes for speech | All | ✓ | |
+| Steps, with a sound for each ground | A, C | ✓ `steps` | |
+| Other languages: every word of the game and of the buttons | All: a table to translate, changed while playing | ✓ `languages`, changed while playing. Nobody who reads from right to left has looked at such a language yet | |
 | Size and speed of the text | A, P | ✓ | |
 | Sounds in words, calm pictures, plain letters | None of them as a chapter of its own | ✓ | |
-| Full screen | All | ✗ | 3 |
+| Full screen | All | ✓ where the browser allows it | |
 
 ## Puzzles
 

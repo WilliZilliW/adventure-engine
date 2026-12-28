@@ -4,6 +4,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
 import { openGame } from './browser.mjs';
+import { theatreChecks, theatrePages, theatreWindows } from './theatre-checks.mjs';
 import { workshopChecks, workshopPages } from './workshop-checks.mjs';
 import { worldChecks, worldPages } from './world-checks.mjs';
 
@@ -627,7 +628,8 @@ const bareChecks = {
 
 const things = workshopChecks(folder);
 const places = worldChecks(folder);
-Object.assign(checks, yardChecks, things, places, bareChecks);
+const stage = theatreChecks(folder);
+Object.assign(checks, yardChecks, things, places, stage, bareChecks);
 
 const settings = (values) => ({ 'test-room.settings': values });
 /** The guard has been paid and the door can be opened. */
@@ -647,6 +649,7 @@ const paid = {
   },
 };
 const windows = {
+  ...theatreWindows,
   'text goes on without a click': { stored: paid },
   'text waits if the player wants that': {
     width: 1200,
@@ -672,6 +675,7 @@ await server?.listen();
 const url = process.argv[3] ?? new URL('tests/room/index.html', server.resolvedUrls.local[0]).href;
 const pageOf = (name) => {
   if (name in things) return new URL(`workshop.html${workshopPages[name] ?? ''}`, url).href;
+  if (name in stage) return new URL(`theatre.html${theatrePages[name] ?? ''}`, url).href;
   if (name in places) return new URL(`world.html${worldPages[name] ?? ''}`, url).href;
   if (name in bareChecks) return new URL('bare.html', url).href;
   return name in yardChecks ? new URL('yard.html', url).href : url;

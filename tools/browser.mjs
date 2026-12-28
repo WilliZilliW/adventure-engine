@@ -33,7 +33,8 @@ const SOFTWARE = process.platform === 'linux' ? ['--enable-unsafe-swiftshader'] 
  */
 const SLOW = Math.max(Number(process.env.SLOW) || 1, 1);
 
-const KEYS = { Enter: 13, Escape: 27, Tab: 9, ArrowDown: 40, ArrowUp: 38, h: 72, j: 74, l: 76 };
+const KEYS = { Enter: 13, Escape: 27, Tab: 9, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40 };
+const codeOf = (key) => KEYS[key] ?? (key.length === 1 ? key.toUpperCase().charCodeAt(0) : 0);
 
 export async function openGame(url, { width = 1920, height = 1080, stored = {} } = {}) {
   const profile = mkdtempSync(join(tmpdir(), 'adventure-'));
@@ -270,14 +271,14 @@ export async function openGame(url, { width = 1920, height = 1080, stored = {} }
           key,
           code: key,
           text,
-          windowsVirtualKeyCode: KEYS[key],
+          windowsVirtualKeyCode: codeOf(key),
           modifiers: shift ? 8 : 0,
         });
         await send('Input.dispatchKeyEvent', {
           type: 'keyUp',
           key,
           code: key,
-          windowsVirtualKeyCode: KEYS[key],
+          windowsVirtualKeyCode: codeOf(key),
           modifiers: shift ? 8 : 0,
         });
         await sleep(30);

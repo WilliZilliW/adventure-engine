@@ -1,6 +1,6 @@
 /**
  * Every word that the engine itself puts on the screen. A game changes those it wants to say in its own way, and all of
- * them in another language. A name in braces is replaced.
+ * them in another language. What stands in braces is replaced, in the way that `core/phrase.ts` tells.
  */
 export const WORDS = {
   // Beside the cursor
@@ -31,13 +31,18 @@ export const WORDS = {
   back: 'Step back',
   /** Another hero. */
   become: 'Be {name}',
-  reveal: 'Show what can be touched (H)',
+  reveal: 'Show what can be touched ({key})',
   journal: 'Journal',
   hints: 'Hints',
-  journalAndHints: '{journal} and hints (J)',
+  journalAndHints: '{journal} and hints ({key})',
   settingsButton: 'Settings (Esc)',
-  lookButton: 'Look: {look} (L)',
+  lookButton: 'Look: {look} ({key})',
   lookFailed: '{look}: could not be loaded',
+
+  // While something is shown
+  skipScene: 'Skip all this',
+  /** After the first press of Escape. */
+  skipAgain: 'Esc once more skips all this',
 
   // Pages
   close: 'Close',
@@ -53,14 +58,52 @@ export const WORDS = {
   firstHint: 'Give me a hint',
   nextHint: 'A little more',
   answer: 'Tell me the answer',
+  page: 'Page {page} of {pages}',
+  nextPage: 'Next page',
+  lastPage: 'Page before',
+  putAway: 'Put it away',
+  before: 'What has happened',
+  rewards: 'Rewards: {count} of {all}',
+  newReward: 'You earned: {title}',
+  /** One that nobody knows of yet. */
+  secret: 'A secret',
+
+  // Saved games
+  theGame: 'The game',
+  saves: 'Saved games',
+  slot: 'Place {number}',
+  freeSlot: 'Free',
+  save: 'Save here',
+  open: 'Open',
+  erase: 'Erase',
+  sure: 'Really?',
+  toFile: 'Save as a file',
+  fromFile: 'Open a file',
+  notAGame: 'This file is not a saved game of this game.',
+  cannotSave: 'This browser does not let the game save itself. Save it as a file before you close the page.',
+  cannotSaveHere: 'There is no room for it in this browser. Erase another one, or save it as a file.',
+  toTitle: 'To the beginning',
 
   // Settings
+  language: 'Language',
+  forText: 'Text',
+  forSound: 'Sound',
+  forPicture: 'Picture',
+  forHands: 'Playing',
   soft: 'Gentler scares',
   softHelp: 'Sudden sounds and pictures come slowly instead. Nothing is left out.',
+  subtitles: 'Write what is said',
+  subtitlesHelp: 'Also when it is heard.',
   captions: 'Describe sounds',
   captionsHelp: 'Shows important sounds as text.',
   autoText: 'Text goes on by itself',
   autoTextHelp: 'After time enough to read it. A click anywhere is faster.',
+  textTime: 'It stays',
+  timeNormal: 'Normally',
+  timeLong: 'Longer',
+  timeLonger: 'Much longer',
+  textBack: 'Dark behind text',
+  textBackHelp: 'Also where the picture shines through now.',
   stillCamera: 'Still picture',
   stillCameraHelp: 'No camera movement, no shaking and no flickering grain.',
   plainText: 'Plain letters',
@@ -71,13 +114,27 @@ export const WORDS = {
   textNormal: 'Normal',
   textLarge: 'Large',
   textLarger: 'Larger',
+  textLargest: 'Largest',
   volume: 'Volume',
   ambience: 'Background',
   effects: 'Sounds',
+  music: 'Music',
+  speech: 'Voices',
+  noHurry: 'No hurry',
+  noHurryHelp: 'Nothing has to be done or answered in time.',
+  touchNames: 'First touch shows the name',
+  touchNamesHelp: 'With a finger. The second touch does something.',
+  fullscreen: 'Whole screen',
+  keys: 'Keys',
+  key_reveal: 'What can be touched',
+  key_journal: 'Journal',
+  key_look: 'Another look',
+  key_settings: 'Settings',
+  key_next: 'Next thing',
+  key_previous: 'Previous thing',
+  key_fullscreen: 'Whole screen',
+  pressKey: 'Press a key',
+  keyTaken: 'That one always does the same',
 };
 
 export type Words = { [Word in keyof typeof WORDS]: string };
-
-/** Puts values in the places in braces. */
-export const fill = (words: string, values: Record<string, string | number>): string =>
-  words.replace(/\{(\w+)\}/g, (_, name: string) => String(values[name] ?? ''));

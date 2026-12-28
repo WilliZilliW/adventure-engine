@@ -31,11 +31,22 @@ export interface GameState<F extends Flags = Flags> {
   /** Where the other heroes are, and what they carry. */
   others: Record<string, Absent>;
   /** The open conversation, if any. */
-  talk: { id: string; node: string } | null;
+  talk: OpenTalk | null;
+  /** Answers that can be given only once, and have been. */
+  given: string[];
   /** How often a varied reply has been given. Never used by rules. */
   counts: Record<string, number>;
   /** How many hint lines have been shown for each topic. */
   hints: Record<string, number>;
+}
+
+export interface OpenTalk {
+  id: string;
+  node: string;
+  /** Answers that have been given in this conversation, of those that are there once in it. */
+  given?: string[];
+  /** The conversation that goes on when this one is over. */
+  back?: OpenTalk;
 }
 
 /** Areas are given in stage units, see `view/stage-size.ts`. */
@@ -222,17 +233,40 @@ export interface ItemDef<F extends Flags = Flags> {
   blocked?: (state: Readonly<GameState<F>>) => Handler<F> | undefined;
 }
 
+/** What is said, or what is said now. */
+export type Lines<F extends Flags = Flags> =
+  (string | Line)[] | ((state: Readonly<GameState<F>>) => (string | Line)[]);
+
 export interface TalkOption<F extends Flags = Flags> {
-  text: string;
+  text: Text<F>;
   when?: (state: Readonly<GameState<F>>) => boolean;
+  /** Can be given only once: in this conversation, or for good. */
+  once?: 'talk' | 'ever';
+  /** A name of its own for `once`, so that saves still know it when the order of the answers changes. */
+  id?: string;
+  /**
+   * What is said when it is chosen, before anything else. In a game with `saysAnswers` it takes the place of the text of
+   * the answer. An empty list means that nothing is said aloud.
+   */
+  lines?: Lines<F>;
   run?: Handler<F>;
-  /** The next node. Leave out to end the conversation. */
+  /** The next node. Without this, `stay` and `into` the conversation is over. */
   next?: string;
+  /** The same answers again, without the lines of the node. For asking about one thing after another. */
+  stay?: boolean;
+  /** Another conversation. When it is over, this one goes on with the same answers. */
+  into?: string;
 }
 
 export interface TalkNode<F extends Flags = Flags> {
-  lines: Line[];
+  /** Without lines it is only a choice, for example of what to do. */
+  lines?: Lines<F>;
   options?: TalkOption<F>[];
+  /**
+   * What happens when nobody answers in time. The clock begins when the answers are there. The player can turn it off, so
+   * nothing may be found only by saying nothing.
+   */
+  silence?: { ms: number; run?: Handler<F>; next?: string };
 }
 
 export type TalkDef<F extends Flags = Flags> = { start: string; nodes: Record<string, TalkNode<F>> };
@@ -258,6 +292,38 @@ export interface Line {
   move?: string;
   /** How others look while this is said, by the names of the figures. */
   others?: Record<string, string>;
+  /**
+   * A picture that says the same: the name of one of the `icons`. In a game without words the text is only for those who
+   * can not see it.
+   */
+  picture?: string;
+}
+
+/** Something to read: a letter, a book, a notice on a wall. */
+export interface PaperDef<F extends Flags = Flags> {
+  /** What it is. Stands above the first page. */
+  title?: Text<F>;
+  /** One page after another. Those that say nothing now are not there. */
+  pages: (Text<F> | PaperPage<F>)[];
+  /** The look, for the style sheet of the game: `class="paper letter"`. */
+  kind?: string;
+}
+
+export interface PaperPage<F extends Flags = Flags> {
+  text?: Text<F>;
+  /** The name of one of the `icons`, and what is in it, for those who can not see it. */
+  picture?: string;
+  shows?: Text<F>;
+}
+
+/** Something that is given for finding or doing something out of the ordinary. It changes nothing in the game. */
+export interface RewardDef<F extends Flags = Flags> {
+  title: Text<F>;
+  text: Text<F>;
+  /** Nobody knows what it is for before having it. */
+  secret?: boolean;
+  /** Looked at after everything that the player does. What has been given once is never taken away. */
+  when: (state: Readonly<GameState<F>>) => boolean;
 }
 
 /** What a varied reply says: one line, or several after each other. */
@@ -294,6 +360,9 @@ export interface GameDef<F extends Flags = Flags> {
   /** What can be done besides the sensible thing, in the order in which it is offered. */
   verbs?: Record<string, VerbDef<F>>;
   talks?: Record<string, TalkDef<F>>;
+  /** What `turn.read` opens. */
+  papers?: Record<string, PaperDef<F>>;
+  rewards?: Record<string, RewardDef<F>>;
   hints: HintTopic<F>[];
   /** Things the player can do that are not hotspots, for example buttons on a panel. */
   actions?: Record<string, { when?: (state: Readonly<GameState<F>>) => boolean; run: Handler<F> }>;
@@ -301,6 +370,10 @@ export interface GameDef<F extends Flags = Flags> {
   useAnything: (turn: Turn<F>, item: string, hotspot: HotspotDef<F>) => void;
   /** Answers that have been given are remembered, so that the screen can show which ones are new. */
   marksTried?: boolean;
+  /** What is chosen in a conversation is also said aloud by the hero, unless the answer has `lines`. */
+  saysAnswers?: boolean;
+  /** The only answer that is left is given by itself. */
+  givesOnlyAnswer?: boolean;
   /** Runs after every player action. The place for events that follow progress. */
   after?: (turn: Turn<F>, action: Action) => void;
   migrate?: (state: unknown, fromVersion: number) => GameState<F> | undefined;
@@ -321,11 +394,15 @@ export type Action =
   | { type: 'tick'; clock: string }
   | { type: 'do'; name: string }
   | { type: 'choose'; option: number }
+  | { type: 'silence' }
   | { type: 'hint'; topic: string };
 
 /** What the screen should do, in order. */
 export type Effect<F extends Flags = Flags> =
-  { type: 'show'; state: GameState<F> } | { type: 'say'; line: Line } | { type: 'cue'; name: string };
+  | { type: 'show'; state: GameState<F> }
+  | { type: 'say'; line: Line }
+  | { type: 'cue'; name: string }
+  | { type: 'read'; paper: string };
 
 /** What a handler can do. Changes apply at once and are shown in order. */
 export interface Turn<F extends Flags = Flags> {
@@ -367,6 +444,8 @@ export interface Turn<F extends Flags = Flags> {
    * them all along by lot, never the same one twice in a row.
    */
   vary(id: string, replies: Reply[], after?: 'stay' | 'again' | 'chance'): void;
+  /** Opens something to read. What comes after it waits until the player has put it away. */
+  read(paper: string): void;
   /** Asks the presentation to play a sound or an animation by name. */
   cue(name: string): void;
   talk(id: string): void;

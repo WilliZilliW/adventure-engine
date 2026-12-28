@@ -4,9 +4,9 @@ What each version means for a game that uses the engine. Newest first.
 
 ## Not yet a version
 
-The first two steps of [docs/roadmap.md](docs/roadmap.md): things and what one does with them, and places and people. A game that uses none of it has to change nothing but the calls of `canCombine`.
+The first two steps of [docs/roadmap.md](docs/roadmap.md) and most of the third: things and what one does with them, places and people, talk, words, sounds and saves. A game that uses none of it has to change nothing but the calls of `canCombine`, and its own tests if they read the texts of answers: those can now be functions.
 
-What a player of an older game can notice: a click on nothing is answered with a small ring, a hero who is told to go somewhere else on the way does not stop first, and the name beside the cursor tells about the right button in a game that has `look`.
+What a player of an older game can notice: a click on nothing is answered with a small ring, a hero who is told to go somewhere else on the way does not stop first, and the name beside the cursor tells about the right button in a game that has `look`. The settings have more rows and stand in groups, the keys can be changed, a scene of more than three lines has a button that skips all of it, and Escape pressed twice does the same.
 
 ### Things
 
@@ -28,6 +28,7 @@ What a player of an older game can notice: a click on nothing is answered with a
 - New: whatever a game does not use is nowhere to be seen in it, and does not have to be written. In `Presentation` only `title` and `arts` are needed. Without `settings` the game offers those that it has use for: no volumes without sounds. The settings of a game with sounds are as before.
 - New: a game without a `journal` still has the hints and the goals behind the same button.
 - New: a save from an earlier version gets the flags and everything else that it lacks, with the values that a new game begins with. `migrate` is needed only for more than that.
+
 ### Places and people
 
 - New: `places`. `before`, `first`, `enter` and `leave` tell what happens when somebody comes to a view or leaves it. Opening a save is neither. `turn.visited` tells whether the player has been in a view.
@@ -49,6 +50,44 @@ What a player of an older game can notice: a click on nothing is answered with a
 - New: a look gets `uSeen`, the part of the picture that is seen, and `uStage`. `STAGE` is the size of the picture, which is the same as before in one of the ordinary size.
 - New: `hardToHit` takes the sizes of the views that are larger than the screen.
 - Changed: a figure that has far to go in a wide place takes longer than a second and a half. Across one screen nothing has changed.
+
+### Talk and scenes
+
+- Changed: `lines` and `options` of a question, and the `text` of an answer, can be functions of the state. Tests that read them directly have to ask for that.
+- New: `once` of an answer, for this talk or for good. `id` keeps it apart from another with the same words.
+- New: `stay` of an answer goes back to the same question, and `into` goes into another conversation and comes back from it. `lines` of an answer are said after it.
+- New: `silence` of a question tells what happens when nobody answers for a while. How much is left is seen, and the player can ask for no hurry.
+- New: a question of a conversation needs no lines. `turn.talk` then gives the player a choice in the middle of anything.
+- New: `saysAnswers` lets the hero say aloud what was chosen, and `givesOnlyAnswer` gives the only answer that is left by itself.
+- New: a whole scene can be skipped. Everything in it still happens, and it can be read afterwards.
+- New: `textAt` in `Presentation` puts the lines into a box, over the head of whoever speaks, at the bottom, or shows only pictures. `speakers` gives colours and portraits, also for every mood.
+
+### Things to read and to earn
+
+- New: `papers`. `turn.read` opens something with pages, and the story goes on when it has been put away.
+- New: `rewards` for what the player finds or does. They are the same in every game that is begun.
+- New: `recap` in `Presentation` tells what has happened to somebody who comes back after half a day.
+
+### Sounds
+
+- New: `music` in `Presentation` tells what is played in each state. It is streamed, changes softly, goes on where it was or begins anew, and has a volume of its own.
+- New: `voices` for lines. The mouth follows the voice, the text stays as long as it lasts, and everything else is quieter meanwhile. Whoever wants to can put away the text of what is heard.
+- New: `steps` tells what the feet sound like on each ground. `lands` of a puppet tells when a foot comes down.
+- New: `words` of a sound are shown whenever it is played, for those who do not hear it.
+
+### Words
+
+- New: `languages`. A text of the game is its own key in the table of a language. A name can have forms, and `phrase` puts names and numbers into a sentence so that every language bends them in its own way. The language changes in the middle of the game, and what is written from right to left stands that way.
+- New: `textsOf` and `untranslated` tell what is missing from a table.
+- New: `running.pretend` shows every text in strange letters and longer than it is, to find what does not fit.
+- New: words of the engine that name a key follow the keys of the player.
+
+### Saves and settings
+
+- New: `saves` in `Presentation` gives places to save in, with a picture and a title. A save can be written into a file and opened from one, also in a game without places.
+- New: the way back to the opening screen, and the whole screen.
+- New: a word when the browser does not let the game save.
+- New: settings for how long a text stays, a dark background behind every text, letters twice as large, no hurry, and the keys.
 
 ### Mended
 

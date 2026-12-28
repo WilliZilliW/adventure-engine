@@ -1,17 +1,21 @@
-import { type HintEntry, hintEntries } from './core/hints';
+import { hintEntries } from './core/hints';
+import { type KeyName, keyOf, meantBy } from './core/keys';
 import {
   canCombine,
   heroesFor,
   hotspotsFor,
   newGame,
+  pagesOf,
   perform,
   possibleActions,
   regionsFor,
+  rewardsIn,
+  silenceOf,
   talkOptions,
   triedOptions,
   verbsFor,
 } from './core/rules';
-import { type SaveSlot, type SaveStore, saveSlot } from './core/save';
+import type { SaveStore } from './core/save';
 import { loadSettings, type Settings, storeSettings } from './core/settings';
 import type {
   Action,
@@ -27,7 +31,7 @@ import type {
 } from './core/types';
 import { alongAll, type Floor, nearest, onFloor, type Spot, within } from './core/walk';
 import type { Camera, Shot } from './view/camera';
-import { Captions, SAME_CLICK } from './view/captions';
+import { Captions, readingTime, SAME_CLICK, type Shown, type TextPlace } from './view/captions';
 import { Clocks } from './view/clocks';
 import { ContainerBox } from './view/container-box';
 import { Cursor } from './view/cursor';
@@ -37,15 +41,27 @@ import { type Cast, type DrawnPuppet, type Figures, type Glide, speakingTime } f
 import { HeroesBar } from './view/heroes-bar';
 import { boundsOf, HotspotLayer, type PointedAt } from './view/hotspots';
 import { type CarriedItem, carriedItems, type Icon, InventoryBar } from './view/inventory-bar';
+import { type Goal, type JournalPage, journal } from './view/journal';
+import type { Music } from './view/music';
+import { Notices } from './view/notices';
 import { Overhead } from './view/overhead';
 import { Panels } from './view/panel';
+import { paper } from './view/paper';
 import { createPictureGame, type Look, type Picture, type PictureScene } from './view/picture';
-import { settingsForm } from './view/settings-form';
-import { SoundDesk, type SoundFile } from './view/sound-desk';
+import { type SavedGame, savesPage, sureButton } from './view/saves-page';
+import { ALL_KEYS, keyName, settingsForm } from './view/settings-form';
+import { Shelf } from './view/shelf';
+import { SoundDesk, type SoundFile, type Voice } from './view/sound-desk';
 import { fitStage } from './view/stage-size';
+import { type Language, Tongue } from './view/tongue';
 import { VerbBar } from './view/verb-bar';
 import { type MenuChoice, VerbMenu } from './view/verb-menu';
-import { fill, WORDS, type Words } from './view/words';
+import type { Words } from './view/words';
+
+export type { TextPlace } from './view/captions';
+export type { Goal, JournalPage } from './view/journal';
+export type { Music } from './view/music';
+export type { Language } from './view/tongue';
 
 /** What a cue can use to put on its show. */
 export interface Stage<F extends Flags> {
@@ -71,6 +87,8 @@ export interface Stage<F extends Flags> {
   repaint: (changes: Record<string, string | number>, ms: number) => Promise<void>;
   /** Describes a sound in words, if the player wants that. */
   describe: (text: string) => void;
+  /** A text as it is in the language of the player, for a cue that writes something itself. */
+  say: (text: string) => string;
   /** Waits, unless the player has clicked to skip. */
   wait: (ms: number) => Promise<void>;
   readonly skipped: boolean;
@@ -93,23 +111,20 @@ export interface Art<F extends Flags> {
   puppets?: () => Record<string, DrawnPuppet>;
 }
 
-/** Something the player tries to do. */
-export interface Goal {
-  text: string;
-  done: boolean;
-  /** Smaller things on the way. */
-  steps?: { text: string; done: boolean }[];
+/** How somebody who speaks is shown. */
+export interface Speaker {
+  /** Of the name in the box, and of the whole text over the head and at the bottom. */
+  colour?: string;
+  /** Beside the text in the box. It may change with the mood of the line. */
+  portrait?: string | ((mood: string | undefined) => string);
 }
 
-export interface JournalPage {
-  title: string;
-  paragraphs: string[];
-  /** Lines in the margin that are not hints. */
-  margin?: string[];
-  /** A small note below the page, in the voice of the game. */
-  footer?: string;
-  /** A named action offered at the bottom of the page. */
-  action?: { name: string; label: string };
+/** How the game is saved, besides that it saves itself after everything the player does. */
+export interface Saves<F extends Flags> {
+  /** How many places there are for saving by hand. None without this. */
+  slots?: number;
+  /** What a saved game is called, for example by the place in which the hero is. */
+  title?: (state: Readonly<GameState<F>>) => string;
 }
 
 export interface Presentation<F extends Flags> {
@@ -125,6 +140,14 @@ export interface Presentation<F extends Flags> {
   sounds?: Record<string, SoundFile>;
   /** Background sounds and their levels. */
   loops?: (state: Readonly<GameState<F>>) => Record<string, number>;
+  /** The music of this state. The same one goes on from place to place, and another one comes softly. */
+  music?: (state: Readonly<GameState<F>>) => string | Music | undefined;
+  /** The files in which a line is said aloud, in the order in which they are tried. Not every line needs one. */
+  voices?: (line: Line, language: string) => string[] | undefined;
+  /** How loud music and the background stay while somebody speaks, 0 to 1. */
+  underVoices?: number;
+  /** The sounds of a foot that comes down here, by their names. One of them is taken by lot. */
+  steps?: (state: Readonly<GameState<F>>, at: Spot, figure: string) => string | string[] | undefined;
   cues?: Record<string, Cue<F>>;
   /** Called whenever a state is about to be shown. */
   follow?: (state: Readonly<GameState<F>>) => void;
@@ -150,6 +173,12 @@ export interface Presentation<F extends Flags> {
    * the figure with the name of the one who the player is.
    */
   hero?: Text<F>;
+  /** Where lines are written. In a box without this. */
+  textAt?: TextPlace | ((line: Line, state: Readonly<GameState<F>>) => TextPlace);
+  /** Colours and portraits of those who speak, by the names in the lines. That of the hero is ''. */
+  speakers?: Record<string, Speaker>;
+  /** With `false` no name stands beside the cursor, as in a game without words. Whoever can not see hears them still. */
+  names?: boolean;
   /** Pictures of the heroes, for the buttons with which the player becomes another one. */
   portraits?: Record<string, Icon<F>>;
   /**
@@ -171,8 +200,13 @@ export interface Presentation<F extends Flags> {
   verbs?: 'button' | 'menu' | 'bar';
   /** How many carried things are in sight at a time. The rest is behind arrows. */
   pocket?: number;
-  /** The words of the engine that this game says in its own way, or all of them in another language. */
+  /** The words of the engine that this game says in its own way. */
   words?: Partial<Words>;
+  /** The languages of the game. The first one is that in which it is written. */
+  languages?: Language[];
+  saves?: Saves<F>;
+  /** What has happened until now. Shown to somebody who comes back after half a day or more. */
+  recap?: (state: Readonly<GameState<F>>) => string | string[];
 }
 
 /** Things in sight in the bar, unless the game says otherwise. */
@@ -193,6 +227,14 @@ const PASSES = 480;
 const RIGHT = 4;
 /** How many times the cursor also says in words that a click moves the text on. */
 const TOLD = 5;
+/** Milliseconds from the end of a voice to the next line. */
+const BREATH = 350;
+/** How far a scene has to go on so that skipping all of it is offered, in things that take time. */
+const SCENE = 3;
+/** Milliseconds in which a second Escape skips the scene. */
+const AGAIN = 4000;
+/** Somebody who comes back after this many milliseconds is told what has happened. */
+const AWAY = 12 * 60 * 60 * 1000;
 /** An action with this name is offered as a button that leaves a close-up. */
 export const BACK = 'back';
 
@@ -204,6 +246,8 @@ export interface Running<F extends Flags> {
   /** The hero is there at once. */
   hurry: () => void;
   act: (action: Action) => Promise<void>;
+  /** Shows every text in strange letters and longer than it is, to find what does not fit or has no translation. */
+  pretend: (on: boolean) => Promise<void>;
   picture: PictureScene;
 }
 
@@ -235,14 +279,15 @@ class Player<F extends Flags> implements Running<F> {
   /** The view from which the player came into this one. */
   private from?: string;
   private puppets?: Record<string, DrawnPuppet>;
-  private readonly save: SaveSlot<F>;
+  private readonly shelf: Shelf<F>;
   private readonly sound: SoundDesk;
   private readonly stage = el('div', { class: 'stage' });
   private readonly hud = el('div', { class: 'hud', hidden: true });
   private readonly shield = el('div', { class: 'shield', hidden: true });
   private readonly captions = new Captions();
   private readonly cursor: Cursor;
-  private readonly words: Words;
+  private readonly tongue: Tongue;
+  private readonly notices = new Notices();
   private readonly panels: Panels;
   private readonly hotspots: HotspotLayer;
   private readonly inventory: InventoryBar;
@@ -272,6 +317,21 @@ class Player<F extends Flags> implements Running<F> {
   private readonly goalLine = el('div', { class: 'goal', 'aria-live': 'polite', hidden: true });
   private art: Art<F>;
   private soundLoading?: Promise<void>;
+  /** Whoever is speaking aloud. */
+  private voice?: Voice;
+  /** All that is left of the scene is skipped. */
+  private skipsAll = false;
+  /** Until when a second Escape skips the scene. */
+  private skipAsked = 0;
+  private readonly skipButton: HTMLButtonElement;
+  /** How long nobody has answered, in milliseconds. */
+  private unanswered = 0;
+  /** The player has been told that nothing can be saved. */
+  private toldNoSave = false;
+  /** Writes the names of the buttons again, in the language that is spoken now. */
+  private readonly relabel: (() => void)[] = [];
+  /** Makes the page that is open anew. */
+  private redraw?: () => void;
   private shown: GameState<F>;
   private skip?: () => void;
   private skipped = false;
@@ -297,16 +357,21 @@ class Player<F extends Flags> implements Running<F> {
     private readonly store: SaveStore,
     private settings: Settings,
   ) {
-    this.save = saveSlot(def, store);
-    this.sound = new SoundDesk(show.sounds ?? {}, settings);
+    this.shelf = new Shelf(def, store, show.saves?.slots ?? 0);
+    this.tongue = new Tongue(show.words, show.languages);
+    const { say, word } = this.tongue;
+    this.sound = new SoundDesk(show.sounds ?? {}, settings, show.underVoices, (words) =>
+      this.captions.describe(say(words)),
+    );
     this.art = this.savedArt();
     this.state = newGame(def).state;
     this.shown = this.state;
 
-    const words = { ...WORDS, ...show.words };
-    this.words = words;
     this.cursor = new Cursor(this.stage);
-    this.panels = new Panels(() => [this.hotspots.root as unknown as HTMLElement, this.hud], words.close);
+    this.panels = new Panels(
+      () => [this.hotspots.root as unknown as HTMLElement, this.hud],
+      () => word('close'),
+    );
     this.hotspots = new HotspotLayer({
       choose: (id, at) => this.choose(id, at),
       other: (id, at) => this.askWhat(id, at),
@@ -314,6 +379,7 @@ class Player<F extends Flags> implements Running<F> {
       drive: (x, y) => this.drive(x, y),
       figure: (id) => this.picture.figures.placeOf(id),
       point: (spot) => this.pointAt(spot),
+      say,
     });
     const point = (label?: string) => this.cursor.set(label ? 'act' : 'idle', label);
     this.inventory = new InventoryBar(
@@ -336,11 +402,12 @@ class Player<F extends Flags> implements Running<F> {
             this.act({ type: 'put', item: held.id });
           }
         },
-        point: (label) => {
-          const verb = label && this.verbOf(this.verbBar?.taken);
-          const box = label && this.boxLabel();
-          if (box && !this.inventory.held) point(fill(words.putIn, { item: label, on: box }));
-          else point(verb ? fill(words.verbOn, { verb, on: label }) : label);
+        point: (label, name) => {
+          const verb = this.verbOf(this.verbBar?.taken);
+          const box = this.boxLabel();
+          if (name !== undefined && box && !this.inventory.held)
+            point(word('putIn', { item: name, on: box }));
+          else point(name !== undefined && verb ? word('verbOn', { verb, on: name }) : label);
         },
         instead: (item) => {
           const verb = this.verbBar?.taken;
@@ -356,7 +423,7 @@ class Player<F extends Flags> implements Running<F> {
           };
         },
       },
-      words,
+      this.tongue,
       show.pocket ?? POCKET,
     );
     this.box = new ContainerBox(
@@ -367,22 +434,24 @@ class Player<F extends Flags> implements Running<F> {
         drag: (item) => this.cursor.hold(item?.icon),
         point,
       },
-      words,
+      this.tongue,
     );
     if (show.verbs === 'bar') {
       const mute = Object.entries(def.verbs ?? {}).filter(([, { other }]) => !other);
       // A bar offers every verb for everything, and the player always gets an answer.
       if (mute.length > 0)
         throw new Error(`Verbs in a bar need \`other\`: ${mute.map(([v]) => v).join(', ')}`);
-      this.verbBar = new VerbBar(words.whatToDo, {
+      this.verbBar = new VerbBar({
         point,
         take: (verb) => {
           if (verb && this.inventory.held) this.inventory.hold(undefined);
         },
       });
     }
-    this.heroes = new HeroesBar({ become: (hero) => this.become(hero), point }, (name) =>
-      fill(words.become, { name }),
+    this.heroes = new HeroesBar(
+      { become: (hero) => this.become(hero), point },
+      (name) => word('become', { name }),
+      say,
     );
     this.curtain = new Curtain(picture, canvas);
     this.clocks = new Clocks(def);
@@ -390,9 +459,24 @@ class Player<F extends Flags> implements Running<F> {
       const at = picture.figures.placeOf(id);
       return at && this.toPixels({ x: at.x, y: at.y - at.tall * 1.04 });
     });
-    picture.figures.mutter = (id, text) => this.overhead.say(id, text, speakingTime(text) + 1600);
-    this.backButton = this.hudButton(words.back, 'back', () => this.act({ type: 'do', name: BACK }));
-    this.lookButton = this.hudButton('', 'look', () => this.nextArt());
+    picture.figures.mutter = (id, text) =>
+      this.overhead.say(id, say(text), (speakingTime(text) + 1600) * this.settings.textTime);
+    picture.figures.trodden = (id) => this.stepOn(id);
+    this.backButton = this.hudButton(
+      () => word('back'),
+      'back',
+      () => this.act({ type: 'do', name: BACK }),
+    );
+    this.lookButton = this.hudButton(
+      () => word('lookButton', { look: this.art.look.name, key: this.keyFor('look') }),
+      'look',
+      () => this.nextArt(),
+    );
+    this.skipButton = el(
+      'button',
+      { type: 'button', class: 'skip', hidden: true, click: () => this.skipScene() },
+      word('skipScene'),
+    );
     this.hud.append(
       ...(this.verbBar ? [this.verbBar.root] : []),
       this.box.root,
@@ -401,15 +485,25 @@ class Player<F extends Flags> implements Running<F> {
         'div',
         { class: 'buttons' },
         this.backButton,
-        this.hudButton(words.reveal, 'reveal', () => this.reveal()),
+        this.hudButton(
+          () => word('reveal', { key: this.keyFor('reveal') }),
+          'reveal',
+          () => this.reveal(),
+        ),
         ...(this.hasJournal
           ? [
-              this.hudButton(fill(words.journalAndHints, { journal: this.journalTitle }), 'journal', () =>
-                this.openJournal(),
+              this.hudButton(
+                () => word('journalAndHints', { journal: this.journalTitle, key: this.keyFor('journal') }),
+                'journal',
+                () => this.openJournal(),
               ),
             ]
           : []),
-        this.hudButton(words.settingsButton, 'settings', () => this.openSettings()),
+        this.hudButton(
+          () => word('settingsButton'),
+          'settings',
+          () => this.openSettings(),
+        ),
       ),
       this.lookButton,
       ...(def.heroes ? [this.heroes.root] : []),
@@ -423,8 +517,10 @@ class Player<F extends Flags> implements Running<F> {
       this.hud,
       this.shield,
       this.captions.root,
+      this.skipButton,
       this.menu.root,
       this.panels.root,
+      this.notices.root,
     );
     parent.replaceChildren(this.stage, this.cursor.root);
     this.shield.addEventListener('click', ({ clientX, clientY }) => this.moveOn({ x: clientX, y: clientY }));
@@ -441,6 +537,7 @@ class Player<F extends Flags> implements Running<F> {
     this.fit();
     this.applySettings();
     this.lookButton.hidden = show.arts.length < 2;
+    this.changeLanguage();
     picture.camera.target = () => {
       const at = this.hero === undefined ? undefined : picture.figures.placeOf(this.hero);
       return at && { x: at.x, y: at.y - at.tall * 0.6 };
@@ -497,11 +594,33 @@ class Player<F extends Flags> implements Running<F> {
     hotspots.look(camera.box);
     if (!figures.empty) hotspots.follow();
     this.overhead.step(this.panels.open ? 0 : ms);
+    this.captions.step();
+    this.waitForAnswer(ms);
     if (!free) return;
     this.feelGround();
     if (this.walking || this.working || this.menu.open || this.captions.reading) return;
     const clock = this.clocks.step(this.state, ms);
     if (clock !== undefined) this.act({ type: 'tick', clock });
+  }
+
+  /** Counts the time for an answer, if there is a hurry. */
+  private waitForAnswer(ms: number): void {
+    const silence = this.working || !this.started ? undefined : silenceOf(this.def, this.state);
+    if (!silence || this.settings.noHurry || this.panels.open || document.hidden) return;
+    // Everybody has the time to read what there is to choose from.
+    const answers = this.answers.join(' ');
+    const most = Math.max(silence.ms, readingTime(answers)) * this.settings.textTime;
+    this.unanswered += ms;
+    this.captions.timeLeft(1 - this.unanswered / most);
+    if (this.unanswered >= most) this.act({ type: 'silence' });
+  }
+
+  /** What can be answered now, in the language of the player. */
+  private get answers(): string[] {
+    const { state } = this;
+    return talkOptions(this.def, state).map(({ text }) =>
+      this.tongue.say(typeof text === 'function' ? text(state) : text),
+    );
   }
 
   /** Finds out where the hero has stepped. Only what the player has walked to counts. */
@@ -570,31 +689,163 @@ class Player<F extends Flags> implements Running<F> {
     this.stopWalking();
     this.quiet();
     const result = perform(this.def, this.state, action);
+    if (action.type === 'choose' || action.type === 'silence') this.captions.choose([], () => {});
     await this.perform(result.state, result.effects);
   }
 
   private async perform(state: GameState<F>, effects: Effect<F>[]): Promise<void> {
     this.state = state;
     // Saved before the show, so that closing the page in the middle loses nothing.
-    this.save.write(state);
+    this.keep(state);
+    this.unanswered = 0;
     this.setBusy(true);
+    this.prepareVoices(effects);
+    // What takes time and what can be skipped, from here to the end.
+    const long = effects.filter(({ type }) => type === 'say' || type === 'cue').length;
     try {
       for (const [i, effect] of effects.entries()) {
         // The last line stays on the screen without waiting for a click.
         const last = effects.slice(i + 1).every((later) => later.type === 'show');
+        this.skipButton.hidden = this.skipsAll || last || long < SCENE;
         if (effect.type === 'show') await this.showState(effect.state);
         else if (effect.type === 'say') await this.sayLine(effect.line, last && !state.talk);
+        else if (effect.type === 'read') await this.readPaper(effect.paper);
         else await this.playCue(effect.name);
       }
       const { camera } = this.picture;
-      if (camera.held) await camera.release(CAMERA);
+      if (camera.held) await camera.release(this.skipsAll ? 0 : CAMERA);
+      if (this.skipsAll) await this.unveil();
       // The second half of a double click must not reach the picture and wipe out the last line.
       await pause(Math.max(this.moved + SAME_CLICK, this.stays) - performance.now());
     } finally {
+      this.skipsAll = false;
+      this.stage.classList.remove('skipping');
+      this.skipButton.hidden = true;
+      this.skipAsked = 0;
       this.shown = state;
       this.ended = performance.now();
       this.setBusy(false);
       this.refresh();
+      this.reward(state);
+    }
+  }
+
+  /** Saves the game by itself, and tells once if that is not possible. */
+  private keep(state: GameState<F>): void {
+    if (this.shelf.auto.write(state) || this.toldNoSave) return;
+    this.toldNoSave = true;
+    this.notices.tell(this.tongue.word('cannotSave'), { kind: 'trouble', ms: 15_000 });
+  }
+
+  /** The rest of the scene happens without being seen, up to where the player can do something again. */
+  private skipScene(): void {
+    if (!this.working || this.skipsAll) return;
+    this.skipsAll = true;
+    this.skipButton.hidden = true;
+    // Many pictures one after another would only flicker.
+    this.stage.classList.add('skipping');
+    this.deaf = 0;
+    this.skipped = true;
+    this.voice?.stop();
+    this.panels.close();
+    if (!this.captions.advance()) this.skip?.();
+  }
+
+  /** Lets the last picture of a skipped scene come out of the dark. */
+  private async unveil(): Promise<void> {
+    this.stage.classList.remove('skipping');
+    this.picture.figures.settleDown();
+    await pause(200);
+  }
+
+  /** Escape during a scene. The first one only tells what the second one does. */
+  private askToSkip(): void {
+    if (this.skipButton.hidden) {
+      this.moveOn();
+      return;
+    }
+    const now = performance.now();
+    if (now < this.skipAsked) {
+      this.skipScene();
+      return;
+    }
+    this.skipAsked = now + AGAIN;
+    this.skipButton.textContent = this.tongue.word('skipAgain');
+    this.skipButton.classList.add('asks');
+    window.setTimeout(() => {
+      this.skipButton.textContent = this.tongue.word('skipScene');
+      this.skipButton.classList.remove('asks');
+    }, AGAIN);
+  }
+
+  /** Something to read lies on top of everything until the player puts it away. */
+  private async readPaper(id: string): Promise<void> {
+    const def = this.def.papers?.[id];
+    if (!def || this.skipsAll) return;
+    const { say } = this.tongue;
+    const { shown } = this;
+    const { icons = {} } = this.show;
+    const picture = (name: string | undefined) => {
+      const icon = name === undefined ? undefined : icons[name];
+      return typeof icon === 'function' ? icon(shown) : icon;
+    };
+    const title = typeof def.title === 'function' ? def.title(shown) : def.title;
+    this.captions.clear();
+    await new Promise<void>((done) => {
+      const draw = () =>
+        paper(
+          {
+            title: title && say(title),
+            kind: def.kind,
+            pages: pagesOf(def, shown).map((page) => ({
+              text: page.text && say(page.text),
+              picture: picture(page.picture),
+              shows: page.shows && say(page.shows),
+            })),
+          },
+          this.tongue,
+          () => this.panels.close(),
+        );
+      this.panels.show({
+        label: say(title ?? this.tongue.word('journal')),
+        className: 'paper-panel',
+        body: draw(),
+        onClose: () => {
+          this.moved = performance.now();
+          this.setBusy(true);
+          done();
+        },
+      });
+    });
+  }
+
+  /** Whatever has been earned is told once, and is kept also when the player begins anew. */
+  private reward(state: GameState<F>): void {
+    const { rewards } = this.def;
+    if (!rewards) return;
+    const had = this.earned;
+    const all = [...new Set([...had, ...rewardsIn(this.def, state)])];
+    if (all.length === had.length) return;
+    try {
+      this.store.setItem(`${this.def.id}.rewards`, JSON.stringify(all));
+    } catch {}
+    for (const id of all.slice(had.length)) {
+      const title = rewards[id]?.title;
+      const picture = this.show.icons?.[id];
+      this.notices.tell(
+        this.tongue.word('newReward', { title: (typeof title === 'function' ? title(state) : title) ?? id }),
+        { kind: 'reward', picture: typeof picture === 'function' ? picture(state) : (picture ?? '') },
+      );
+    }
+  }
+
+  /** The names of the rewards that the player has, the first one first. */
+  private get earned(): string[] {
+    try {
+      const all: unknown = JSON.parse(this.store.getItem(`${this.def.id}.rewards`) ?? '[]');
+      return Array.isArray(all) ? all.filter((id) => this.def.rewards?.[id]) : [];
+    } catch {
+      return [];
     }
   }
 
@@ -602,11 +853,12 @@ class Player<F extends Flags> implements Running<F> {
     const before = this.shown;
     this.shown = state;
     this.renderHud(state);
-    this.sound.setLoops(this.show.loops?.(state) ?? {});
+    this.hear(state);
     const next = this.art.paint(state);
     if (before.view === state.view && before.variant === state.variant) {
       this.show.follow?.(state);
-      await Promise.all([this.picture.show(next, 220), this.arrange(state, 220, false)]);
+      const ms = this.skipsAll ? 0 : 220;
+      await Promise.all([this.picture.show(next, ms), this.arrange(state, ms, false)]);
       return;
     }
     // Somebody else has been there all the time, and has not come from anywhere.
@@ -615,7 +867,7 @@ class Player<F extends Flags> implements Running<F> {
     this.inside.clear();
     this.trod = undefined;
     this.overhead.clear();
-    const passing = this.show.passing?.(before, state) ?? 'dark';
+    const passing = this.skipsAll ? 'cut' : (this.show.passing?.(before, state) ?? 'dark');
     const ms = this.show.arrival?.(before, state) ?? (passing === 'dark' ? 220 : PASSES);
     // What lets the old place be seen while the new one comes has to have the new one first.
     if (passing !== 'dark') await this.fetch(state);
@@ -629,6 +881,33 @@ class Player<F extends Flags> implements Running<F> {
     this.skip = undefined;
   }
 
+  /** The background sounds and the music of a state. */
+  private hear(state: GameState<F>): void {
+    this.sound.setLoops(this.show.loops?.(state) ?? {});
+    if (!this.show.music) return;
+    const music = this.show.music(state);
+    this.sound.setMusic(typeof music === 'string' ? { name: music } : music);
+  }
+
+  /** A foot of somebody comes down on the ground. */
+  private stepOn(id: string): void {
+    const at = this.picture.figures.placeOf(id);
+    if (!at || !this.show.steps) return;
+    const sounds = this.show.steps(this.shown, at, id);
+    const all = typeof sounds === 'string' ? [sounds] : (sounds ?? []);
+    const name = all[Math.floor(Math.random() * all.length)];
+    if (name === undefined) return;
+    const { x, w } = this.picture.camera.box;
+    const side = ((at.x - x) / w) * 2 - 1;
+    // Whoever is far away or out of the picture is heard less. No two steps sound the same.
+    const near = Math.min(at.scale, 1.2) * Math.max(1 - Math.max(Math.abs(side) - 1, 0) * 2, 0);
+    this.sound.play(name, {
+      gain: near * (id === this.hero ? 1 : 0.6) * (0.85 + Math.random() * 0.3),
+      pan: Math.min(Math.max(side * 0.7, -1), 1),
+      rate: 0.94 + Math.random() * 0.12,
+    });
+  }
+
   /** Gives the figures the drawings that have been loaded by now. */
   private dress(art: Art<F>): void {
     const puppets = art.puppets?.();
@@ -639,14 +918,12 @@ class Player<F extends Flags> implements Running<F> {
 
   /** Waits in the dark until the pictures of a new place are here. Normally they were loaded long ago. */
   private async fetch(state: GameState<F>): Promise<void> {
-    const { words } = this;
+    const { word } = this.tongue;
     let part = 0;
     let waiting = false;
     const tell = () => {
       if (waiting)
-        this.cursor.wait(
-          part > 0 ? fill(words.loadingPart, { part: Math.round(part * 100) }) : words.loading,
-        );
+        this.cursor.wait(part > 0 ? word('loadingPart', { part: Math.round(part * 100) }) : word('loading'));
     };
     const slow = window.setTimeout(() => {
       waiting = true;
@@ -662,7 +939,7 @@ class Player<F extends Flags> implements Running<F> {
       } catch (error) {
         console.warn('The pictures could not be loaded', error);
         waiting = false;
-        this.cursor.wait(words.slowLoading);
+        this.cursor.wait(word('slowLoading'));
         await pause(Math.min(tries * 2000, 10_000));
       }
     }
@@ -700,39 +977,91 @@ class Player<F extends Flags> implements Running<F> {
     if (speaker === undefined) return undefined;
     if (line.mood !== undefined) figures.mood(speaker, line.mood);
     if (line.move !== undefined) figures.play(speaker, line.move);
-    figures.speak(speaker, speakingTime(line.text));
+    figures.speak(speaker, this.voice?.ms ?? speakingTime(line.text), this.voice?.level);
     return speaker;
   }
 
   /** Makes room for the next thing: no text, and ordinary faces. */
   private quiet(): void {
+    this.voice?.stop();
+    this.voice = undefined;
     this.captions.clear();
     this.picture.figures.calmDown();
+  }
+
+  /** The voices of a scene are asked for when it begins, so that they are here in time. */
+  private prepareVoices(effects: Effect<F>[]): void {
+    if (!this.show.voices) return;
+    for (const effect of effects) {
+      const files = effect.type === 'say' ? this.show.voices(effect.line, this.tongue.id) : undefined;
+      if (files) this.sound.prepare(files);
+    }
+  }
+
+  /** A line in the language of the player, and where and how it is written. */
+  private shownAs(line: Line, speaker: string | undefined): Shown {
+    const { show, shown, settings, voice } = this;
+    const { say } = this.tongue;
+    const { textAt = 'box', icons = {} } = show;
+    const picture = line.picture === undefined ? undefined : icons[line.picture];
+    const about = show.speakers?.[line.speaker ?? ''];
+    const { figures } = this.picture;
+    // Somebody who hears a voice needs no longer than it takes, unless they want to read in peace.
+    const read = readingTime(say(line.text)) * settings.textTime;
+    const ms = voice ? Math.max(voice.ms + BREATH, settings.textTime > 1 ? read : 0) : read;
+    const silent = voice !== undefined && !settings.subtitles;
+    return {
+      line: { ...line, text: say(line.text), speaker: line.speaker && say(line.speaker) },
+      place: typeof textAt === 'function' ? textAt(line, shown) : textAt,
+      colour: line.apart ? undefined : about?.colour,
+      portrait: typeof about?.portrait === 'function' ? about.portrait(line.mood) : about?.portrait,
+      picture: typeof picture === 'function' ? picture(shown) : picture,
+      head: () => {
+        const at = speaker === undefined ? undefined : figures.placeOf(speaker);
+        return at && this.toPixels({ x: at.x, y: at.y - at.tall * 1.05 });
+      },
+      // With nothing to read there is nothing to wait for either.
+      ms: settings.autoText || silent ? ms : undefined,
+      silent,
+    };
   }
 
   private async sayLine(line: Line, last: boolean): Promise<void> {
     this.said.push(line);
     if (this.said.length > 60) this.said.shift();
+    this.voice?.stop();
+    this.voice = undefined;
+    const files = this.skipsAll ? undefined : this.show.voices?.(line, this.tongue.id);
+    if (files) this.voice = await this.sound.speak(files);
+    // The player may have skipped everything while the voice was on its way.
+    if (this.skipsAll) {
+      this.voice?.stop();
+      this.voice = undefined;
+    }
     const speaker = this.express(line);
+    const shown = this.shownAs(line, speaker);
     if (last) {
-      this.captions.leave(line);
+      this.captions.leave(shown);
       if (line.apart) this.stays = performance.now() + SEEN;
       return;
     }
+    if (this.skipsAll) return;
     this.deaf = performance.now() + SAME_CLICK;
     // On a slow computer the line is seen a good while later than it was written.
     requestAnimationFrame(() => {
       this.deaf = performance.now() + SAME_CLICK;
     });
-    this.cursor.wait(this.told++ < TOLD ? this.words.goOn : '');
-    await this.captions.say(line);
+    this.cursor.wait(this.told++ < TOLD ? this.tongue.word('goOn') : '');
+    await this.captions.say(shown);
     this.cursor.wait(undefined);
+    this.voice?.stop();
+    this.voice = undefined;
     if (speaker !== undefined) this.picture.figures.speak(speaker, 0);
   }
 
   private async playCue(name: string): Promise<void> {
     if (name === OPEN_JOURNAL) {
-      this.openJournal();
+      if (!this.skipsAll) this.openJournal();
       return;
     }
     const cue = this.show.cues?.[name];
@@ -740,7 +1069,7 @@ class Player<F extends Flags> implements Running<F> {
       console.warn(`No such cue: ${name}`);
       return;
     }
-    this.skipped = false;
+    this.skipped = this.skipsAll;
     this.deaf = performance.now() + CUE_BEGINS;
     this.captions.clear();
     const player = this;
@@ -763,7 +1092,8 @@ class Player<F extends Flags> implements Running<F> {
       state: this.shown,
       root: this.stage,
       repaint: (changes, ms) => this.picture.show(this.art.paint(this.shown, changes), ms),
-      describe: (text) => this.captions.describe(text),
+      describe: (text) => this.captions.describe(this.tongue.say(text)),
+      say: this.tongue.say,
       wait: (ms) => this.wait(ms),
       get skipped() {
         return player.skipped;
@@ -806,8 +1136,8 @@ class Player<F extends Flags> implements Running<F> {
   private verbOf(verb: string | undefined): string | undefined {
     if (verb === undefined) return undefined;
     const label = this.def.verbs?.[verb]?.label;
-    if (label === undefined) return this.words.look;
-    return typeof label === 'function' ? label(this.state) : label;
+    if (label === undefined) return this.tongue.word('look');
+    return this.tongue.say(typeof label === 'function' ? label(this.state) : label);
   }
 
   /** What the open container is called. */
@@ -820,7 +1150,6 @@ class Player<F extends Flags> implements Running<F> {
     return hotspotsFor(this.def, this.state).find((h) => h.id === id);
   }
 
-  /** The words beside the cursor: what a click would do. */
   /** Somebody who goes about stands still while the hero comes to them, or the player is about to click them. */
   private attend(why: 'pointed' | 'sought', on?: string): void {
     const before = this.attended[why];
@@ -830,6 +1159,7 @@ class Player<F extends Flags> implements Running<F> {
       if (id !== undefined && id !== this.hero) figures.wait(id, Object.values(this.attended).includes(id));
   }
 
+  /** The words beside the cursor: what a click would do. */
   private pointAt(spot: PointedAt | undefined): void {
     this.attend('pointed', spot && this.hotspot(spot.id)?.on);
     this.picture.camera.glance(spot?.keyboard ? spot : undefined);
@@ -840,13 +1170,20 @@ class Player<F extends Flags> implements Running<F> {
     const { held } = this.inventory;
     const verb = this.verbOf(this.verbBar?.taken);
     const hotspot = this.hotspot(spot.id);
-    const words = hotspot?.person ? this.words.giveTo : this.words.useOn;
+    const { say, word } = this.tongue;
+    const use = hotspot?.person ? 'giveTo' : 'useOn';
     // Players forget the right button, so the name tells about it the first times.
     const other = !held && !verb && !spot.keyboard && hotspot && this.rightDoes(hotspot);
-    const on = other ? fill(this.words.alsoRight, { on: spot.label, verb: other }) : spot.label;
+    const on = other ? word('alsoRight', { on: spot.label, verb: other }) : say(spot.label);
+    const label = held
+      ? word(use, { item: held.name, on: spot.label })
+      : verb
+        ? word('verbOn', { verb, on: spot.label })
+        : on;
+    const wordless = this.show.names === false && !spot.keyboard;
     this.cursor.set(
       held || verb ? 'act' : spot.kind,
-      held ? fill(words, { item: held.name, on }) : verb ? fill(this.words.verbOn, { verb, on }) : on,
+      wordless ? '' : label,
       spot.keyboard ? this.toPixels(spot) : undefined,
       spot.way,
     );
@@ -895,9 +1232,11 @@ class Player<F extends Flags> implements Running<F> {
   /** Offers what can be done to a place. If there is only one thing, it is done at once. */
   private ask(hotspot: HotspotDef<F>, at: Point, sensible: boolean): void {
     const { does } = hotspot;
-    const word = (typeof does === 'function' ? does(this.state) : does) ?? this.words.sensible;
+    const { say, word } = this.tongue;
+    const own = typeof does === 'function' ? does(this.state) : does;
+    const sensibly = own === undefined ? word('sensible') : say(own);
     this.offer(hotspot.label, at, [
-      ...(sensible ? [{ label: word, pick: () => this.approach(hotspot.id) }] : []),
+      ...(sensible ? [{ label: sensibly, pick: () => this.approach(hotspot.id) }] : []),
       ...verbsFor(this.def, this.state, hotspot).map(({ verb }) => ({
         label: this.verbOf(verb) ?? verb,
         pick: () => this.approach(hotspot.id, verb),
@@ -912,8 +1251,14 @@ class Player<F extends Flags> implements Running<F> {
     if (!def) return;
     const others = verbsFor(this.def, this.state, def).filter(({ verb }) => verb !== 'look');
     this.offer(def.name, at, [
-      { label: this.verbOf('look') ?? this.words.look, pick: () => this.act({ type: 'look', item }) },
-      ...others.map(({ verb, label }) => ({ label, pick: () => this.act({ type: 'handle', verb, item }) })),
+      {
+        label: this.verbOf('look') ?? this.tongue.word('look'),
+        pick: () => this.act({ type: 'look', item }),
+      },
+      ...others.map(({ verb, label }) => ({
+        label: this.tongue.say(label),
+        pick: () => this.act({ type: 'handle', verb, item }),
+      })),
     ]);
   }
 
@@ -927,7 +1272,7 @@ class Player<F extends Flags> implements Running<F> {
     this.cursor.set('idle');
     const { left, top } = this.stage.getBoundingClientRect();
     const label = typeof name === 'function' ? name(this.state) : name;
-    this.menu.show(label, choices, { x: at.x - left, y: at.y - top });
+    this.menu.show(this.tongue.say(label), choices, { x: at.x - left, y: at.y - top });
   }
 
   /** The hero goes to a hotspot and does something there. A second click takes them there at once. */
@@ -1080,11 +1425,10 @@ class Player<F extends Flags> implements Running<F> {
     this.hotspots.render(state.talk || state.box !== null ? [] : hotspotsFor(this.def, state), state);
     this.inventory.backToPlace();
     this.captions.choose(
-      talkOptions(this.def, state).map((o) => o.text),
+      this.answers,
       (option) => {
         // Somebody who hurries the text on with many clicks must not give an answer that they have not seen.
         if (performance.now() < this.ended + SAME_CLICK) return;
-        this.captions.choose([], () => {});
         this.act({ type: 'choose', option });
       },
       triedOptions(this.def, state),
@@ -1105,6 +1449,7 @@ class Player<F extends Flags> implements Running<F> {
       this.byKeyboard,
     );
     this.verbBar?.render(
+      this.tongue.word('whatToDo'),
       Object.keys(this.def.verbs ?? {}).map((verb) => ({ verb, label: this.verbOf(verb) ?? verb })),
     );
     // Text stands above the carried things as soon as they reach it, and above the verbs.
@@ -1114,7 +1459,8 @@ class Player<F extends Flags> implements Running<F> {
       (a) => a.type === 'do' && a.name === BACK,
     );
     this.heroes.render(this.heroChoices(state));
-    const goal = this.show.goals?.(state).find((g) => !g.done)?.text;
+    const next = this.show.goals?.(state).find((g) => !g.done)?.text;
+    const goal = next === undefined ? undefined : this.tongue.say(next);
     if (goal !== undefined && goal !== this.goalLine.textContent) {
       this.goalLine.textContent = goal;
       // It comes in anew, so that the change is seen.
@@ -1139,15 +1485,21 @@ class Player<F extends Flags> implements Running<F> {
     });
   }
 
-  private hudButton(label: string, name: string, click: () => void): HTMLButtonElement {
-    return el('button', {
+  private hudButton(label: () => string, name: string, click: () => void): HTMLButtonElement {
+    const button = el('button', {
       type: 'button',
       class: `hud-button hud-${name}`,
-      'aria-label': label,
       click,
-      pointerenter: () => this.cursor.set('act', label),
+      pointerenter: () => this.cursor.set('act', label()),
       pointerleave: () => this.cursor.set('idle'),
     });
+    this.relabel.push(() => button.setAttribute('aria-label', label()));
+    return button;
+  }
+
+  /** How the key for something is written. */
+  private keyFor(name: KeyName): string {
+    return keyName(keyOf(name, this.settings.keys));
   }
 
   private reveal(on = !this.stage.classList.contains('revealing')): void {
@@ -1189,17 +1541,20 @@ class Player<F extends Flags> implements Running<F> {
   private key(event: KeyboardEvent): void {
     if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
     const { key } = event;
-    if (this.working) {
-      if (key === 'Enter' || key === ' ') {
-        event.preventDefault();
-        if (!event.repeat) this.moveOn();
-      }
-      return;
-    }
     if (this.panels.open) {
       if (key === 'Escape') this.panels.dismiss();
       return;
     }
+    if (this.working) {
+      if (event.repeat) return;
+      if (key === 'Enter' || key === ' ') {
+        event.preventDefault();
+        this.moveOn();
+      } else if (key === 'Escape') this.askToSkip();
+      return;
+    }
+    const meant = meantBy(key, this.settings.keys);
+    if (meant === 'fullscreen') this.fillScreen();
     if (!this.started) return;
     if (key === 'Escape') {
       if (this.menu.open) this.menu.close();
@@ -1207,9 +1562,10 @@ class Player<F extends Flags> implements Running<F> {
       else if (this.inventory.held || this.verbBar?.taken) this.emptyHand();
       else if (!this.backButton.hidden) this.act({ type: 'do', name: BACK });
       else this.openSettings();
-    } else if (key === 'h' || key === 'H') this.reveal();
-    else if (key === 'j' || key === 'J') this.openJournal();
-    else if (key === 'l' || key === 'L') this.nextArt();
+    } else if (meant === 'reveal') this.reveal();
+    else if (meant === 'journal') this.openJournal();
+    else if (meant === 'look') this.nextArt();
+    else if (meant === 'settings') this.openSettings();
     else if (this.def.heroes && /^[1-9]$/.test(key)) {
       const hero = Object.keys(this.def.heroes)[Number(key) - 1];
       if (hero !== undefined && heroesFor(this.def, this.state).includes(hero) && !this.state.talk)
@@ -1226,17 +1582,78 @@ class Player<F extends Flags> implements Running<F> {
     root.classList.toggle('plain-text', settings.plainText);
     root.classList.toggle('system-cursor', settings.systemCursor);
     this.captions.soundsOn = settings.captions;
-    this.captions.auto = settings.autoText;
+    root.classList.toggle('text-back', settings.textBack);
     root.classList.toggle('still', settings.stillCamera);
     this.sound.apply(settings);
     this.picture.calm = settings.stillCamera;
     if (settings.stillCamera) this.picture.panTo(0, 0);
+    for (const write of this.relabel) write();
   }
 
   private changeSettings(changes: Partial<Settings>): void {
     this.settings = { ...this.settings, ...changes };
     storeSettings(this.def.id, this.store, this.settings);
     this.applySettings();
+    if (changes.language !== undefined) this.changeLanguage();
+  }
+
+  /** Takes the language that the player has chosen, or reads, into use. All that is on the screen changes with it. */
+  private async changeLanguage(): Promise<void> {
+    const { tongue, stage } = this;
+    const language = tongue.best(this.settings.language, navigator.languages);
+    if (!language) return;
+    try {
+      await tongue.use(language);
+    } catch (error) {
+      console.error('The language could not be loaded', error);
+    }
+    stage.lang = tongue.id;
+    this.cursor.root.lang = tongue.id;
+    for (const text of [
+      this.captions.root,
+      this.panels.root,
+      this.menu.root,
+      this.notices.root,
+      this.cursor.root,
+    ])
+      text.dir = tongue.leftwards ? 'rtl' : 'ltr';
+    document.title = tongue.say(this.show.title);
+    this.skipButton.textContent = tongue.word('skipScene');
+    for (const write of this.relabel) write();
+    if (this.started && !this.working) this.refresh();
+    this.redraw?.();
+  }
+
+  pretend(on: boolean): Promise<void> {
+    this.tongue.pretended = on;
+    return this.changeLanguage();
+  }
+
+  /** The keys that do something in this game. */
+  private get usedKeys(): KeyName[] {
+    return ALL_KEYS.filter((name) => {
+      if (name === 'journal') return this.hasJournal;
+      if (name === 'look') return this.show.arts.length > 1;
+      if (name === 'fullscreen') return document.fullscreenEnabled === true;
+      return true;
+    });
+  }
+
+  private fillScreen(): void {
+    if (!document.fullscreenEnabled) return;
+    if (document.fullscreenElement) document.exitFullscreen();
+    else document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
+  }
+
+  private settingsList(short: boolean): HTMLElement {
+    return settingsForm({
+      short,
+      settings: this.settings,
+      change: (changes) => this.changeSettings(changes),
+      only: this.offered,
+      tongue: this.tongue,
+      keys: this.usedKeys,
+    });
   }
 
   private savedArt(): Art<F> {
@@ -1259,8 +1676,8 @@ class Player<F extends Flags> implements Running<F> {
     this.picture.setLook(art.look);
     this.dress(art);
     this.stage.dataset.look = art.look.id;
-    this.lookButton.setAttribute('aria-label', fill(this.words.lookButton, { look: art.look.name }));
-    this.lookButton.textContent = art.look.name;
+    for (const write of this.relabel) write();
+    this.lookButton.textContent = this.tongue.say(art.look.name);
     if (this.started) await this.picture.show(art.paint(this.shown), 0);
   }
 
@@ -1272,7 +1689,7 @@ class Player<F extends Flags> implements Running<F> {
     try {
       // The old look stays until the new one is here, so that a slow line never leaves the dark.
       await next.load(this.shown, (part) => {
-        this.lookButton.textContent = `${next.look.name} ${Math.round(part * 100)} %`;
+        this.lookButton.textContent = `${this.tongue.say(next.look.name)} ${Math.round(part * 100)} %`;
       });
       await this.picture.darken(1, 150);
       await this.useArt(next, this.shown);
@@ -1282,7 +1699,7 @@ class Player<F extends Flags> implements Running<F> {
       await this.picture.darken(0, 250);
     } catch (error) {
       console.error(error);
-      this.lookButton.textContent = fill(this.words.lookFailed, { look: next.look.name });
+      this.lookButton.textContent = this.tongue.word('lookFailed', { look: next.look.name });
     } finally {
       this.setBusy(false);
     }
@@ -1291,71 +1708,205 @@ class Player<F extends Flags> implements Running<F> {
   // Pages
 
   private openTitle(): void {
-    const { show, words } = this;
-    const saved = this.save.read();
-    const status = el('p', { class: 'loading', 'aria-live': 'polite' }, words.loading);
-    const progress = (part: number) => {
-      status.textContent = fill(words.loadingPart, { part: Math.round(part * 100) });
+    const { show } = this;
+    const { say, word } = this.tongue;
+    const saved = this.shelf.auto.read();
+    const away = Date.now() - (this.shelf.auto.savedAt()?.getTime() ?? Date.now());
+    /** The pictures are here, are on their way, or can not be had. */
+    let ready = false;
+    let failed = false;
+    let part = 0;
+    const status = el('p', { class: 'loading', 'aria-live': 'polite' });
+    const tell = () => {
+      status.textContent = failed
+        ? word('loadingFailed')
+        : ready
+          ? ''
+          : part > 0
+            ? word('loadingPart', { part: Math.round(part * 100) })
+            : word('loading');
     };
-    const begin = async (state: GameState<F> | undefined) => {
+    const progress = (now: number) => {
+      part = now;
+      if (!ready) tell();
+    };
+    const begin = async (state: GameState<F> | undefined, after = 0) => {
       // The click that starts the game also allows sound.
       await this.sound.unlock().catch(() => {});
       this.soundLoading ??= this.sound.load();
       await this.soundLoading;
       // Somebody who starts over may need other pictures than the saved game.
-      await this.art.load(state ?? this.state, progress);
+      ready = false;
+      await this.art.load(state ?? newGame(this.def).state, progress);
+      this.redraw = undefined;
       title.close();
       this.start(state);
+      if (state && after > AWAY) this.tellBefore(state);
     };
-    const start = el(
-      'button',
-      { type: 'button', class: 'main', disabled: true },
-      show.startLabel ?? words.start,
-    );
-    const resume = el(
-      'button',
-      { type: 'button', class: 'main', disabled: true },
-      show.continueLabel ?? words.goOnFromSave,
-    );
-    start.addEventListener('click', () => {
-      if (!saved || start.classList.contains('sure')) begin(undefined);
-      else {
-        start.classList.add('sure');
-        start.textContent = words.sureToStart;
-      }
-    });
-    resume.addEventListener('click', () => begin(saved));
-    const title = this.panels.show({
-      label: show.title,
-      className: 'title-screen',
-      closable: false,
-      body: el(
+    const draw = () => {
+      const start = el(
+        'button',
+        { type: 'button', class: 'main', disabled: !ready },
+        show.startLabel ? say(show.startLabel) : word('start'),
+      );
+      const resume = el(
+        'button',
+        { type: 'button', class: 'main', disabled: !ready },
+        show.continueLabel ? say(show.continueLabel) : word('goOnFromSave'),
+      );
+      start.addEventListener('click', () => {
+        if (!saved || start.classList.contains('sure')) begin(undefined);
+        else {
+          start.classList.add('sure');
+          start.textContent = word('sureToStart');
+        }
+      });
+      resume.addEventListener('click', () => begin(saved, away));
+      tell();
+      return el(
         'div',
         { class: 'sheet' },
-        el('h1', {}, show.title),
-        show.tagline && el('p', { class: 'tagline' }, show.tagline),
+        el('h1', {}, say(show.title)),
+        show.tagline && el('p', { class: 'tagline' }, say(show.tagline)),
         show.warnings?.length &&
-          el('div', { class: 'warnings' }, ...show.warnings.map((w) => el('p', {}, w))),
-        settingsForm(this.settings, (c) => this.changeSettings(c), this.offered, words),
+          el('div', { class: 'warnings' }, ...show.warnings.map((w) => el('p', {}, say(w)))),
+        this.settingsList(true),
+        this.savedGames(undefined, (state) => begin(state), ready),
         el('div', { class: 'start' }, saved && resume, start, status),
-      ),
+      );
+    };
+    let sheet = draw();
+    this.redraw = () => {
+      const { scrollTop } = sheet;
+      const at = document.activeElement;
+      const [name, value] = [at?.getAttribute('name'), at?.getAttribute('value')];
+      const next = draw();
+      sheet.replaceWith(next);
+      sheet = next;
+      sheet.scrollTop = scrollTop;
+      if (name === 'language')
+        sheet
+          .querySelector<HTMLElement>(`[name="${name}"][value="${value}"]`)
+          ?.focus({ preventScroll: true });
+    };
+    const title = this.panels.show({
+      label: say(show.title),
+      className: 'title-screen',
+      closable: false,
+      body: sheet,
     });
     this.useArt(this.art, saved ?? this.state, progress).then(
       () => {
-        status.textContent = '';
-        start.disabled = false;
-        resume.disabled = false;
-        (saved ? resume : start).focus({ preventScroll: true });
+        ready = true;
+        this.redraw?.();
+        sheet.querySelector<HTMLElement>('.start .main')?.focus({ preventScroll: true });
       },
       (error) => {
         console.error(error);
-        status.textContent = words.loadingFailed;
+        failed = true;
+        tell();
       },
     );
   }
 
+  /** Somebody who comes back after a while may not remember where they were. */
+  private tellBefore(state: GameState<F>): void {
+    const told = this.show.recap?.(state);
+    if (told === undefined || told.length === 0) return;
+    const { say, word } = this.tongue;
+    const go = el(
+      'button',
+      { type: 'button', class: 'main', autofocus: true, click: () => this.panels.close() },
+      word('goOn'),
+    );
+    this.openPanel(word('before'), 'recap-panel', () =>
+      el(
+        'div',
+        { class: 'sheet' },
+        el('h2', {}, word('before')),
+        ...[told].flat().map((text) => el('p', {}, ...spoken(say(text)))),
+        go,
+      ),
+    );
+  }
+
+  /**
+   * The places for games that are saved by hand, and the way to files. `now` is the game that is going on. On the opening
+   * screen there is none.
+   */
+  private savedGames(
+    now: GameState<F> | undefined,
+    open: (state: GameState<F>) => void,
+    ready = true,
+  ): HTMLElement {
+    const { shelf, tongue } = this;
+    const { word } = tongue;
+    const root = el('div', { class: 'saved-games' });
+    const draw = () => {
+      const all = shelf.all;
+      const title = (state: GameState<F>) => tongue.say(this.show.saves?.title?.(state) ?? '');
+      const games = all.map(
+        ({ number, state, at, picture }): SavedGame => ({
+          number,
+          at,
+          picture,
+          title: state && title(state),
+        }),
+      );
+      const list = savesPage(
+        now ? games : games.filter((game) => game.title !== undefined),
+        {
+          save: now && ((number) => this.saveByHand(number, now).then(draw)),
+          open: (number) => {
+            const { state } = all[number - 1] ?? {};
+            if (state && ready) open(state);
+          },
+          erase: (number) => {
+            shelf.erase(number);
+            draw();
+          },
+        },
+        tongue,
+      );
+      const fromFile = async () => {
+        const state = await shelf.fromFile();
+        if (state) open(state);
+        else if (state === null) this.notices.tell(word('notAGame'), { kind: 'trouble' });
+      };
+      const some = list.children.length > 0;
+      root.replaceChildren(
+        ...(some ? [el('details', { open: now !== undefined }, el('summary', {}, word('saves')), list)] : []),
+        el(
+          'div',
+          { class: 'files' },
+          now &&
+            el(
+              'button',
+              { type: 'button', class: 'to-file', click: () => shelf.toFile(now) },
+              word('toFile'),
+            ),
+          now
+            ? sureButton(word('fromFile'), word('sure'), fromFile, 'from-file')
+            : el('button', { type: 'button', class: 'from-file', click: fromFile }, word('fromFile')),
+        ),
+      );
+    };
+    draw();
+    return root;
+  }
+
+  /** Puts the game in one of the places, with a small picture of what is on the screen. */
+  private async saveByHand(number: number, state: GameState<F>): Promise<void> {
+    if (!this.shelf.write(number, state, await this.picture.snapshot(320)))
+      this.notices.tell(this.tongue.word('cannotSaveHere'), { kind: 'trouble', ms: 12_000 });
+  }
+
   private start(saved: GameState<F> | undefined): void {
     this.started = true;
+    this.inside.clear();
+    this.left.clear();
+    this.from = undefined;
+    this.said.length = 0;
     this.clocks.clear();
     this.hud.hidden = false;
     this.art.ahead?.().catch((error) => console.warn('Not loaded ahead of time', error));
@@ -1363,7 +1914,8 @@ class Player<F extends Flags> implements Running<F> {
       this.state = saved;
       this.shown = saved;
       this.show.follow?.(saved);
-      this.sound.setLoops(this.show.loops?.(saved) ?? {});
+      this.keep(saved);
+      this.hear(saved);
       this.picture.show(this.art.paint(saved), 0);
       this.arrange(saved, 0, true);
       this.setBusy(false);
@@ -1374,7 +1926,7 @@ class Player<F extends Flags> implements Running<F> {
     this.shown = first.state;
     this.renderHud(first.state);
     this.show.follow?.(first.state);
-    this.sound.setLoops(this.show.loops?.(first.state) ?? {});
+    this.hear(first.state);
     this.picture.show(this.art.paint(first.state), 0);
     this.arrange(first.state, 0, true);
     this.perform(first.state, first.effects);
@@ -1382,39 +1934,145 @@ class Player<F extends Flags> implements Running<F> {
 
   /** The settings that this game has use for: its own list, or what follows from what it has in it. */
   private get offered(): (keyof Settings)[] {
-    if (this.show.settings) return this.show.settings;
-    const loud = Object.keys(this.show.sounds ?? {}).length > 0;
+    const { show, def } = this;
+    const buses = new Set(Object.values(show.sounds ?? {}).map(({ bus = 'effects' }) => bus));
+    const loud = buses.size > 0 || show.voices !== undefined;
     const style = getComputedStyle(document.documentElement);
     const font = (name: string) => style.getPropertyValue(name).trim();
     const handwriting = [font('--font-hand'), font('--font-margin')].some((f) => f !== font('--font-text'));
+    const hurry = Object.values(def.talks ?? {}).some(({ nodes }) =>
+      Object.values(nodes).some((n) => n.silence),
+    );
+    const on = (query: string) => window.matchMedia(query).matches;
     const all: [keyof Settings, boolean][] = [
+      ['language', this.tongue.all.length > 1],
       ['soft', loud],
+      ['subtitles', show.voices !== undefined],
       ['captions', loud],
       ['autoText', true],
+      ['textTime', true],
+      ['textBack', true],
       ['stillCamera', true],
       ['plainText', handwriting],
       ['systemCursor', true],
       ['textSize', true],
       ['volume', loud],
-      ['ambience', loud],
-      ['effects', loud],
+      ['speech', show.voices !== undefined],
+      ['music', buses.has('music')],
+      ['ambience', buses.has('ambience')],
+      ['effects', buses.has('effects')],
+      ['noHurry', hurry],
+      ['touchNames', navigator.maxTouchPoints > 0],
+      // Somebody with nothing but fingers has no keys to change.
+      ['keys', !(on('(any-pointer: coarse)') && !on('(any-pointer: fine)'))],
     ];
-    return all.flatMap(([name, used]) => (used ? [name] : []));
+    const own = show.settings;
+    return all.flatMap(([name, used]) => ((own ? own.includes(name) : used) ? [name] : []));
   }
 
   private openSettings(): void {
     if (this.panels.open) return;
-    const { words } = this;
-    const log = this.said.map((l) => el('p', {}, l.speaker && `${l.speaker}: `, ...spoken(l.text)));
-    this.openPanel(
-      words.settings,
-      'settings-panel',
-      el(
+    const { say, word } = this.tongue;
+    this.openPanel(word('settings'), 'settings-panel', () => {
+      const log = this.said.map((l) =>
+        el('p', {}, l.speaker && `${say(l.speaker)}: `, ...spoken(say(l.text))),
+      );
+      // Whoever saves by hand does it often, and changes the settings once.
+      const first = this.shelf.places > 0;
+      const game = el(
+        'section',
+        { class: 'the-game' },
+        el(first ? 'h2' : 'h3', {}, word('theGame')),
+        this.savedGames(this.state, (state) => {
+          this.panels.close();
+          this.open(state);
+        }),
+        el(
+          'div',
+          { class: 'files' },
+          document.fullscreenEnabled &&
+            el(
+              'button',
+              { type: 'button', class: 'full-screen', click: () => this.fillScreen() },
+              word('fullscreen'),
+            ),
+          el(
+            'button',
+            {
+              type: 'button',
+              class: 'to-title',
+              click: () => {
+                this.panels.close();
+                this.backToTitle();
+              },
+            },
+            word('toTitle'),
+          ),
+        ),
+      );
+      return el(
         'div',
         { class: 'sheet' },
-        el('h2', {}, words.settings),
-        settingsForm(this.settings, (c) => this.changeSettings(c), this.offered, words),
-        log.length > 0 && el('details', {}, el('summary', {}, words.readAgain), ...log.reverse()),
+        first && game,
+        el('h2', {}, word('settings')),
+        this.settingsList(false),
+        log.length > 0 && el('details', {}, el('summary', {}, word('readAgain')), ...log.reverse()),
+        this.def.rewards && this.rewardList(this.def.rewards),
+        !first && game,
+      );
+    });
+  }
+
+  /** Goes on with another game that has been saved. */
+  private async open(state: GameState<F>): Promise<void> {
+    this.setBusy(true);
+    await this.picture.darken(1, 150);
+    await this.fetch(state);
+    this.start(state);
+    await this.picture.darken(0, 250);
+  }
+
+  /** The game has saved itself, so nothing is lost. */
+  private backToTitle(): void {
+    this.stopWalking();
+    this.quiet();
+    this.captions.choose([], () => {});
+    this.started = false;
+    this.hud.hidden = true;
+    this.hotspots.render([], this.state);
+    this.sound.setLoops({});
+    this.sound.setMusic(undefined);
+    this.openTitle();
+  }
+
+  private rewardList(rewards: NonNullable<GameDef<F>['rewards']>): HTMLElement {
+    const { say, word } = this.tongue;
+    const { earned } = this;
+    const text = (one: Text<F>) => say(typeof one === 'function' ? one(this.state) : one);
+    const all = Object.entries(rewards);
+    return el(
+      'details',
+      { class: 'rewards' },
+      el('summary', {}, word('rewards', { count: earned.length, all: all.length })),
+      el(
+        'ul',
+        {},
+        ...all.map(([id, reward]) => {
+          const has = earned.includes(id);
+          const icon = this.show.icons?.[id];
+          const hidden = reward.secret && !has;
+          return el(
+            'li',
+            { class: has ? 'earned' : '', 'data-reward': id },
+            icon && el('img', { src: typeof icon === 'function' ? icon(this.state) : icon, alt: '' }),
+            el(
+              'span',
+              {},
+              el('b', {}, hidden ? word('secret') : text(reward.title)),
+              !hidden && el('small', {}, text(reward.text)),
+            ),
+          );
+        }),
       ),
     );
   }
@@ -1425,123 +2083,76 @@ class Player<F extends Flags> implements Running<F> {
   }
 
   private get journalTitle(): string {
-    return this.show.journalTitle ?? this.words.journal;
+    const { journalTitle } = this.show;
+    return journalTitle ? this.tongue.say(journalTitle) : this.tongue.word('journal');
   }
 
   private openJournal(): void {
     if (this.panels.open || !this.hasJournal) return;
-    const book = el('div', { class: 'book' });
-    const hintsTitle = this.show.hintsTitle ?? this.words.hints;
-    const draw = () => {
-      const page: JournalPage = this.show.journal?.(this.state) ?? {
-        title: this.journalTitle,
+    const { say, word } = this.tongue;
+    const { show, def } = this;
+    this.openPanel(this.journalTitle, 'journal-panel', (redraw) => {
+      const page: JournalPage = show.journal?.(this.state) ?? {
+        title: show.journalTitle ?? word('journal'),
         paragraphs: [],
       };
       const { action } = page;
-      const written = this.show.journal !== undefined || this.show.goals !== undefined;
       const canAct =
-        action &&
-        possibleActions(this.def, this.state).some((a) => a.type === 'do' && a.name === action.name);
-      // With nothing but hints in it, the book has only its margin.
-      book.classList.toggle('only-margin', !written);
-      book.replaceChildren(
-        el(
-          'section',
-          { class: 'page', hidden: !written },
-          el('h2', {}, page.title),
-          ...this.goalList(),
-          ...page.paragraphs.map((p) => el('p', {}, ...spoken(p))),
-          canAct &&
-            el(
-              'button',
-              {
-                type: 'button',
-                class: 'main',
-                click: () => {
-                  this.panels.close();
-                  this.act({ type: 'do', name: action.name });
-                },
-              },
-              action.label,
-            ),
-          page.footer && el('p', { class: 'help' }, page.footer),
-        ),
-        el(
-          'aside',
-          { class: 'margin', 'aria-label': hintsTitle, hidden: this.def.hints.length === 0 && !page.margin },
-          el('h3', {}, hintsTitle),
-          this.show.hintsIntro && el('p', { class: 'help' }, this.show.hintsIntro),
-          ...(page.margin ?? []).map((line) => el('p', { class: 'note' }, ...spoken(line))),
-          ...hintEntries(this.def, this.state).map((entry) => this.hint(entry, draw)),
-        ),
+        action && possibleActions(def, this.state).some((a) => a.type === 'do' && a.name === action.name);
+      return journal(
+        {
+          page,
+          written: show.journal !== undefined || show.goals !== undefined,
+          goals: show.goals?.(this.state) ?? [],
+          goalsTitle: show.goalsTitle ? say(show.goalsTitle) : word('toDo'),
+          hasHints: def.hints.length > 0,
+          hints: hintEntries(def, this.state),
+          hintsTitle: show.hintsTitle ? say(show.hintsTitle) : word('hints'),
+          hintsIntro: show.hintsIntro,
+          act: canAct
+            ? () => {
+                this.panels.close();
+                this.act({ type: 'do', name: action.name });
+              }
+            : undefined,
+          ask: (topic) => {
+            this.state = perform(def, this.state, { type: 'hint', topic }).state;
+            this.keep(this.state);
+            redraw();
+            // The button that was pressed is gone. The keyboard goes on from the next one of the same hint, or from the
+            // way out.
+            const { root } = this.panels;
+            const next = root.querySelector<HTMLElement>(`.hint[data-id="${CSS.escape(topic)}"] button`);
+            (next ?? root.querySelector<HTMLElement>('.close'))?.focus({ preventScroll: true });
+          },
+        },
+        this.tongue,
       );
-    };
-    draw();
-    this.openPanel(this.journalTitle, 'journal-panel', book);
+    });
   }
 
-  private goalList(): HTMLElement[] {
-    const goals = this.show.goals?.(this.state) ?? [];
-    if (goals.length === 0) return [];
-    const row = (text: string, done: boolean, ...inside: HTMLElement[]) =>
-      el(
-        'li',
-        { class: done ? 'done' : '' },
-        done ? el('s', { 'aria-label': fill(this.words.done, { text }) }, text) : text,
-        ...inside,
-      );
-    return [
-      el('h3', {}, this.show.goalsTitle ?? this.words.toDo),
-      el(
-        'ul',
-        { class: 'goals' },
-        ...goals.map(({ text, done, steps = [] }) =>
-          row(
-            text,
-            done,
-            ...(done || steps.length === 0 ? [] : [el('ul', {}, ...steps.map((s) => row(s.text, s.done)))]),
-          ),
-        ),
-      ),
-    ];
-  }
-
-  private hint(entry: HintEntry, redraw: () => void): HTMLElement {
-    const { words } = this;
-    const ask = () => {
-      const result = perform(this.def, this.state, { type: 'hint', topic: entry.id });
-      this.state = result.state;
-      this.save.write(this.state);
-      redraw();
-      // The button that was pressed is gone. The keyboard goes on from the next one of the same hint, or from the way out.
-      const next = this.panels.root.querySelector<HTMLElement>(
-        `.hint[data-id="${CSS.escape(entry.id)}"] button`,
-      );
-      (next ?? this.panels.root.querySelector<HTMLElement>('.close'))?.focus({ preventScroll: true });
-    };
-    return el(
-      'div',
-      { class: `hint${entry.solved ? ' solved' : ''}`, 'data-id': entry.id },
-      el('h4', {}, entry.title),
-      ...entry.shown.map((line) => el('p', {}, ...spoken(line))),
-      entry.more &&
-        el(
-          'button',
-          { type: 'button', click: ask },
-          entry.nextIsAnswer ? words.answer : entry.shown.length ? words.nextHint : words.firstHint,
-        ),
-    );
-  }
-
-  private openPanel(label: string, className: string, body: HTMLElement): void {
+  /** Opens a page. `draw` makes what is on it, again when something in it has changed. */
+  private openPanel(label: string, className: string, draw: (redraw: () => void) => HTMLElement): void {
     this.stopWalking();
     this.quiet();
     this.inventory.hold(undefined);
+    const again = () => {
+      const { scrollTop } = body;
+      const next = draw(again);
+      body.replaceWith(next);
+      body = next;
+      body.scrollTop = scrollTop;
+    };
+    let body = draw(again);
+    this.redraw = again;
     this.panels.show({
       label,
       className,
       body,
-      onClose: () => this.setBusy(this.working),
+      onClose: () => {
+        this.redraw = undefined;
+        this.setBusy(this.working);
+      },
     });
   }
 }

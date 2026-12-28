@@ -42,21 +42,22 @@ The games wait until step 4 is done.
 
 ## 3. Talk, scenes, saves, sound, words, devices
 
-The first four are basic in every game and still missing, so they come first.
+The first four are basic in every game, so they come first.
 
-- [ ] Skip a whole scene, with everything still happening
-- [ ] Voices, music, steps, and a volume for each
-- [ ] Every word in one table, other languages, names in the form that a sentence needs, and a pretended language that shows where text does not fit
+- [x] Skip a whole scene, with everything still happening
+- [x] Voices, music, steps, and a volume for each
+- [x] Every word in one table, other languages, names in the form that a sentence needs, and a pretended language that shows where text does not fit
 - [ ] A finger instead of a mouse: the first touch shows the name, a long press is the right button
-- [ ] Where text stands is a choice of the game: the box, words over the head, a line at the bottom, or no words at all
-- [ ] Slower steps for text that goes on by itself, a background behind what happens, larger letters
-- [ ] A save as a file, and a word when saving does not work
-- [ ] Answers for once and for good, back to the last question, texts that depend on the state, choices without a conversation, answers that wait only for a while, an only answer that is given by itself
-- [ ] Portraits
-- [ ] Menu, start over, places to save in with pictures
-- [ ] Papers and books with pages
-- [ ] Rewards, and what happened before for somebody who comes back
-- [ ] Gamepad, arrow keys to the nearest thing, keys that can be changed, full screen
+- [x] Where text stands is a choice of the game: the box, words over the head, a line at the bottom, or no words at all
+- [x] Slower steps for text that goes on by itself, a background behind what happens, larger letters
+- [x] A save as a file, and a word when saving does not work
+- [x] Answers for once and for good, back to the last question, texts that depend on the state, choices without a conversation, answers that wait only for a while, an only answer that is given by itself
+- [x] Portraits
+- [x] Menu, start over, places to save in with pictures
+- [x] Papers and books with pages
+- [x] Rewards, and what happened before for somebody who comes back
+- [x] Keys that can be changed, full screen
+- [ ] Gamepad, arrow keys to the nearest thing
 - [ ] Tried with a real screen reader and on a real phone. That needs Vili's hands
 - [ ] Pieces to drag and turn, dials and locks, writing a word or what to do, quick reactions, and a way past every such puzzle
 - [ ] A panel for whoever makes the game: go, take, set, show, begin from a named situation

@@ -2,17 +2,15 @@ import { el } from './dom';
 
 /** All verbs in sight, as in the adventures of the early nineties. One of them is taken first, and then a thing. */
 export class VerbBar {
-  readonly root: HTMLElement;
+  readonly root = el('div', { class: 'verb-bar', role: 'toolbar' });
   taken: string | undefined;
 
   constructor(
-    label: string,
     private readonly events: { point: (label: string | undefined) => void; take: (verb?: string) => void },
-  ) {
-    this.root = el('div', { class: 'verb-bar', role: 'toolbar', 'aria-label': label });
-  }
+  ) {}
 
-  render(verbs: { verb: string; label: string }[]): void {
+  render(label: string, verbs: { verb: string; label: string }[]): void {
+    this.root.setAttribute('aria-label', label);
     this.root.replaceChildren(
       ...verbs.map(({ verb, label }) =>
         el(

@@ -40,7 +40,15 @@ const base = {
 } satisfies GameDef<Flags>;
 
 const said = (effects: Effect<Flags>[]): string[] =>
-  effects.map((e) => (e.type === 'say' ? e.line.text : e.type === 'show' ? `[${e.state.view}]` : e.name));
+  effects.map((e) =>
+    e.type === 'say'
+      ? e.line.text
+      : e.type === 'show'
+        ? `[${e.state.view}]`
+        : e.type === 'cue'
+          ? e.name
+          : e.paper,
+  );
 
 function playing(def: GameDef<Flags>, state = newGame(def).state) {
   const at = { state };
