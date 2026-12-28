@@ -435,6 +435,62 @@ export const theatreChecks = (folder) => ({
     await game.sleep(300);
     assert.equal(await game.run('!!document.querySelector(".recap-panel")'), false);
   },
+  async 'the ground of a painted place goes with the feet of whoever stands on it'(game) {
+    const at = await game.run(`(async () => {
+      const { groundedLook, LEAN } = await import('/view/look.ts');
+      const { picture } = running;
+      const line = (x, y, h) => (ctx) => { ctx.fillStyle = '#fff'; ctx.fillRect(x - 4, y, 8, h); };
+      picture.setLook(groundedLook());
+      await picture.show({ key: 'lines', passes: { picture: [(ctx) => { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, 1920, 1080); }, line(960, 0, 1080)] },
+        layers: [{ id: 'post', key: 'post', foot: 1000, box: { x: 1400, y: 960, w: 8, h: 40 }, paint: [line(1404, 960, 40)] }] }, 0);
+      const seen = async (y, from, to) => {
+        const image = new Image();
+        image.src = await picture.snapshot(1920);
+        await image.decode();
+        const canvas = document.createElement('canvas');
+        [canvas.width, canvas.height] = [1920, 1080];
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(image, 0, 0, 1920, 1080);
+        const { data } = ctx.getImageData(from, y, to - from, 1);
+        let [sum, all] = [0, 0];
+        for (let x = 0; x < to - from; x++) if (data[x * 4] > 60) { sum += data[x * 4] * (from + x + 0.5); all += data[x * 4]; }
+        return sum / all;
+      };
+      picture.pan = [1, 0]; picture.wantedPan = [1, 0]; picture.panTo = () => {};
+      await new Promise((done) => setTimeout(done, 300));
+      return { lean: LEAN[0], ground: await seen(985, 900, 1020), post: await seen(985, 1350, 1450),
+        wall: await seen(400, 900, 1020), sky: await seen(60, 900, 1020) };
+    })()`);
+    const [ground, post] = [at.ground - 960, at.post - 1404];
+    assert.ok(ground < -at.lean * 0.7, `the ground has moved by ${ground}`);
+    assert.ok(Math.abs(ground - post) < 1, `the ground by ${ground}, and what stands on it by ${post}`);
+    // What is shaken is shaken as a whole.
+    const shaken = await game.run(`(async () => {
+      const { picture } = running;
+      const top = async (x) => {
+        const image = new Image();
+        image.src = await picture.snapshot(1920);
+        await image.decode();
+        const canvas = document.createElement('canvas');
+        [canvas.width, canvas.height] = [1920, 1080];
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(image, 0, 0, 1920, 1080);
+        const { data } = ctx.getImageData(x, 0, 1, 1080);
+        for (let y = 0; y < 1080; y++) if (data[y * 4] > 128) return y;
+      };
+      const box = (x, y) => (ctx) => { ctx.fillStyle = '#fff'; ctx.fillRect(x, y, 80, 80); };
+      picture.pan = [0, 0]; picture.wantedPan = [0, 0];
+      await picture.show({ key: 'boxes', passes: { picture: [(ctx) => { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, 1920, 1080); }, box(900, 500)] },
+        layers: [{ id: 'crate', key: 'crate', foot: 1000, box: { x: 1400, y: 500, w: 80, h: 80 }, paint: [box(1400, 500)] }] }, 0);
+      picture.shake = [0, 20];
+      await new Promise((done) => setTimeout(done, 300));
+      const both = [await top(940), await top(1440)];
+      picture.shake = [0, 0];
+      return both;
+    })()`);
+    assert.ok(Math.abs(shaken[0] - shaken[1]) <= 1 && Math.abs(shaken[0] - 500) > 15, `${shaken}`);
+    assert.ok(Math.abs(at.wall - at.sky) < 0.5 && at.wall - 960 > ground + 2, `the wall by ${at.wall - 960}`);
+  },
   async 'a place of the game is seen behind the opening screen'(game) {
     await game.reload();
     await game.until('!!document.querySelector(".title-screen .main:not(:disabled)")');

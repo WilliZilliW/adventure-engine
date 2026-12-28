@@ -187,6 +187,7 @@ What a player of an older game can notice: a click on nothing is answered with a
 - Fixed: when a picture changed while the one before was still coming, the old one could stay on top.
 - Fixed: whoever takes something in the hand on the way, and clicks the same place again, uses it there. Before, the click only made the hero faster.
 - Fixed: what happens by itself while the button is down no longer takes the click away, nor the place of somebody who plays with the keyboard.
+- Fixed: when a cue shakes the picture with `picture.shake`, people and layers go up and down with it, and not against it.
 - Fixed: music that was still loading when the page was hidden stayed silent afterwards.
 - Changed: `silent` of `explore` tells also of what says nothing and changes nothing although the screen is drawn again for it. A test of a game that found nothing before can now find something.
 

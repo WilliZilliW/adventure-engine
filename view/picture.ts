@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { Camera } from './camera';
 import { Figures } from './figures';
 import { Layers, largestTexture } from './layers';
-import type { Look, Picture } from './look';
+import { LEAN, type Look, type Picture } from './look';
 import { STAGE_HEIGHT, STAGE_WIDTH } from './stage-size';
 
 export * from './look';
@@ -46,7 +46,8 @@ class Sheet {
           set('uDark', screen.veiled ? 0 : screen.darkness);
           const { x, y, w, h } = screen.camera.box;
           set('uStage', [this.size.w, this.size.h]);
-          set('uSeen', [x / this.size.w, y / this.size.h, w / this.size.w, h / this.size.h]);
+          // In a picture on the graphics card the height is counted from below.
+          set('uSeen', [x / this.size.w, 1 - (y + h) / this.size.h, w / this.size.w, h / this.size.h]);
           for (const [key, value] of Object.entries(look.uniforms(screen.seconds))) set(key, value);
         },
       },
@@ -90,7 +91,6 @@ class Sheet {
   }
 }
 
-const LEAN: [number, number] = [12, 5];
 /** In front of everything that stands somewhere on the stage. */
 const FOREMOST = 1e6;
 
@@ -318,7 +318,8 @@ export class PictureScene extends Phaser.Scene {
     const [leanX, leanY] = this.look?.lean ?? LEAN;
     const offset = (near: number): [number, number] => [
       -this.pan[0] * leanX * near - this.shake[0],
-      -this.pan[1] * leanY * near - this.shake[1],
+      // The picture is shaken in the measure of the graphics card, from below.
+      -this.pan[1] * leanY * near + this.shake[1],
     ];
     this.layers.move(offset, this.camera.box);
     this.figures.step(ms, offset);

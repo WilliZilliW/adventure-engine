@@ -1552,6 +1552,15 @@ html:not(.still) .captions .more {
   animation: none;
 }
 
+/* The button that changes the look has the corner. Whoever compares looks wants to do it in a scene as well. */
+.stage:has(.hud-look:not([hidden])) .skip {
+  top: calc(32 * var(--u) + max(44px, calc(84 * var(--u))));
+}
+
+.stage:has(.hud-look:not([hidden])) .notices {
+  top: calc(44 * var(--u) + max(44px, calc(84 * var(--u))) + max(44px, calc(60 * var(--u))));
+}
+
 /* Small messages in the corner. */
 .notices {
   position: absolute;

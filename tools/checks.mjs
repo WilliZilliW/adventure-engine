@@ -372,6 +372,24 @@ const setOut = async (game, name) => {
 
 /** What somebody who walks brings with it, in the test yard. */
 const yardChecks = {
+  async 'the button of the looks can be reached in a scene'(game) {
+    await game.run('document.querySelector(".skip").hidden = false');
+    for (const [w, h] of [
+      [1920, 1080],
+      [1024, 576],
+    ]) {
+      await game.send('Emulation.setDeviceMetricsOverride', {
+        width: w,
+        height: h,
+        deviceScaleFactor: 1,
+        mobile: false,
+      });
+      await game.sleep(300);
+      const [look, skip] = await game.run(`['.hud-look', '.skip'].map((one) => {
+        const { top, bottom } = document.querySelector(one).getBoundingClientRect(); return [top, bottom]; })`);
+      assert.ok(look[1] - look[0] > 40 && skip[0] > look[1], `${look} and ${skip}`);
+    }
+  },
   async 'the tools know where every face is'(game) {
     // The play-through looks whether a text lies over one.
     const heads = await game.run('running.picture.figures.heads');
@@ -884,6 +902,34 @@ const artChecks = {
     assert.match(told.join('; '), /ann walk-3: something is on near-shin that the others do not have/);
     assert.equal(told.length, 2, told.join('; '));
     await look();
+  },
+  async 'a shining forehead stays on the head, and one sees through under an arm'(game) {
+    const seen = await game.run(`(async () => {
+      const { canvasOf, cutOut } = await import('/tools/art/paint-over.ts');
+      const PAPER = '#e8e2d0';
+      const disc = (ctx, colour, x, y, r) => { ctx.fillStyle = colour; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); };
+      const painting = canvasOf(320, 320, (ctx) => {
+        ctx.fillStyle = PAPER;
+        ctx.fillRect(0, 0, 320, 320);
+        disc(ctx, '#30241c', 160, 160, 105);
+        disc(ctx, '#c98a5c', 160, 160, 100);
+        disc(ctx, PAPER, 160, 110, 24);
+        disc(ctx, PAPER, 160, 215, 24);
+        // The outline has a gap of three pixels above, and there is a narrow way to what is under the arm.
+        ctx.fillStyle = PAPER;
+        ctx.fillRect(158, 50, 3, 40);
+        ctx.fillRect(158, 230, 3, 40);
+      });
+      const mask = canvasOf(320, 320, (ctx) => {
+        disc(ctx, '#000', 160, 160, 105);
+        ctx.globalCompositeOperation = 'destination-out';
+        disc(ctx, '#000', 160, 215, 24);
+      });
+      const { canvas } = cutOut(painting, mask, { x: 0, y: 0, w: 320, h: 320 });
+      const alpha = (x, y) => canvas.getContext('2d').getImageData(x, y, 1, 1).data[3];
+      return [alpha(160, 110), alpha(160, 215), alpha(100, 160), alpha(20, 20)];
+    })()`);
+    assert.deepEqual(seen, [255, 0, 255, 0]);
   },
 };
 const bodyChecks = (folder) => ({
