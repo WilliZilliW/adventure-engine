@@ -9,7 +9,7 @@ import { Cursor } from './view/cursor';
 import { el, spoken } from './view/dom';
 import { type Cast, type DrawnPuppet, type Figures, type Glide, speakingTime } from './view/figures';
 import { boundsOf, HotspotLayer } from './view/hotspots';
-import { carriedItems, InventoryBar } from './view/inventory-bar';
+import { carriedItems, type Icon, InventoryBar } from './view/inventory-bar';
 import { Panels } from './view/panel';
 import { createPictureGame, type Look, type Picture, type PictureScene } from './view/picture';
 import { settingsForm } from './view/settings-form';
@@ -87,7 +87,8 @@ export interface Presentation<F extends Flags> {
   continueLabel: string;
   /** The first one is used unless the player has chosen another. */
   arts: Art<F>[];
-  icons: Record<string, string>;
+  /** Pictures of what can be carried. One that depends on the state shows what has happened to the thing. */
+  icons: Record<string, Icon<F>>;
   sounds: Record<string, SoundFile>;
   /** Background sounds and their levels. */
   loops: (state: Readonly<GameState<F>>) => Record<string, number>;
@@ -290,6 +291,7 @@ class Player<F extends Flags> implements Running<F> {
     if (this.working || !this.started) return;
     this.stopWalking();
     this.quiet();
+    if (action.type === 'combine') this.inventory.together(action.item, action.on);
     const result = perform(this.def, this.state, action);
     await this.perform(result.state, result.effects);
   }
@@ -299,8 +301,12 @@ class Player<F extends Flags> implements Running<F> {
     // Saved before the show, so that closing the page in the middle loses nothing.
     this.save.write(state);
     this.setBusy(true);
+    let said = false;
     try {
       for (const [i, effect] of effects.entries()) {
+        // Two things that have been laid together are apart again when the talk goes on.
+        if (effect.type === 'say' && said) this.inventory.apart();
+        said ||= effect.type === 'say';
         // The last line stays on the screen without waiting for a click.
         const last = effects.slice(i + 1).every((later) => later.type === 'show');
         if (effect.type === 'show') await this.showState(effect.state);
@@ -386,9 +392,10 @@ class Player<F extends Flags> implements Running<F> {
     return speaker;
   }
 
-  /** Makes room for the next thing: no text, and ordinary faces. */
+  /** Makes room for the next thing: no text, ordinary faces, and carried things each in its own place. */
   private quiet(): void {
     this.captions.clear();
+    this.inventory.apart();
     this.picture.figures.calmDown();
   }
 

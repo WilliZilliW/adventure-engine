@@ -425,7 +425,7 @@ const yardChecks = {
     await game.until('document.querySelector(".cursor .label").textContent === "Use string on: bent nail"');
     await game.tap('.item[data-id="nail"]');
     await game.until(`!running.busy && ${text} === "A hook on a string."`);
-    assert.deepEqual((await game.state()).items, ['hook']);
+    assert.deepEqual((await game.state()).items, ['apple', 'hook']);
     await game.spot('hold:hook', 'gate');
     assert.equal(await game.run(text), 'The hook has nothing to do with a gate.');
     await game.spot('hold:hook', 'well');
@@ -438,6 +438,56 @@ const yardChecks = {
     await game.spot('field-gate');
     // Somebody who comes back comes in where they went out.
     await standsAt(game, 'walker', { x: 1700, y: 760 });
+  },
+  async 'what happens to carried things is seen in their pictures'(game) {
+    const picture = (id) =>
+      game.run(`document.querySelector('.item[data-id="${id}"] > img:not(.laid)').getAttribute('src')`);
+    const laid = () =>
+      game.run(
+        `[...document.querySelectorAll('.item .laid')].map((e) => [e.parentElement.dataset.id, e.getAttribute('src')])`,
+      );
+    const lent = () => game.run(`[...document.querySelectorAll('.item.lent')].map((e) => e.dataset.id)`);
+    // One thing lies on the other for as long as the reply is there.
+    await game.tap('.item[data-id="string"]');
+    await game.tap('.item[data-id="apple"]');
+    await game.until(`!running.busy && ${text} === "The string and the apple go on being two things."`);
+    assert.deepEqual([await laid(), await lent()], [[['apple', await picture('string')]], ['string']]);
+    await game.sleep(500);
+    await game.shot(`${folder}/yard-together.png`);
+    // The mouse has never left the apple, and still tells what it is on.
+    const [x, y] = await middleOf(game, '.item[data-id="apple"]');
+    await game.point(x + 2, y + 2);
+    await game.until('document.querySelector(".cursor .label").textContent === "apple"');
+    // Whatever is done next takes them apart, and so does taking one of them in the hand.
+    await game.click(1000, 900);
+    assert.deepEqual([await laid(), await lent()], [[], []]);
+    await game.until('!running.walking');
+    await game.tap('.item[data-id="string"]');
+    await game.tap('.item[data-id="apple"]');
+    await game.until('!running.busy && document.querySelector(".laid")');
+    await game.tap('.item[data-id="nail"]');
+    assert.deepEqual([await laid(), await lent()], [[], []]);
+    // A second line goes on from there without them.
+    await game.tap('.item[data-id="apple"]');
+    await game.until(`${text} === "The nail is in the apple."`);
+    assert.deepEqual(await lent(), ['nail']);
+    await game.settle();
+    assert.equal(await game.run(text), 'And out again.');
+    assert.deepEqual([await laid(), await lent()], [[], []]);
+    // A bite is seen, and nothing else has changed.
+    const [apple, string] = [await picture('apple'), await picture('string')];
+    await game.tap('.item[data-id="apple"]');
+    await game.tap('.item[data-id="apple"]');
+    await game.until(`!running.busy && ${text} === "Sour."`);
+    assert.notEqual(await picture('apple'), apple);
+    assert.equal(await picture('string'), string);
+    assert.deepEqual(
+      await game.run(
+        `[...document.querySelectorAll('.item.changed')].map((e) => [e.dataset.id, e.ariaLabel])`,
+      ),
+      [['apple', 'bitten apple']],
+    );
+    await game.shot(`${folder}/yard-bitten.png`);
   },
   async 'somebody who climbs or jumps stays as large as before'(game) {
     const { x, y, scale } = await placeOf(game, 'walker');

@@ -10,6 +10,8 @@ export type YardFlags = {
   /** The other one stands at the gate, or has gone to the well. */
   keeper: 'gate' | 'well';
   hook: boolean;
+  /** Seen in the picture of the apple. */
+  bitten: boolean;
   ended: boolean;
 };
 
@@ -39,8 +41,8 @@ export const yard: GameDef<YardFlags> = {
   start: () => ({
     view: 'yard',
     variant: 'day',
-    flags: { keeper: 'gate', hook: false, ended: false },
-    items: ['string', 'nail'],
+    flags: { keeper: 'gate', hook: false, bitten: false, ended: false },
+    items: ['string', 'nail', 'apple'],
   }),
   marksTried: true,
   hotspots: [
@@ -122,6 +124,13 @@ export const yard: GameDef<YardFlags> = {
     },
     nail: { name: 'bent nail', look: (turn) => turn.say('Bent.') },
     hook: { name: 'hook', look: (turn) => turn.say('It hooks things.') },
+    apple: {
+      name: ({ flags }) => (flags.bitten ? 'bitten apple' : 'apple'),
+      look: (turn) => {
+        turn.set({ bitten: true });
+        turn.say('Sour.');
+      },
+    },
   },
   talks: {
     keeper: {
@@ -155,5 +164,8 @@ export const yard: GameDef<YardFlags> = {
   ],
   useAnything: (turn, item, hotspot) =>
     turn.say(`The ${item} has nothing to do with a ${String(hotspot.id)}.`),
-  combineAnything: (turn, item, on) => turn.say(`The ${item} and the ${on} go on being two things.`),
+  combineAnything: (turn, item, on) =>
+    item === 'nail' || on === 'nail'
+      ? turn.say(`The ${item} is in the ${on}.`, 'And out again.')
+      : turn.say(`The ${item} and the ${on} go on being two things.`),
 };

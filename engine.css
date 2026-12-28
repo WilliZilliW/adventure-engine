@@ -112,6 +112,7 @@ button {
 }
 
 .item {
+  position: relative;
   width: max(44px, calc(104 * var(--u)));
   height: max(44px, calc(104 * var(--u)));
   background: var(--veil);
@@ -141,6 +142,41 @@ button {
 
 .item.new {
   animation: arrive 900ms ease-out;
+}
+
+/* Something has happened to it. */
+.item.changed {
+  animation: changed 900ms ease-out;
+}
+
+/* One thing lies on another, and its own place is empty for as long as that lasts. */
+.item.lent > img {
+  opacity: 0.25;
+}
+
+.item .laid {
+  position: absolute;
+  inset: 0;
+  width: 74%;
+  height: 74%;
+  margin: auto;
+  filter: drop-shadow(0 calc(3 * var(--u)) calc(4 * var(--u)) rgb(0 0 0 / 70%));
+  transform: translate(9%, -9%) rotate(9deg);
+  animation: laid 420ms ease-out;
+}
+
+@keyframes laid {
+  from {
+    transform: translate(9%, -70%) rotate(-14deg);
+    opacity: 0;
+  }
+}
+
+@keyframes changed {
+  35% {
+    border-color: var(--glow);
+    transform: scale(1.16);
+  }
 }
 
 @keyframes arrive {
@@ -664,7 +700,9 @@ details {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .item.new {
+  .item.new,
+  .item.changed,
+  .item .laid {
     animation: none;
   }
 }

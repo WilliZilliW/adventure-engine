@@ -52,6 +52,13 @@ const running = await play(
       string: icon('<path d="M6 30C14 4 22 40 34 10"/>'),
       nail: icon('<path d="M8 12h12M14 12v14l14 8"/>'),
       hook: icon('<path d="M20 4v20a8 8 0 1 1-14-4"/>'),
+      // What has happened to a thing is seen in its picture.
+      apple: ({ flags }) =>
+        icon(
+          flags.bitten
+            ? '<path d="M27 14C20 8 8 12 8 23s8 14 12 14 12-3 12-10c-8-2-9-9-5-13zM20 12V4"/>'
+            : '<path d="M20 12c-6-4-12 1-12 11s8 14 12 14 12-4 12-14-6-15-12-11zM20 12V4"/>',
+        ),
     },
     sounds: {},
     loops: () => ({}),
