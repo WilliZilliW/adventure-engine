@@ -64,8 +64,13 @@ export interface FilmPlan extends FilmOf {
    * what is only told comes out differently every time.
    */
   details?: string[];
-  /** An animal, or anything else that wears nothing: a horse, a dragon, a tree. The painter is told so. */
+  /** An animal, or anything else that wears nothing: a horse, a dragon. The painter is told so. */
   bare?: boolean;
+  /**
+   * What somebody is made of who is not of flesh and blood: `rough bark with deep cracks, twigs for fingers and a crown of
+   * small leaves`, `dented tin plates with rivets`. A painter who is asked for anatomy gives a tree muscles.
+   */
+  made?: string;
   /** On how many sheets. As few as it takes to be sharp on the screen without this. */
   sheets?: number;
   seed?: number;
@@ -260,13 +265,17 @@ export function jobsOf(
       });
   const still =
     'Keep every position, the direction in which each one looks, the size and the place exactly as they are. There are exactly as many figures as in the drawing. The background stays one flat even colour from edge to edge, clean and empty, also between the feet and right under the soles.';
-  for (const [name, { words, details = [], bare, seed = 4 }] of Object.entries(plan.films ?? {})) {
-    const same = bare
-      ? 'exactly the same head, body, skin, marks and colours'
-      : 'exactly the same clothes, with the same pockets, buttons, seams and colours, and the same hair, face and shoes';
-    const alive = bare
-      ? 'real anatomy, with muscles under the skin'
-      : 'real anatomy, hands, folds of cloth and hair';
+  for (const [name, { words, details = [], bare, made, seed = 4 }] of Object.entries(plan.films ?? {})) {
+    const same = made
+      ? 'exactly the same shape, face, marks, things worn and colours'
+      : bare
+        ? 'exactly the same head, body, skin, marks and colours'
+        : 'exactly the same clothes, with the same pockets, buttons, seams and colours, and the same hair, face and shoes';
+    const alive = made
+      ? `real substance: ${made}`
+      : bare
+        ? 'real anatomy, with muscles under the skin'
+        : 'real anatomy, hands, folds of cloth and hair';
     const care =
       details.length > 0
         ? ` Take great care of the details. Each of these is there wherever that side of the figure is seen, and always looks the same: ${details.join('; ')}.`
@@ -288,14 +297,14 @@ export function jobsOf(
     for (const one of films[name] ?? [])
       film(
         one,
-        `One and the same figure is seen in several positions, like the pictures of a film. The first one is finished, and the others are only simple flat dolls. Paint every doll as well, as ${plan.style}${even}, with ${alive}, so that it is the same one as the finished one, with ${same}. ${bare ? 'Every spike, spot and claw that is drawn on a doll is painted there, in the same place and of the same size.' : 'Every pocket, button, collar and cuff that is drawn on a doll is painted there, in the same place and of the same size, and the cloth between them is plain.'} ${words}${care}`,
+        `One and the same figure is seen in several positions, like the pictures of a film. The first one is finished, and the others are only simple flat dolls. Paint every doll as well, as ${plan.style}${even}, with ${alive}, so that it is the same one as the finished one, with ${same}. ${made ? 'Everything that is drawn on a doll is painted there, in the same place and of the same size.' : bare ? 'Every spike, spot and claw that is drawn on a doll is painted there, in the same place and of the same size.' : 'Every pocket, button, collar and cuff that is drawn on a doll is painted there, in the same place and of the same size, and the cloth between them is plain.'} ${words}${care}`,
       );
     // The calm one is the finished head itself. Whoever paints it once more paints somebody else.
     for (const { name: one, face } of (heads[name] ?? []).filter((head) => head.face.name !== 'rest'))
       jobs.push({
         out: `paintings/film-${one}.webp`,
         images: [`sources/film-${name}-face.png`],
-        prompt: `Change only the expression of this face. ${faceIn(face, plan.feelings)} It is the very same one as in the picture, and just as old. ${words}${face.shut ? '' : ' The eyes are painted in the same simple way as in the picture, large and of the same colour.'} Everything else stays exactly as it is and as it is painted: ${bare ? 'the nose, the ears' : 'the hair, the nose, the ears, the clothes'}, the smoothness and the colour of the skin, the outline, the size and the place of the head. The background stays empty.`,
+        prompt: `Change only the expression of this face. ${faceIn(face, plan.feelings)} It is the very same one as in the picture, and just as old. ${words}${face.shut ? '' : ' The eyes are painted in the same simple way as in the picture, large and of the same colour.'} Everything else stays exactly as it is and as it is painted: ${made ? 'the nose, everything that is worn, the surface and its colour' : `${bare ? 'the nose, the ears' : 'the hair, the nose, the ears, the clothes'}, the smoothness and the colour of the skin`}, the outline, the size and the place of the head. The background stays empty.`,
         w: CLOSE,
         h: CLOSE,
         seed,

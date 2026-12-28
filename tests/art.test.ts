@@ -353,6 +353,23 @@ describe('what is asked of whoever paints', () => {
     for (const one of ask()) expect(one).not.toMatch(/details/);
   });
 
+  it('tells what somebody is made of who is not of flesh and blood', () => {
+    const face = { name: 'rest~cross', move: 'rest', at: 0, mood: 'cross' };
+    const jobs = jobsOf(
+      {
+        folder: 'art/ink',
+        out: 'out',
+        cut: 'cut.json',
+        style: 'an ink drawing',
+        films: { tin: { words: 'A tin man.', made: 'dented tin plates with rivets' } },
+      },
+      { films: { tin: ['tin-1'] }, heads: { tin: [{ name: 'tin-face-cross', face }] } },
+    );
+    expect(jobs).toHaveLength(3);
+    for (const { prompt } of jobs) expect(prompt).not.toMatch(/anatomy|muscles|skin|hair|pocket/);
+    for (const { prompt } of jobs.slice(0, 2)) expect(prompt).toMatch(/dented tin plates with rivets/);
+  });
+
   it('are told when a painter is known to take them the wrong way', () => {
     const plan = {
       folder: '',

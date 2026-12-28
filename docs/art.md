@@ -63,6 +63,8 @@ Every position is painted as a whole picture of its own. That gives natural shou
 
 **Animals** need `bare: true` in their film: then the words speak of skin and marks instead of clothes, and the head is looked for where it is and not on top of the neck. A tail wants three pieces or more, and somebody who lies may need drawings of their own.
 
+**Somebody who is not of flesh and blood** needs `made` in the film: `made: 'rough bark with deep cracks, twigs for fingers and a crown of small leaves'`. A painter who is asked for real anatomy gives a tree muscles, and a tin man skin.
+
 Two other ways were tried and turned down. A figure cut out of its first painting and put together in every other position keeps its details, but looks like a paper doll with broken joints, also when somebody paints over it. And a painting can not be cut into parts afterwards: what an arm hides is not there.
 
 ### 2. Draw, paint, cut
