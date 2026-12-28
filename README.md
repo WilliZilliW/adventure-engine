@@ -5,6 +5,7 @@ A small engine for point-and-click adventures in the browser, written in TypeScr
 - **The rules are plain functions.** A game describes its rooms, items and conversations as data and small handlers. An action goes in, a new state and a list of effects come out. Nothing in `core/` needs a screen.
 - **Every order of actions can be tested.** `core/explore.ts` plays a game in every possible order and reports dead ends, actions without an answer and the shortest way through.
 - **Pictures are split by light.** Every light source has a pass of its own, and a shader made by the game, called a look, mixes them. So a flame can flicker without a new picture.
+- **Figures are puppets.** They are made of parts with joints, of whole drawings, or of both. They walk around things, go behind them, talk and show what they feel. A game without figures leaves them out.
 - **Everyone can play.** Hotspots are real buttons that work with a keyboard. Sounds are described in words, text can be made larger and waits as long as the player wants, and movement and sudden sounds can be softened.
 
 ## Use it in a game
@@ -13,7 +14,7 @@ The engine is source code, not a package. A game takes it in as a git submodule 
 
 ```bash
 git submodule add ../adventure-engine.git src/engine
-git -C src/engine checkout v0.1.0
+git -C src/engine checkout v0.2.0
 ```
 
 The smallest game there is:
@@ -96,24 +97,37 @@ What a game decides for itself:
 | Rules, texts, hotspots, items, talks and hints                      | `GameDef` in `core/types.ts`             |
 | Titles and labels, pictures, sounds and shows                       | `Presentation` in `play.ts`              |
 | The journal: its pages with `journal`, its name with `journalTitle` | `Presentation` in `play.ts`              |
+| Goals in the corner, and which settings there are                   | `Presentation` in `play.ts`              |
 | Colours and fonts                                                   | The variables at the top of `engine.css` |
 
 All places on the screen are given on a stage of 1920 × 1080 units.
+
+### Figures
+
+A game that has somebody to walk around in it gives four things more. The test yard in `tests/room/` is a small example of each.
+
+1. **How they look**: a `Puppet` for everybody, in `puppets` of the look. A part has drawings and a joint, and hangs on another part. A move is a list of positions, and what is between them follows by itself. A figure drawn frame by frame is a puppet with one part whose drawing changes.
+2. **Who is where**: `cast` gives everybody in a state of the game, and `hero` tells which one is the player's. The rules know nothing about places on the ground, so nothing depends on where somebody happened to walk.
+3. **Where they can go**: `floor` gives the outline of the ground, what stands on it, and how large somebody is near and far.
+4. **What stands in front**: `layers` of a picture, each with the height where it meets the ground.
+
+A hotspot says with `stand` where something is done, and with `on` that it belongs to a figure. A line says with `mood`, `move` and `others` how everybody looks while it is spoken. Longer shows are cues, with `move`, `walk` and `glide`.
 
 ## What is where
 
 | Folder                | What                                                                                            |
 | --------------------- | ----------------------------------------------------------------------------------------------- |
-| `core/`               | Rules, saves, settings and hints. No screen                                                     |
-| `view/`               | Picture, hotspots, texts, cursor, panels and sound                                              |
+| `core/`               | Rules, saves, settings, hints, walking and the joints of figures. No screen                     |
+| `view/`               | Picture, figures, hotspots, texts, cursor, panels and sound                                     |
 | `play.ts`             | Puts the two together and runs the game                                                         |
-| `tests/`              | Tests, and the test room                                                                        |
+| `tests/`              | Tests, the test room and the test yard                                                          |
 | `tools/`              | Plays a game in Chrome with a real mouse, checks the engine in the test room and counts flashes |
 | `docs/game-design.md` | Design rules for any point-and-click adventure                                                  |
 
 A game can use these in its own tests:
 
 - `core/explore.ts` plays the game in every order.
+- `core/puppet.ts` finds moves and moods that use parts or drawings that do not exist, with `missingIn`.
 - `view/targets.ts` finds hotspots that are too small, outside the picture or behind something.
 - `tools/browser.mjs` opens the game in Chrome, also in the middle, and clicks, reads and photographs it.
 - `tools/film.mjs` counts how often a film of the game flashes. Needs `ffmpeg`.
@@ -127,7 +141,7 @@ npm install
 npm run dev
 ```
 
-`npm run dev` opens the test room. `npm run check` checks types, lint and tests. `npm run check:browser` checks the engine in the test room with a real mouse and keyboard, in Chrome without a window. Set `CHROME` if Chrome is somewhere else than in its usual place on a Mac.
+`npm run dev` opens the test room. The test yard, where somebody walks, is at `/tests/room/yard.html`. `npm run check` checks types, lint and tests. `npm run check:browser` checks the engine in the test room with a real mouse and keyboard, in Chrome without a window. Set `CHROME` if Chrome is somewhere else than in its usual place. On a computer without a graphics card `SLOW=4 AT_ONCE=4` gives the checks more time and runs four of them at once.
 
 In a game that has the engine as a submodule, all of these except `npm install` work in `src/engine` as well. They use the packages of the game.
 

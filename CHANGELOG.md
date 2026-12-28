@@ -2,6 +2,25 @@
 
 What each version means for a game that uses the engine. Newest first.
 
+## v0.2.0 (28 December 2026)
+
+Figures that walk, talk and show what they feel. A game that does not use them has to change nothing, and looks and works as before.
+
+- New: figures. A `Puppet` (`core/puppet.ts`) is made of parts with joints, of whole drawings, or of both. It has moves, moods, a mouth that moves with the text and eyes that blink. `Art.puppets` gives the drawings of a look, and `cast` in `Presentation` says who is where.
+- New: a hero who walks. `hero` in `Presentation` names the figure, `floor` gives the ground, and `stand` of a hotspot the place where something is done. A click walks there first, a second one is there at once, and a click on the ground walks to it. "Still picture" fades instead of walking.
+- New: a hotspot can belong to a figure with `on`, and then it follows the figure. It lies under all other hotspots.
+- New: a line can change the face and the pose of its speaker with `mood` and `move`, and the faces of others with `others`.
+- New: `layers` of a picture stand in front of it. Figures go behind and in front of them by where their feet are. `lean` of a look tells how far they move when the player looks around.
+- New: cues have `figures`, `move`, `walk` and `glide`. Every one of them is over at once when the player clicks.
+- New: carried items can be used on each other. A game that wants it gives `combineAnything`, and an item its replies in `use`. Without `combineAnything` a click on another item takes it in the hand, as before.
+- New: `goals` in `Presentation` shows what the player is trying to do in the corner of the picture, and the whole list in the journal.
+- New: `marksTried` in the rules marks answers that have been given before. They are kept in `counts` of the save.
+- New: `settings` in `Presentation` chooses which settings the game offers. Without it there are all of them.
+- New: `missingIn` in `core/puppet.ts` finds moves and moods that use a part or a drawing that does not exist, for the tests of a game.
+- New: the test yard, `/tests/room/yard.html`, shows all of this.
+- Fixed: `tools/browser.mjs` works on Linux too, also without a graphics card. It closes the browser with all its helpers, and a folder that can not be removed no longer hides the results. `SLOW=5` makes it wait five times as long, for a slow computer, and `AT_ONCE=4` lets `tools/checks.mjs` do only so many checks at a time.
+- A save of v0.1.0 works as it is.
+
 ## v0.1.0 (28 December 2026)
 
 The first version of its own. Until now the engine was a folder in the game `a-hundred-years-of-night`. Its earlier history is there, up to the commit `b9af878`.

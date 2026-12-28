@@ -4,10 +4,10 @@ import { describe, expect, it } from 'vitest';
 import { apart } from '../core/apart';
 import { explore } from '../core/explore';
 import { hintEntries } from '../core/hints';
-import { hotspotsFor, newGame, perform, talkOptions } from '../core/rules';
+import { hotspotsFor, newGame, perform, possibleActions, talkOptions, triedOptions } from '../core/rules';
 import { type SaveStore, saveSlot } from '../core/save';
 import { DEFAULT_SETTINGS, loadSettings, storeSettings } from '../core/settings';
-import type { Action, GameState } from '../core/types';
+import type { Action, GameState, Turn } from '../core/types';
 import { readingTime } from '../view/captions';
 import { hardToHit } from '../view/targets';
 import { type RoomFlags, room } from './room/room';
@@ -118,6 +118,65 @@ describe('conversations', () => {
     const asked = stateAfter(click('guard'), { type: 'choose', option: 1 });
     expect(asked.talk).toEqual({ id: 'guard', node: 'chest' });
     expect(perform(room, asked, { type: 'choose', option: 0 }).state.talk).toBeNull();
+  });
+});
+
+describe('answers that have been tried', () => {
+  const guard = click('guard');
+  const choose = (option: number): Action => ({ type: 'choose', option });
+  const again = (def: typeof room) => {
+    let { state } = newGame(def);
+    for (const action of [guard, choose(1), choose(0), guard]) state = perform(def, state, action).state;
+    return state;
+  };
+
+  it('are marked if the game wants that', () => {
+    const def = { ...room, marksTried: true };
+    expect(triedOptions(def, again(def))).toEqual([false, true, false]);
+    // An option that is no longer there does not move the marks of the others.
+    const open = { ...again(def), flags: { ...again(def).flags, chest: 'open' as const } };
+    expect(triedOptions(def, open)).toEqual([false, false]);
+  });
+
+  it('leave no trace otherwise', () => {
+    expect(triedOptions(room, again(room))).toEqual([]);
+    expect(again(room).counts).toEqual({});
+  });
+});
+
+describe('two carried items', () => {
+  const thing = (name: string) => ({ name, look: () => {} });
+  const both: GameState<RoomFlags> = { ...newGame(room).state, items: ['coin', 'glue', 'hat'] };
+  const def = {
+    ...room,
+    items: {
+      ...room.items,
+      glue: { ...thing('glue'), use: { coin: (turn: Turn<RoomFlags>) => turn.say('It sticks.') } },
+      hat: thing('hat'),
+    },
+    combineAnything: (turn: Turn<RoomFlags>, item: string, on: string) => turn.say(`${item}, ${on}`),
+  };
+  const said = (item: string, on: string, variant = 'day') =>
+    perform(def, { ...both, variant }, { type: 'combine', item, on }).effects.map((e) =>
+      e.type === 'say' ? e.line.text : '',
+    );
+
+  it('have a reply, whichever is in the hand', () => {
+    expect(said('coin', 'glue')).toEqual(['It sticks.']);
+    expect(said('glue', 'coin')).toEqual(['It sticks.']);
+    expect(said('hat', 'glue')).toEqual(['hat, glue']);
+  });
+
+  it('cannot be combined when one of them cannot be used', () => {
+    expect(said('hat', 'coin', 'night')).toEqual(['Too dark to find it in the pocket.']);
+  });
+
+  it('are tried in every order, but only in a game that has replies for them', () => {
+    const pairs = (d: typeof room) => possibleActions(d, both).filter((a) => a.type === 'combine');
+    expect(pairs(def)).toHaveLength(6);
+    const { combineAnything: _, ...without } = def;
+    expect(pairs(without)).toEqual([]);
+    expect(() => perform(without, both, { type: 'combine', item: 'hat', on: 'glue' })).toThrow('combined');
   });
 });
 

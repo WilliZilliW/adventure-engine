@@ -1,12 +1,14 @@
 import { type HintEntry, hintEntries } from './core/hints';
-import { hotspotsFor, newGame, perform, possibleActions, talkOptions } from './core/rules';
+import { hotspotsFor, newGame, perform, possibleActions, talkOptions, triedOptions } from './core/rules';
 import { type SaveSlot, type SaveStore, saveSlot } from './core/save';
 import { loadSettings, type Settings, storeSettings } from './core/settings';
-import type { Action, Effect, Flags, GameDef, GameState, Line } from './core/types';
+import type { Action, Effect, Flags, GameDef, GameState, HotspotDef, Line } from './core/types';
+import { type Floor, onFloor, type Spot } from './core/walk';
 import { Captions, SAME_CLICK } from './view/captions';
 import { Cursor } from './view/cursor';
 import { el } from './view/dom';
-import { HotspotLayer } from './view/hotspots';
+import { type Cast, type DrawnPuppet, type Figures, type Glide, speakingTime } from './view/figures';
+import { boundsOf, HotspotLayer } from './view/hotspots';
 import { carriedItems, InventoryBar } from './view/inventory-bar';
 import { Panels } from './view/panel';
 import { createPictureGame, type Look, type Picture, type PictureScene } from './view/picture';
@@ -17,6 +19,14 @@ import { fitStage } from './view/stage-size';
 /** What a cue can use to put on its show. */
 export interface Stage<F extends Flags> {
   picture: PictureScene;
+  /** Everybody who can move. */
+  figures: Figures;
+  /** Starts a move of a figure and waits until it is over, unless the player has clicked to skip. */
+  move: (figure: string, name: string) => Promise<void>;
+  /** Somebody walks somewhere. A click takes them there at once. */
+  walk: (figure: string, to: Spot, faces?: 'left' | 'right') => Promise<void>;
+  /** Somebody moves without minding the floor: climbs, jumps, falls or leaves. A click takes them there at once. */
+  glide: (figure: string, to: Spot, how: Glide) => Promise<void>;
   sound: SoundDesk;
   settings: Readonly<Settings>;
   /** The state that is on the screen now. */
@@ -43,6 +53,19 @@ export interface Art<F extends Flags> {
   /** Loads what will be needed later, once the player has begun. */
   ahead?: () => Promise<void>;
   paint: (state: Readonly<GameState<F>>, changes?: Record<string, string | number>) => Picture;
+  /**
+   * How the figures of the cast look here. Asked for every time that pictures have been loaded, so it has to give the
+   * same object again if nothing has changed.
+   */
+  puppets?: () => Record<string, DrawnPuppet>;
+}
+
+/** Something the player tries to do. */
+export interface Goal {
+  text: string;
+  done: boolean;
+  /** Smaller things on the way. */
+  steps?: { text: string; done: boolean }[];
 }
 
 export interface JournalPage {
@@ -78,6 +101,23 @@ export interface Presentation<F extends Flags> {
   journalTitle?: string;
   hintsTitle: string;
   hintsIntro: string;
+  /**
+   * What the player is trying to do, in the order it came up. The first one that is not done stands in the corner of
+   * the picture, and the whole list is in the journal.
+   */
+  goals?: (state: Readonly<GameState<F>>) => Goal[];
+  goalsTitle?: string;
+  /** The figure that the player moves. It also says the lines that have no speaker. */
+  hero?: string;
+  /**
+   * Who is where. Somebody who has walked stays there until this gives them another place than before. `from` is the
+   * view from which the player came into this one.
+   */
+  cast?: (state: Readonly<GameState<F>>, from?: string) => Cast[];
+  /** Where the hero can walk now, and how large figures are. Without one they stay where they are. */
+  floor?: (state: Readonly<GameState<F>>) => Floor | undefined;
+  /** The settings that this game has use for. All of them without a list. */
+  settings?: (keyof Settings)[];
 }
 
 /** A cue with this name opens the journal. */
@@ -94,6 +134,10 @@ export const BACK = 'back';
 export interface Running<F extends Flags> {
   readonly state: GameState<F>;
   readonly busy: boolean;
+  /** The hero is on the way somewhere. */
+  readonly walking: boolean;
+  /** The hero is there at once. */
+  hurry: () => void;
   act: (action: Action) => Promise<void>;
   picture: PictureScene;
 }
@@ -113,7 +157,12 @@ export async function play<F extends Flags>(
 
 class Player<F extends Flags> implements Running<F> {
   state: GameState<F>;
-  busy = false;
+  private working = false;
+  /** Where the hero is going: a hotspot, or a place on the floor. */
+  private way?: { hotspot?: string };
+  /** The view from which the player came into this one. */
+  private from?: string;
+  private puppets?: Record<string, DrawnPuppet>;
   private readonly save: SaveSlot<F>;
   private readonly sound: SoundDesk;
   private readonly stage = el('div', { class: 'stage' });
@@ -128,6 +177,8 @@ class Player<F extends Flags> implements Running<F> {
     this.act({ type: 'do', name: BACK }),
   );
   private readonly lookButton = this.hudButton('Look', 'look', () => this.nextArt());
+  /** Only text: the whole list is behind the button of the journal. */
+  private readonly goalLine = el('div', { class: 'goal', 'aria-live': 'polite', hidden: true });
   private art: Art<F>;
   private soundLoading?: Promise<void>;
   private shown: GameState<F>;
@@ -160,7 +211,9 @@ class Player<F extends Flags> implements Running<F> {
     this.cursor = new Cursor(this.stage);
     this.panels = new Panels(() => [this.hotspots.root as unknown as HTMLElement, this.hud]);
     this.hotspots = new HotspotLayer({
-      choose: (id) => this.useOrClick(id),
+      choose: (id) => this.approach(id),
+      miss: (x, y) => this.stroll(x, y),
+      figure: (id) => this.picture.figures.placeOf(id),
       point: (spot) => {
         if (!spot) this.cursor.set('idle');
         else {
@@ -179,6 +232,7 @@ class Player<F extends Flags> implements Running<F> {
         this.cursor.set('idle');
       },
       look: (id) => this.act({ type: 'look', item: id }),
+      combine: def.combineAnything && ((item, on) => this.act({ type: 'combine', item, on })),
       point: (label) => this.cursor.set(label ? 'act' : 'idle', label),
     });
     this.hud.append(
@@ -194,6 +248,7 @@ class Player<F extends Flags> implements Running<F> {
         this.hudButton('Settings (Esc)', 'settings', () => this.openSettings()),
       ),
       this.lookButton,
+      ...(show.goals ? [this.goalLine] : []),
     );
     this.stage.append(
       canvas,
@@ -216,9 +271,23 @@ class Player<F extends Flags> implements Running<F> {
 
   // Playing
 
+  /** Something is going on, and the player cannot do anything new before it is over. */
+  get busy(): boolean {
+    return this.working || this.walking;
+  }
+
+  get walking(): boolean {
+    return this.way !== undefined;
+  }
+
+  hurry(): void {
+    if (this.way && this.show.hero) this.picture.figures.hurry(this.show.hero);
+  }
+
   async act(action: Action): Promise<void> {
-    if (this.busy || !this.started) return;
-    this.captions.clear();
+    if (this.working || !this.started) return;
+    this.stopWalking();
+    this.quiet();
     const result = perform(this.def, this.state, action);
     await this.perform(result.state, result.effects);
   }
@@ -253,15 +322,25 @@ class Player<F extends Flags> implements Running<F> {
     const next = this.art.paint(state);
     if (before.view === state.view && before.variant === state.variant) {
       this.show.follow?.(state);
-      await this.picture.show(next, 220);
+      await Promise.all([this.picture.show(next, 220), this.arrange(state, 220, false)]);
       return;
     }
+    if (before.view !== state.view) this.from = before.view;
     // Moving somewhere else: through a short darkness.
     await this.picture.darken(1, 140);
     await this.fetch(state);
     this.show.follow?.(state);
     await this.picture.show(next, 0);
+    await this.arrange(state, 0, before.view !== state.view);
     await this.picture.darken(0, this.show.arrival?.(before, state) ?? 220);
+  }
+
+  /** Gives the figures the drawings that have been loaded by now. */
+  private dress(art: Art<F>): void {
+    const puppets = art.puppets?.();
+    if (!puppets || puppets === this.puppets) return;
+    this.puppets = puppets;
+    this.picture.figures.setPuppets(puppets);
   }
 
   /** Waits in the dark until the pictures of a new place are here. Normally they were loaded long ago. */
@@ -279,11 +358,41 @@ class Player<F extends Flags> implements Running<F> {
     }
     window.clearTimeout(slow);
     this.cursor.wait(undefined);
+    this.dress(this.art);
+  }
+
+  /** Puts everybody in the places that a state gives them. */
+  private async arrange(state: GameState<F>, ms: number, cut: boolean): Promise<void> {
+    if (!this.show.cast) return;
+    const { figures } = this.picture;
+    figures.floor = this.show.floor?.(state);
+    await figures.cast(this.show.cast(state, this.from), ms, cut);
+    this.hotspots.follow();
+  }
+
+  /** Moves the mouth of whoever says a line, and gives everybody the faces that go with it. */
+  private express(line: Line): string | undefined {
+    const { figures } = this.picture;
+    if (!this.show.cast || line.apart) return undefined;
+    const speaker = line.speaker === undefined ? this.show.hero : figures.speaker(line.speaker);
+    for (const [id, mood] of Object.entries(line.others ?? {})) figures.mood(id, mood);
+    if (speaker === undefined) return undefined;
+    if (line.mood !== undefined) figures.mood(speaker, line.mood);
+    if (line.move !== undefined) figures.play(speaker, line.move);
+    figures.speak(speaker, speakingTime(line.text));
+    return speaker;
+  }
+
+  /** Makes room for the next thing: no text, and ordinary faces. */
+  private quiet(): void {
+    this.captions.clear();
+    this.picture.figures.calmDown();
   }
 
   private async sayLine(line: Line, last: boolean): Promise<void> {
     this.said.push(line);
     if (this.said.length > 60) this.said.shift();
+    const speaker = this.express(line);
     if (last) {
       this.captions.leave(line);
       if (line.apart) this.stays = performance.now() + SEEN;
@@ -293,6 +402,7 @@ class Player<F extends Flags> implements Running<F> {
     this.cursor.wait(this.told++ < TOLD ? 'Go on' : '');
     await this.captions.say(line);
     this.cursor.wait(undefined);
+    if (speaker !== undefined) this.picture.figures.speak(speaker, 0);
   }
 
   private async playCue(name: string): Promise<void> {
@@ -309,8 +419,19 @@ class Player<F extends Flags> implements Running<F> {
     this.deaf = performance.now() + CUE_BEGINS;
     this.captions.clear();
     const player = this;
+    const { figures } = this.picture;
+    const arrive = async (figure: string, there: Promise<boolean>) => {
+      if (this.skipped) figures.hurry(figure);
+      else this.skip = () => figures.hurry(figure);
+      await there;
+      this.skip = undefined;
+    };
     await cue({
       picture: this.picture,
+      figures,
+      move: (figure, move) => this.wait(figures.play(figure, move)),
+      walk: (figure, to, faces) => arrive(figure, figures.walk(figure, to, faces)),
+      glide: (figure, to, how) => arrive(figure, figures.glide(figure, to, how)),
       sound: this.sound,
       settings: this.settings,
       state: this.shown,
@@ -348,20 +469,69 @@ class Player<F extends Flags> implements Running<F> {
     this.skip?.();
   }
 
-  private useOrClick(hotspot: string): void {
-    const held = this.inventory.held;
-    if (held) {
-      this.inventory.hold(undefined);
-      this.act({ type: 'use', item: held.id, hotspot });
-    } else {
-      this.act({ type: 'click', hotspot });
+  /** A hotspot has been clicked. The hero goes there first, and a second click takes them there at once. */
+  private async approach(id: string): Promise<void> {
+    if (this.working || !this.started) return;
+    if (this.way?.hotspot === id) {
+      this.hurry();
+      return;
     }
+    const held = this.inventory.held;
+    const action: Action = held
+      ? { type: 'use', item: held.id, hotspot: id }
+      : { type: 'click', hotspot: id };
+    this.inventory.hold(undefined);
+    const hotspot = hotspotsFor(this.def, this.state).find((h) => h.id === id);
+    if (hotspot && !(await this.walkTo(hotspot))) return;
+    await this.act(action);
+  }
+
+  /** True when the hero is where something is done, or when there is nobody who walks. */
+  private async walkTo({ id, stand, on, area }: HotspotDef<F>): Promise<boolean> {
+    const { hero } = this.show;
+    const { figures } = this.picture;
+    if (hero === undefined || !figures.has(hero) || on === hero) return true;
+    const arrived = !stand || !figures.floor || (await this.go(stand, { hotspot: id }));
+    if (!arrived) return false;
+    const place = on === undefined ? undefined : figures.placeOf(on);
+    const box = boundsOf(area);
+    if (stand?.face) figures.place(hero, {}, stand.face);
+    else figures.face(hero, place ? place.x : box.x + box.w / 2);
+    return true;
+  }
+
+  /** A click on nothing. The hero walks there, if it is a place where feet can be. */
+  private async stroll(x: number, y: number): Promise<void> {
+    if (this.working || !this.started) return;
+    const { floor } = this.picture.figures;
+    const onIt = floor !== undefined && onFloor(floor, { x, y });
+    if (this.way && (this.way.hotspot !== undefined || !onIt)) this.hurry();
+    else if (onIt && !this.state.talk) await this.go({ x, y }, {});
+  }
+
+  private async go(to: Spot, way: { hotspot?: string }): Promise<boolean> {
+    const { hero } = this.show;
+    if (hero === undefined) return true;
+    this.stopWalking();
+    this.quiet();
+    this.way = way;
+    const arrived = await this.picture.figures.walk(hero, to);
+    // Somebody who has been sent somewhere else on the way has a new goal by now.
+    if (this.way === way) this.way = undefined;
+    this.hotspots.follow();
+    return arrived;
+  }
+
+  private stopWalking(): void {
+    if (!this.way || this.show.hero === undefined) return;
+    this.way = undefined;
+    this.picture.figures.stop(this.show.hero);
   }
 
   // Screen
 
   private setBusy(busy: boolean): void {
-    this.busy = busy;
+    this.working = busy;
     this.shield.hidden = !busy;
     this.hotspots.setActive(!busy && !this.panels.open);
     this.hud.toggleAttribute('inert', busy || this.panels.open);
@@ -378,6 +548,7 @@ class Player<F extends Flags> implements Running<F> {
         this.captions.choose([], () => {});
         this.act({ type: 'choose', option });
       },
+      triedOptions(this.def, state),
     );
   }
 
@@ -386,6 +557,15 @@ class Player<F extends Flags> implements Running<F> {
     this.backButton.hidden = !possibleActions(this.def, state).some(
       (a) => a.type === 'do' && a.name === BACK,
     );
+    const goal = this.show.goals?.(state).find((g) => !g.done)?.text;
+    if (goal !== undefined && goal !== this.goalLine.textContent) {
+      this.goalLine.textContent = goal;
+      // It comes in anew, so that the change is seen.
+      this.goalLine.classList.remove('new');
+      void this.goalLine.offsetWidth;
+      this.goalLine.classList.add('new');
+    }
+    this.goalLine.hidden = goal === undefined;
   }
 
   private hudButton(label: string, name: string, click: () => void): HTMLButtonElement {
@@ -431,7 +611,7 @@ class Player<F extends Flags> implements Running<F> {
   private key(event: KeyboardEvent): void {
     if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
     const { key } = event;
-    if (this.busy) {
+    if (this.working) {
       if (key === 'Enter' || key === ' ') {
         event.preventDefault();
         if (!event.repeat) this.moveOn();
@@ -488,6 +668,7 @@ class Player<F extends Flags> implements Running<F> {
     await art.load(state, progress);
     this.art = art;
     this.picture.setLook(art.look);
+    this.dress(art);
     this.stage.dataset.look = art.look.id;
     this.lookButton.setAttribute('aria-label', `Look: ${art.look.name} (L)`);
     this.lookButton.textContent = art.look.name;
@@ -495,7 +676,8 @@ class Player<F extends Flags> implements Running<F> {
   }
 
   private async nextArt(): Promise<void> {
-    if (this.busy || this.show.arts.length < 2) return;
+    if (this.working || this.show.arts.length < 2) return;
+    this.stopWalking();
     const next = this.show.arts[(this.show.arts.indexOf(this.art) + 1) % this.show.arts.length] as Art<F>;
     this.setBusy(true);
     try {
@@ -555,7 +737,7 @@ class Player<F extends Flags> implements Running<F> {
         el('h1', {}, show.title),
         el('p', { class: 'tagline' }, show.tagline),
         el('div', { class: 'warnings' }, ...show.warnings.map((w) => el('p', {}, w))),
-        settingsForm(this.settings, (c) => this.changeSettings(c)),
+        settingsForm(this.settings, (c) => this.changeSettings(c), show.settings),
         el('div', { class: 'start' }, saved && resume, start, status),
       ),
     });
@@ -585,6 +767,7 @@ class Player<F extends Flags> implements Running<F> {
       this.show.follow?.(saved);
       this.sound.setLoops(this.show.loops(saved));
       this.picture.show(this.art.paint(saved), 0);
+      this.arrange(saved, 0, true);
       this.setBusy(false);
       this.refresh();
       return;
@@ -595,6 +778,7 @@ class Player<F extends Flags> implements Running<F> {
     this.show.follow?.(first.state);
     this.sound.setLoops(this.show.loops(first.state));
     this.picture.show(this.art.paint(first.state), 0);
+    this.arrange(first.state, 0, true);
     this.perform(first.state, first.effects);
   }
 
@@ -608,7 +792,7 @@ class Player<F extends Flags> implements Running<F> {
         'div',
         { class: 'sheet' },
         el('h2', {}, 'Settings'),
-        settingsForm(this.settings, (c) => this.changeSettings(c)),
+        settingsForm(this.settings, (c) => this.changeSettings(c), this.show.settings),
         log.length > 0 && el('details', {}, el('summary', {}, 'Read again what was said'), ...log.reverse()),
       ),
     );
@@ -633,6 +817,7 @@ class Player<F extends Flags> implements Running<F> {
           'section',
           { class: 'page' },
           el('h2', {}, page.title),
+          ...this.goalList(),
           ...page.paragraphs.map((p) => el('p', {}, p)),
           canAct &&
             el(
@@ -663,6 +848,32 @@ class Player<F extends Flags> implements Running<F> {
     this.openPanel(this.journalTitle, 'journal-panel', book);
   }
 
+  private goalList(): HTMLElement[] {
+    const goals = this.show.goals?.(this.state) ?? [];
+    if (goals.length === 0) return [];
+    const row = (text: string, done: boolean, ...inside: HTMLElement[]) =>
+      el(
+        'li',
+        { class: done ? 'done' : '' },
+        done ? el('s', { 'aria-label': `Done: ${text}` }, text) : text,
+        ...inside,
+      );
+    return [
+      el('h3', {}, this.show.goalsTitle ?? 'To do'),
+      el(
+        'ul',
+        { class: 'goals' },
+        ...goals.map(({ text, done, steps = [] }) =>
+          row(
+            text,
+            done,
+            ...(done || steps.length === 0 ? [] : [el('ul', {}, ...steps.map((s) => row(s.text, s.done)))]),
+          ),
+        ),
+      ),
+    ];
+  }
+
   private hint(entry: HintEntry, redraw: () => void): HTMLElement {
     const ask = () => {
       const result = perform(this.def, this.state, { type: 'hint', topic: entry.id });
@@ -685,13 +896,14 @@ class Player<F extends Flags> implements Running<F> {
   }
 
   private openPanel(label: string, className: string, body: HTMLElement): void {
-    this.captions.clear();
+    this.stopWalking();
+    this.quiet();
     this.inventory.hold(undefined);
     this.panels.show({
       label,
       className,
       body,
-      onClose: () => this.setBusy(this.busy),
+      onClose: () => this.setBusy(this.working),
     });
   }
 }

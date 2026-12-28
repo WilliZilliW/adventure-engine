@@ -67,9 +67,11 @@ export class Captions {
     if (performance.now() - this.soundSince > 2000) this.sound.hidden = true;
   }
 
-  choose(options: string[], pick: (index: number) => void): void {
+  choose(options: string[], pick: (index: number) => void, tried: boolean[] = []): void {
     this.options.replaceChildren(
-      ...options.map((text, i) => el('button', { type: 'button', click: () => pick(i) }, text)),
+      ...options.map((text, i) =>
+        el('button', { type: 'button', class: tried[i] ? 'tried' : '', click: () => pick(i) }, text),
+      ),
     );
     if (options.length > 0) this.more.hidden = true;
     (this.options.firstElementChild as HTMLElement | null)?.focus({ preventScroll: true });

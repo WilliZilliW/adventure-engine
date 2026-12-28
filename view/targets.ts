@@ -34,7 +34,8 @@ function problemsOf<F extends Flags>(spots: HotspotDef<F>[]): string[] {
 export function hardToHit<F extends Flags>(def: GameDef<F>, states: GameState<F>[]): string[] {
   const sets = new Map<string, HotspotDef<F>[]>();
   for (const state of states) {
-    const spots = hotspotsFor(def, state);
+    // Those that follow a figure lie under all others, and where they are is not known before the game runs.
+    const spots = hotspotsFor(def, state).filter((h) => h.on === undefined);
     sets.set(spots.map((h) => h.id).join(), spots);
   }
   return [...new Set([...sets.values()].flatMap(problemsOf))];

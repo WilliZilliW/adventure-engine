@@ -1,4 +1,6 @@
 import Phaser from 'phaser';
+import { Figures } from './figures';
+import { type Layer, Layers } from './layers';
 import { STAGE_HEIGHT, STAGE_WIDTH } from './stage-size';
 
 /** Draws something on a 1920 x 1080 canvas. An image, a crop of one, or shapes. */
@@ -12,6 +14,8 @@ export interface Picture {
   /** Pictures with the same key are identical and are not drawn again. */
   key: string;
   passes: Record<string, Paint[]>;
+  /** What stands in front of the picture. Figures can go behind these. */
+  layers?: Layer[];
 }
 
 export type UniformValue = number | number[];
@@ -27,6 +31,11 @@ export interface Look {
    */
   fragment: string;
   extras?: HTMLCanvasElement[] | (() => HTMLCanvasElement[]);
+  /**
+   * How far the nearest layers and figures move when the player looks around, in stage units. The picture behind them
+   * moves only if the look itself does that with `uPan`.
+   */
+  lean?: [number, number];
   uniforms: (seconds: number) => Record<string, UniformValue>;
 }
 
@@ -62,7 +71,7 @@ class Sheet {
           set('uCalm', screen.calm ? 1 : 0);
           set('uShake', screen.shake);
           set('uOpacity', this.opacity);
-          set('uDark', screen.darkness);
+          set('uDark', screen.veiled ? 0 : screen.darkness);
           for (const [key, value] of Object.entries(look.uniforms(screen.seconds))) set(key, value);
         },
       },
@@ -99,6 +108,10 @@ class Sheet {
   }
 }
 
+const LEAN: [number, number] = [12, 5];
+/** In front of everything that stands somewhere on the stage. */
+const FOREMOST = 1e6;
+
 /** Shows pictures and fades between them. */
 export class PictureScene extends Phaser.Scene {
   seconds = 0;
@@ -116,18 +129,31 @@ export class PictureScene extends Phaser.Scene {
   private current?: Picture;
   private generation = 0;
   private fades = new Set<{ step: (ms: number) => boolean; done: () => void }>();
+  /** Those who move, and what stands in front of the picture. A game without them has nothing of them on the screen. */
+  figures!: Figures;
+  private layers!: Layers;
+  private veil?: Phaser.GameObjects.Rectangle;
 
   constructor(private readonly onReady: () => void) {
     super('picture');
   }
 
   create(): void {
+    const tween = (ms: number, step: (t: number) => void) => this.tween(ms, step);
+    this.figures = new Figures(this, STAGE_HEIGHT, tween, () => this.calm);
+    this.layers = new Layers(this, { w: STAGE_WIDTH, h: STAGE_HEIGHT }, tween);
     this.onReady();
+  }
+
+  /** The look darkens only its own picture. With something in front of that, the darkness has to cover it all. */
+  get veiled(): boolean {
+    return this.veil !== undefined;
   }
 
   setLook(look: Look): void {
     this.front?.destroy();
     this.back?.destroy();
+    this.layers.clear();
     this.look = look;
     this.generation++;
     const extras = (typeof look.extras === 'function' ? look.extras() : (look.extras ?? [])).map(
@@ -155,6 +181,7 @@ export class PictureScene extends Phaser.Scene {
     if (!this.front || !this.back) return;
     this.current = picture;
     if (this.front.key === picture.key) return;
+    const layers = this.layers.show(picture.layers ?? [], this.front.key === '' ? 0 : ms);
     if (ms <= 0 || this.front.key === '') {
       this.front.draw(picture);
       return;
@@ -170,6 +197,7 @@ export class PictureScene extends Phaser.Scene {
     });
     front.opacity = 1;
     back.opacity = 0;
+    await layers;
   }
 
   /** Draws the current picture again, after the art has changed. */
@@ -178,6 +206,8 @@ export class PictureScene extends Phaser.Scene {
     this.current = picture;
     this.front.key = '';
     this.front.draw(picture);
+    this.layers.clear();
+    this.layers.show(picture.layers ?? [], 0);
   }
 
   /** Runs a function every frame with a value from 0 to 1. */
@@ -225,6 +255,27 @@ export class PictureScene extends Phaser.Scene {
         fade.done();
       }
     }
+    this.arrange(Math.min(delta, 100));
+  }
+
+  /** Moves figures and layers with the look of the player, and covers them when it is dark. */
+  private arrange(ms: number): void {
+    if (this.figures.empty && this.layers.empty) {
+      this.veil?.destroy();
+      this.veil = undefined;
+      return;
+    }
+    this.veil ??= this.add
+      .rectangle(STAGE_WIDTH / 2, STAGE_HEIGHT / 2, STAGE_WIDTH, STAGE_HEIGHT, 0)
+      .setDepth(FOREMOST);
+    this.veil.setAlpha(this.darkness).setVisible(this.darkness > 0);
+    const [leanX, leanY] = this.look?.lean ?? LEAN;
+    const offset = (near: number): [number, number] => [
+      -this.pan[0] * leanX * near - this.shake[0],
+      -this.pan[1] * leanY * near - this.shake[1],
+    ];
+    this.layers.move(offset);
+    this.figures.step(ms, offset);
   }
 }
 

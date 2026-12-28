@@ -202,6 +202,34 @@ button {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='none' stroke='%23e6dcc8' stroke-width='2.4'%3E%3Cpath d='M16 6v20M7 17l9 9 9-9'/%3E%3C/svg%3E");
 }
 
+/* What the player is trying to do now. One line in the corner, above the place of what happens. */
+.goal {
+  position: absolute;
+  left: calc(24 * var(--u));
+  top: calc(14 * var(--u));
+  max-width: calc(1300 * var(--u));
+  padding: 0.1em 0.8em;
+  overflow: hidden;
+  background: var(--veil);
+  border: 2px solid transparent;
+  border-radius: calc(8 * var(--u));
+  font-size: 0.8em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+html:not(.still) .goal.new {
+  animation: new-goal 1.6s ease-out;
+}
+
+@keyframes new-goal {
+  0%,
+  60% {
+    border-color: var(--glow);
+    color: var(--glow);
+  }
+}
+
 /* Text */
 
 .captions {
@@ -315,6 +343,15 @@ html:not(.still) .captions .more {
 .captions .options button {
   text-align: left;
   border: 1px solid rgb(230 220 200 / 25%);
+}
+
+/* An answer that has been given before. The mark is there for those who do not see the difference in colour. */
+.captions .options button.tried {
+  color: var(--dim);
+}
+
+.captions .options button.tried::before {
+  content: "\2713\00a0";
 }
 
 .captions .options button:hover {
@@ -555,6 +592,18 @@ details {
 .book .margin {
   padding: calc(70 * var(--u)) calc(40 * var(--u));
   border-left: 2px solid rgb(150 60 40 / 45%);
+}
+
+.book .goals {
+  padding-left: 1.2em;
+}
+
+.book .goals li {
+  margin: 0.25em 0;
+}
+
+.book .goals .done {
+  opacity: 0.6;
 }
 
 .book .help {

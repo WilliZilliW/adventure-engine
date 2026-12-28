@@ -6,8 +6,8 @@ import { createServer } from 'vite';
 import { openGame } from './browser.mjs';
 
 /**
- * Checks the engine in a real browser, in the test room and all at the same time. Starts a server of its own unless
- * it gets the address of one.
+ * Checks the engine in a real browser, in the test room and the test yard. Starts a server of its own unless it gets
+ * the address of one.
  *
  *     node tools/checks.mjs [folder for the pictures] [address of the test room]
  *
@@ -189,9 +189,12 @@ const checks = {
       let apart = Number.POSITIVE_INFINITY;
       for (let tries = 0; tries < 8 && apart > 330; tries++) {
         if (await open()) await game.press('Escape');
-        await game.click(x, y);
-        await game.sleep(between);
-        await game.click(x, y);
+        // On a slow computer the clicks alone take longer than that. Then they are sent without waiting in between.
+        if (tries < 4) {
+          await game.click(x, y);
+          await game.sleep(between);
+          await game.click(x, y);
+        } else await game.doubleClick(x, y);
         await game.sleep(500);
         apart = Math.round(await game.run('presses.at(-1) - presses.at(-2)'));
       }
@@ -280,6 +283,216 @@ const checks = {
   },
 };
 
+/** Where a figure is, and which way it looks. */
+const placeOf = (game, id) => game.run(`running.picture.figures.placeOf(${JSON.stringify(id)}) ?? null`);
+const near = (a, b, far = 8) => Math.hypot(a.x - b.x, a.y - b.y) < far;
+const standsAt = async (game, id, spot) => {
+  const place = await placeOf(game, id);
+  assert.ok(
+    place && near(place, spot),
+    `${id} is at ${JSON.stringify(place)}, not at ${JSON.stringify(spot)}`,
+  );
+  return place;
+};
+/** Writes down in every frame where the walker is and what is said. */
+const watchWalk = (game) =>
+  game.run(`window.steps = []; (function look() {
+    const { x, y } = running.picture.figures.placeOf('walker');
+    const line = document.querySelector('${line}');
+    steps.push({ x, y, walking: running.walking, text: line.hidden ? '' : line.querySelector('.text').textContent });
+    requestAnimationFrame(look);
+  })()`);
+/** Clicks something and does not wait. The hero has just set out when this is over. */
+const setOut = async (game, name) => {
+  await game.tap(`[data-id="${name}"]`);
+  assert.equal(await game.run('running.walking'), true, `nobody walks to the ${name}`);
+};
+
+/** What somebody who walks brings with it, in the test yard. */
+const yardChecks = {
+  async 'somebody walks to a thing before anything is said'(game) {
+    await watchWalk(game);
+    await game.spot('well');
+    assert.equal(await game.run(text), 'Deep. There is a bucket down there.');
+    const place = await standsAt(game, 'walker', { x: 420, y: 760 });
+    assert.equal(place.faces, 'left');
+    const steps = await game.run('steps');
+    assert.ok(steps.filter((s) => s.walking).length > 1, 'the walk was not seen');
+    assert.deepEqual(
+      steps.filter((s) => s.walking && s.text),
+      [],
+    );
+  },
+  async 'a second click is there at once'(game) {
+    await setOut(game, 'gate');
+    await game.tap('[data-id="gate"]');
+    assert.equal(await game.run('running.walking'), false);
+    await standsAt(game, 'walker', { x: 1700, y: 730 });
+    await game.until(`${text} === "Not while I stand here."`);
+  },
+  async 'a click on something else on the way changes the goal'(game) {
+    await watchWalk(game);
+    await setOut(game, 'gate');
+    await game.spot('well');
+    await standsAt(game, 'walker', { x: 420, y: 760 });
+    const said = new Set((await game.run('steps')).map((s) => s.text).filter(Boolean));
+    assert.deepEqual([...said], ['Deep. There is a bucket down there.']);
+  },
+  async 'a click on the ground walks there, around what is in the way'(game) {
+    await watchWalk(game);
+    const to = { x: 1400, y: 760 };
+    await game.click(to.x, to.y);
+    assert.equal(await game.run('running.walking'), true);
+    await game.until('!running.walking');
+    await standsAt(game, 'walker', to);
+    const steps = await game.run('steps');
+    assert.deepEqual(
+      steps.filter(({ x, y }) => x > 880 && x < 1040 && y > 780 && y < 860),
+      [],
+    );
+    // Whoever is further up is behind the pillar, and smaller.
+    const order = () =>
+      game.run(
+        `running.picture.figures.all.get('walker').box.depth - running.picture.layers.shown.get('pillar').image.depth`,
+      );
+    assert.ok((await order()) < 0);
+    const { scale } = await placeOf(game, 'walker');
+    await game.click(700, 980);
+    await game.until('!running.walking');
+    assert.ok((await order()) > 0);
+    assert.ok((await placeOf(game, 'walker')).scale > scale);
+    // Where there is no ground, a click does nothing.
+    await game.click(960, 100);
+    assert.equal(await game.run('running.walking'), false);
+  },
+  async 'things are used on each other, and the yard is left'(game) {
+    await game.tap('.item[data-id="string"]');
+    await game.point(...(await middleOf(game, '.item[data-id="nail"]')));
+    await game.until('document.querySelector(".cursor .label").textContent === "Use string on: bent nail"');
+    await game.tap('.item[data-id="nail"]');
+    await game.until(`!running.busy && ${text} === "A hook on a string."`);
+    assert.deepEqual((await game.state()).items, ['hook']);
+    await game.spot('hold:hook', 'gate');
+    assert.equal(await game.run(text), 'The hook has nothing to do with a gate.');
+    await game.spot('hold:hook', 'well');
+    await standsAt(game, 'keeper', { x: 640, y: 780 });
+    await standsAt(game, 'bucket', { x: 250, y: 462 });
+    await game.shot(`${folder}/yard-well.png`);
+    await game.spot('gate', 'stone');
+    assert.equal((await game.state()).flags.ended, true);
+    await game.shot(`${folder}/yard-field.png`);
+    await game.spot('field-gate');
+    // Somebody who comes back comes in where they went out.
+    await standsAt(game, 'walker', { x: 1700, y: 760 });
+  },
+  async 'somebody who climbs or jumps stays as large as before'(game) {
+    const { x, y, scale } = await placeOf(game, 'walker');
+    const glide = (to, how) =>
+      game.run(`(window.high = [], (function look() { high.push(running.picture.figures.placeOf('walker').y); requestAnimationFrame(look); })(),
+        running.picture.figures.glide('walker', ${JSON.stringify(to)}, ${JSON.stringify(how)}))`);
+    await glide({ x, y: y - 500 }, { ms: 400 });
+    assert.equal((await standsAt(game, 'walker', { x, y: y - 500 })).scale, scale);
+    await glide({ x: x + 200, y }, { ms: 600, rise: 200, scale: 0.4 });
+    assert.equal((await placeOf(game, 'walker')).scale, 0.4);
+    assert.ok(Math.min(...(await game.run('high'))) < y - 500, 'there was no arc');
+    // Back on the ground everything is as usual.
+    await game.spot('well');
+    assert.ok((await placeOf(game, 'walker')).scale > 0.7);
+  },
+  async 'faces change in a talk, and answers that have been tried are marked'(game) {
+    const mood = (id) => game.run(`running.picture.figures.all.get(${JSON.stringify(id)}).mood ?? ''`);
+    const tried = () =>
+      game.run(`[...document.querySelectorAll('.options .tried')].map((b) => b.textContent)`);
+    await game.spot('keeper');
+    assert.deepEqual([await mood('keeper'), await mood('walker')], ['cross', 'glad']);
+    assert.deepEqual(await tried(), []);
+    await game.shot(`${folder}/yard-talk.png`);
+    await game.say(1);
+    assert.equal(await mood('walker'), '');
+    await game.spot('keeper');
+    assert.deepEqual(await tried(), ['To know the time.']);
+    await game.shot(`${folder}/yard-tried.png`);
+  },
+  async 'a hotspot follows its figure'(game) {
+    const [x] = await middleOf(game, '[data-id="keeper"]');
+    assert.ok(Math.abs(x - 1500) < 12, `the hotspot is at ${x}`);
+    await game.run(`running.picture.figures.place('keeper', { x: 700, y: 900 })`);
+    await game.spot('well');
+    const [now] = await middleOf(game, '[data-id="keeper"]');
+    assert.ok(Math.abs(now - 700) < 12, `the hotspot stayed at ${now}`);
+  },
+  async 'goals stand in the corner and in the journal'(game) {
+    const goal = () => game.run(`document.querySelector('.goal').textContent`);
+    const list = () =>
+      game.run(
+        `[...document.querySelectorAll('.goals li')].map((l) => [l.firstChild.textContent, l.className === 'done'])`,
+      );
+    assert.equal(await goal(), 'Get out of the yard');
+    await game.press('j');
+    await game.until('!!document.querySelector(".journal-panel")');
+    assert.deepEqual(await list(), [
+      ['Get out of the yard', false],
+      ['Make a hook', false],
+      ['Get the bucket', false],
+    ]);
+    await game.shot(`${folder}/yard-journal.png`);
+    await game.press('Escape');
+    await game.until('!document.querySelector(".journal-panel")');
+    await game.spot('hold:string', 'hold:nail', 'hold:hook', 'well', 'gate');
+    assert.equal(await goal(), 'Sit down');
+    await game.press('j');
+    await game.until('!!document.querySelector(".journal-panel")');
+    assert.deepEqual(await list(), [
+      ['Get out of the yard', true],
+      ['Sit down', false],
+    ]);
+  },
+  async 'walking by keyboard alone'(game) {
+    await reach(game, 'Well');
+    await game.press('Enter');
+    await game.until(`!running.busy && ${text}.startsWith("Deep.")`);
+    await standsAt(game, 'walker', { x: 420, y: 760 });
+  },
+  async 'nobody slides about in a still picture'(game) {
+    await watchWalk(game);
+    await game.spot('gate');
+    await standsAt(game, 'walker', { x: 1700, y: 730 });
+    const places = new Set((await game.run('steps')).map((s) => Math.round(s.x)));
+    assert.deepEqual([...places], [500, 1700]);
+  },
+  async 'only the settings that the game has use for'(game) {
+    await game.press('Escape');
+    await game.until('!!document.querySelector(".settings-panel")');
+    const names = await game.run(
+      `[...document.querySelectorAll('.settings-panel :is(label, legend)')].map((l) => l.textContent)`,
+    );
+    assert.ok(
+      names.some((n) => n.startsWith('Text size')) && names.some((n) => n.startsWith('Still picture')),
+    );
+    assert.ok(!names.some((n) => /scares|Ambien|Plain/.test(n)), names.join());
+  },
+  async 'another look, and a reload, with everybody in their places'(game) {
+    await game.spot('well');
+    await game.press('l');
+    await game.until('document.querySelector(".stage").dataset.look === "yard-1" && !running.busy');
+    await standsAt(game, 'walker', { x: 420, y: 760 });
+    await game.shot(`${folder}/yard-other-look.png`);
+    await resume(game);
+    await game.until('!!running.picture.figures.placeOf("keeper")');
+    await standsAt(game, 'keeper', { x: 1500, y: 780 });
+  },
+  async 'the yard in a small window with the largest text'(game) {
+    assert.deepEqual(
+      (await targetSizes(game)).filter(([, size]) => size < 43.5),
+      [],
+    );
+    await game.spot('keeper');
+    assert.ok(await inWindow(game, '.goal, .line, .options button, .hud-button'), 'something is outside');
+    await game.shot(`${folder}/yard-small.png`);
+  },
+};
+Object.assign(checks, yardChecks);
+
 const settings = (values) => ({ 'test-room.settings': values });
 /** The guard has been paid and the door can be opened. */
 const paid = {
@@ -307,6 +520,12 @@ const windows = {
   'hurried clicks skip no text': { stored: paid },
   'what happens does not look like a reply': { stored: paid },
   'a small window with the largest text': { width: 1024, height: 576, stored: settings({ textSize: 1.5 }) },
+  'nobody slides about in a still picture': { stored: { 'test-yard.settings': { stillCamera: true } } },
+  'the yard in a small window with the largest text': {
+    width: 1024,
+    height: 576,
+    stored: { 'test-yard.settings': { textSize: 1.5 } },
+  },
 };
 
 const server = process.argv[3]
@@ -314,27 +533,37 @@ const server = process.argv[3]
   : await createServer({ root, logLevel: 'error', server: { port: 0 } });
 await server?.listen();
 const url = process.argv[3] ?? new URL('tests/room/index.html', server.resolvedUrls.local[0]).href;
+const yardUrl = new URL('yard.html', url).href;
 
 const words = process.env.CHECKS?.split(',') ?? [''];
 const wanted = Object.entries(checks).filter(([name]) => words.some((w) => name.includes(w)));
-const results = await Promise.all(
-  wanted.map(async ([name, check], i) => {
-    const game = await openGame(url, windows[name] ?? {});
-    try {
-      await game.until('!!document.querySelector(".title-screen .main:not(:disabled)")');
-      await game.begin();
-      await game.settle();
-      await check(game);
-      assert.deepEqual(game.problems, []);
-      return `ok      ${name}`;
-    } catch (error) {
-      await game.shot(`${folder}/engine-failed-${i}.png`).catch(() => {});
-      process.exitCode = 1;
-      return `FAILED  ${name}\n${error.stack}\n${game.heard.slice(-5).join('\n')}`;
-    } finally {
-      await game.close();
-    }
-  }),
-);
+/** All at the same time, unless `AT_ONCE` says how many. A computer without a graphics card needs a small number. */
+const atOnce = Math.max(Number(process.env.AT_ONCE) || wanted.length, 1);
+const results = [];
+let next = 0;
+const worker = async () => {
+  while (next < wanted.length) {
+    const i = next++;
+    results[i] = await runCheck(wanted[i], i);
+  }
+};
+const runCheck = async ([name, check], i) => {
+  const game = await openGame(name in yardChecks ? yardUrl : url, windows[name] ?? {});
+  try {
+    await game.until('!!document.querySelector(".title-screen .main:not(:disabled)")');
+    await game.begin();
+    await game.settle();
+    await check(game);
+    assert.deepEqual(game.problems, []);
+    return `ok      ${name}`;
+  } catch (error) {
+    await game.shot(`${folder}/engine-failed-${i}.png`).catch(() => {});
+    process.exitCode = 1;
+    return `FAILED  ${name}\n${error.stack}\n${game.heard.slice(-5).join('\n')}`;
+  } finally {
+    await game.close();
+  }
+};
+await Promise.all(Array.from({ length: Math.min(atOnce, wanted.length) }, worker));
 await server?.close();
 console.log(results.join('\n'));

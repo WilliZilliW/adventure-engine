@@ -54,6 +54,18 @@ export function talkOptions<F extends Flags>(
   return (node?.options ?? []).filter((o) => o.when === undefined || o.when(state));
 }
 
+/** For every option of the open conversation, whether the player has chosen it before. */
+export function triedOptions<F extends Flags>(def: GameDef<F>, state: Readonly<GameState<F>>): boolean[] {
+  const { talk } = state;
+  if (!def.marksTried || !talk) return [];
+  return talkOptions(def, state).map(
+    (option) => (state.counts[triedKey(talk, optionIndex(def, talk, option))] ?? 0) > 0,
+  );
+}
+
+const triedKey = (talk: { id: string; node: string }, option: number): string =>
+  `tried:${talk.id}/${talk.node}/${option}`;
+
 /** Every action the player could take now. */
 export function possibleActions<F extends Flags>(def: GameDef<F>, state: Readonly<GameState<F>>): Action[] {
   if (state.talk) {
@@ -65,6 +77,9 @@ export function possibleActions<F extends Flags>(def: GameDef<F>, state: Readonl
     ...state.items.flatMap((item) => [
       { type: 'look', item } as Action,
       ...spots.map((h): Action => ({ type: 'use', item, hotspot: h.id })),
+      ...(def.combineAnything ? state.items : [])
+        .filter((on) => on !== item)
+        .map((on): Action => ({ type: 'combine', item, on })),
     ]),
     ...Object.entries(def.actions ?? {})
       .filter(([, a]) => a.when === undefined || a.when(state))
@@ -100,6 +115,16 @@ function act<F extends Flags>(def: GameDef<F>, turn: Turn<F>, action: Action): v
       else def.useAnything(turn, action.item, hotspot);
       return;
     }
+    case 'combine': {
+      const { item, on } = action;
+      const [held, other] = [findItem(def, state, item), findItem(def, state, on)];
+      const blocked = held.blocked?.(state) ?? other.blocked?.(state);
+      if (!def.combineAnything || item === on) throw new Error(`Cannot be combined: ${item}, ${on}`);
+      const reply = blocked ?? other.use?.[item] ?? held.use?.[on];
+      if (reply) reply(turn);
+      else def.combineAnything(turn, item, on);
+      return;
+    }
     case 'look': {
       const item = findItem(def, state, action.item);
       (item.blocked?.(state) ?? item.look)(turn);
@@ -117,12 +142,21 @@ function act<F extends Flags>(def: GameDef<F>, turn: Turn<F>, action: Action): v
       const option = talkOptions(def, state)[action.option];
       const talk = state.talk;
       if (!option || !talk) throw new Error(`No such option: ${action.option}`);
+      if (def.marksTried) (turn as TurnRunner<F>).remember(triedKey(talk, optionIndex(def, talk, option)));
       choose(def, turn as TurnRunner<F>, talk.id, option);
       return;
     }
     case 'hint':
       return;
   }
+}
+
+function optionIndex<F extends Flags>(
+  def: GameDef<F>,
+  talk: { id: string; node: string },
+  option: TalkOption<F>,
+): number {
+  return (def.talks?.[talk.id]?.nodes[talk.node]?.options ?? []).indexOf(option);
 }
 
 function choose<F extends Flags>(
@@ -245,6 +279,11 @@ class TurnRunner<F extends Flags> implements Turn<F> {
     const reply = replies[Math.min(count, replies.length - 1)];
     this.current.counts[id] = count + 1;
     if (reply !== undefined) this.say(...(Array.isArray(reply) ? reply : [reply]));
+  }
+
+  /** Counts something that no rule depends on. */
+  remember(key: string): void {
+    this.current.counts[key] = (this.current.counts[key] ?? 0) + 1;
   }
 
   cue(name: string): void {

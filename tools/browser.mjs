@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -10,7 +10,28 @@ import { join } from 'node:path';
  * The page has to put what `play` returns into `window.running`. `stored` is written into the storage of the page
  * before the game starts, so that a test can begin with settings or in the middle of a game.
  */
-const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const PLACES = {
+  darwin: ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'],
+  win32: ['C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe'],
+  linux: [
+    '/usr/bin/google-chrome',
+    '/usr/bin/chromium',
+    '/usr/bin/chromium-browser',
+    '/opt/pw-browsers/chromium',
+  ],
+}[process.platform];
+const CHROME =
+  process.env.CHROME ?? PLACES?.find((place) => existsSync(place)) ?? PLACES?.[0] ?? 'google-chrome';
+/** Chrome refuses to start for the root user of a container otherwise. */
+const ROOT = process.platform === 'linux' && process.getuid?.() === 0 ? ['--no-sandbox'] : [];
+/** Lets a computer without a graphics card draw with its processor. Others have no use for it. */
+const SOFTWARE = process.platform === 'linux' ? ['--enable-unsafe-swiftshader'] : [];
+
+/**
+ * A computer without a graphics card draws a game many times slower. `SLOW=5` makes every wait five times as long. It
+ * changes only how long is waited, never what is checked.
+ */
+const SLOW = Math.max(Number(process.env.SLOW) || 1, 1);
 
 const KEYS = { Enter: 13, Escape: 27, Tab: 9, h: 72, j: 74, l: 76 };
 
@@ -29,6 +50,8 @@ export async function openGame(url, { width = 1920, height = 1080, stored = {} }
       '--disable-sync',
       '--mute-audio',
       '--hide-scrollbars',
+      ...ROOT,
+      ...SOFTWARE,
       'about:blank',
     ],
     { stdio: ['ignore', 'ignore', 'pipe'] },
@@ -95,7 +118,7 @@ export async function openGame(url, { width = 1920, height = 1080, stored = {} }
   };
   const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
   const until = async (expression, ms = 20_000) => {
-    const end = Date.now() + ms;
+    const end = Date.now() + ms * SLOW;
     while (!(await run(expression))) {
       if (Date.now() > end) throw new Error(`Waited too long for: ${expression}`);
       await sleep(40);
@@ -109,6 +132,13 @@ export async function openGame(url, { width = 1920, height = 1080, stored = {} }
       button: type === 'mouseMoved' ? 'none' : 'left',
       clickCount: 1,
     });
+  /** Two clicks as close together as the browser can take them. */
+  const doubleClick = async (x, y) => {
+    await mouse('mouseMoved', x, y);
+    await Promise.all(
+      ['mousePressed', 'mouseReleased', 'mousePressed', 'mouseReleased'].map((t) => mouse(t, x, y)),
+    );
+  };
   const click = async (x, y) => {
     await mouse('mouseMoved', x, y);
     await mouse('mousePressed', x, y);
@@ -133,15 +163,16 @@ export async function openGame(url, { width = 1920, height = 1080, stored = {} }
     sleep,
     until,
     click,
+    doubleClick,
     point: (x, y) => mouse('mouseMoved', x, y),
     problems,
     heard,
     state: async () => JSON.parse(await run('JSON.stringify(window.running.state)')),
     /** Moves the text on until the player is in charge again. */
     async settle(ms = 25_000) {
-      const end = Date.now() + ms;
+      const end = Date.now() + ms * SLOW;
       while (await listen()) {
-        if (Date.now() > end) throw new Error(`Still busy after ${ms} ms: ${lastLine}`);
+        if (Date.now() > end) throw new Error(`Still busy after ${ms * SLOW} ms: ${lastLine}`);
         // The click moves a text on. Beside a panel that has just opened it would close the panel.
         if (!(await run('!!window.running?.panels.open'))) await click(width / 2, 8);
         await sleep(40);
@@ -243,13 +274,22 @@ export async function openGame(url, { width = 1920, height = 1080, stored = {} }
       await until('!document.querySelector(".title-screen")');
     },
     async close() {
-      socket.close();
       const gone = new Promise((done) => chrome.once('exit', done));
-      chrome.kill();
+      // Asked to close, the browser takes its helpers with it. Killed, it may leave them running.
+      sessionId = undefined;
+      send('Browser.close').catch(() => {});
+      const late = setTimeout(() => chrome.kill('SIGKILL'), 5000 * SLOW);
       await gone;
+      clearTimeout(late);
+      socket.close();
       // A helper of the browser may outlive it and would keep this program waiting.
       chrome.stderr.destroy();
-      rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+      try {
+        rmSync(profile, { recursive: true, force: true, maxRetries: 20, retryDelay: 200 });
+      } catch (error) {
+        // A folder that is left behind must not hide the results of a check.
+        console.warn(`The profile was not removed: ${error.message}`);
+      }
     },
   };
 

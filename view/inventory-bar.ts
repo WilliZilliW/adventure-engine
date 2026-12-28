@@ -35,6 +35,8 @@ export class InventoryBar {
     private readonly events: {
       hold: (item: CarriedItem | undefined) => void;
       look: (id: string) => void;
+      /** One thing used on another. Without this a click on another thing takes it in the hand instead. */
+      combine?: (item: string, on: string) => void;
       point: (label: string | undefined) => void;
     },
   ) {}
@@ -51,8 +53,7 @@ export class InventoryBar {
           'aria-label': item.name,
           'aria-pressed': String(this.held?.id === item.id),
           click: () => this.pick(item),
-          pointerenter: () =>
-            this.events.point(this.held?.id === item.id ? `Look at ${item.name}` : item.name),
+          pointerenter: () => this.events.point(this.labelFor(item)),
           pointerleave: () => this.events.point(undefined),
         },
         el('img', { src: item.icon, alt: '', draggable: 'false' }),
@@ -72,8 +73,17 @@ export class InventoryBar {
     this.events.hold(item);
   }
 
+  private labelFor(item: CarriedItem): string {
+    if (this.held?.id === item.id) return `Look at ${item.name}`;
+    return this.held && this.events.combine ? `Use ${this.held.name} on: ${item.name}` : item.name;
+  }
+
   private pick(item: CarriedItem): void {
-    if (item.blocked || this.held?.id === item.id) {
+    const { held } = this;
+    if (held && held.id !== item.id && this.events.combine) {
+      this.hold(undefined);
+      this.events.combine(held.id, item.id);
+    } else if (item.blocked || this.held?.id === item.id) {
       this.hold(undefined);
       this.events.look(item.id);
     } else {
