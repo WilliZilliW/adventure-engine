@@ -12,6 +12,8 @@ Everything in the game that was not made for it, and everything that a machine h
 | What | From where | Whose, and when | Licence | What was changed |
 | ---- | ---------- | --------------- | ------- | ---------------- |
 
+Recordings are not in this table: `npm run sounds` writes theirs into `art/recordings/SOURCES.md`.
+
 ## Programs
 
 - [Phaser](https://phaser.io), MIT

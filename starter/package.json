@@ -15,6 +15,7 @@
     "playtest": "node src/engine/tools/playthrough.mjs src/game/game.ts screenshots",
     "art": "node src/engine/tools/art.mjs",
     "sounds": "node src/engine/tools/sound.mjs",
+    "find-sound": "node src/engine/tools/find-sound.mjs",
     "try": "node src/engine/tools/try.mjs src/game/game.ts",
     "played": "node src/engine/tools/record.mjs src/game/game.ts",
     "publish-pages": "node src/engine/tools/publish.mjs"

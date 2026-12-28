@@ -58,6 +58,12 @@ export interface SheetPlan {
 export interface FilmPlan extends FilmOf {
   /** Who it is: age, build, hair, clothes from head to foot. The same words for every sheet. */
   words: string;
+  /**
+   * What must be the same in every position, one by one, with its number, its place and its colour: `three brass buttons
+   * down the front of the jacket`. Whoever paints is asked to take care of each. All of them have to be in the drawing too:
+   * what is only told comes out differently every time.
+   */
+  details?: string[];
   /** On how many sheets. As few as it takes to be sharp on the screen without this. */
   sheets?: number;
   seed?: number;
@@ -214,7 +220,11 @@ export function jobsOf(
       });
   const still =
     'Keep every position, the direction in which each one looks, the size and the place exactly as they are. There are no more figures than in the drawing. The background stays one even colour, clean and empty: no ground, no shadow at their feet, no spots, no letters.';
-  for (const [name, { words, seed = 4 }] of Object.entries(plan.films ?? {})) {
+  for (const [name, { words, details = [], seed = 4 }] of Object.entries(plan.films ?? {})) {
+    const care =
+      details.length > 0
+        ? ` Take great care of the details. Each of these is there wherever that side of the figure is seen, and always looks the same: ${details.join('; ')}.`
+        : '';
     const film = (one: string, prompt: string) =>
       jobs.push({
         out: `paintings/film-${one}.webp`,
@@ -227,13 +237,12 @@ export function jobsOf(
     const first = looks[name] ?? [];
     film(
       `${name}-look`,
-      `Repaint these simple dolls as ${plan.style}${even}. One and the same figure is seen ${count[first.length] ?? first.length} times: ${first.map(viewOf).join(', then ')}. Every one of them has exactly the same clothes, with the same pockets, buttons, seams and colours, and the same hair, face and shoes. ${words} Give the simple shapes real anatomy, hands, folds of cloth and hair.`,
+      `Repaint these simple dolls as ${plan.style}${even}. One and the same figure is seen ${count[first.length] ?? first.length} times: ${first.map(viewOf).join(', then ')}. Every one of them has exactly the same clothes, with the same pockets, buttons, seams and colours, and the same hair, face and shoes. ${words}${care} Give the simple shapes real anatomy, hands, folds of cloth and hair.`,
     );
-    // What it looks like is in the picture. The words of the plan would only pull it away from there.
     for (const one of films[name] ?? [])
       film(
         one,
-        `Repaint this as ${plan.style}${even}. One and the same figure is seen in several positions, like the pictures of a film. It has been put together from cut pieces, so some edges are rough and the joints do not fit. Paint it whole in every position: natural shoulders, elbows, hips and knees, sleeves and legs of cloth with clean outlines and folds that go on from one piece to the next, and hands with five fingers. In every position it is exactly the same one, with the same face, the same hair, the same clothes with every pocket, button, collar and cuff where it is now, the same shoes and the same colours.`,
+        `One and the same figure is seen in several positions, like the pictures of a film. The first one is finished, and the others are only simple flat dolls. Paint every doll as well, as ${plan.style}${even}, with real anatomy, hands, folds of cloth and hair, so that it is exactly the same one as the finished one: the same face, hair, clothes, shoes and colours. Every pocket, button, collar and cuff that is drawn on a doll is painted there, in the same place and of the same size, and there are no others. ${words}${care}`,
       );
     for (const { name: one, face } of heads[name] ?? [])
       jobs.push({

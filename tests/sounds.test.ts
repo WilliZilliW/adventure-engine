@@ -1,7 +1,16 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { LOUD, madeOf, soundJobs, soundsOf } from '../core/sound-plan';
+import {
+  bigSoundBank,
+  fileOf,
+  licenceProblem,
+  mayFetch,
+  momentsIn,
+  soundCredits,
+  trimmed,
+} from '../core/recordings';
+import { LOUD, madeBar, madeOf, recordingsIn, type SoundJob, soundJobs, soundsOf } from '../core/sound-plan';
 import { ALWAYS, ONCE, type OnceName, ready, step } from '../core/sounds';
 import {
   band,
@@ -176,7 +185,9 @@ describe('the plan', () => {
     expect(of('dance')?.bus).toBe('music');
     expect(['foot-1', 'foot-2', 'foot-3'].every(of)).toBe(true);
     expect(new Set(jobs.map(({ name }) => name)).size).toBe(jobs.length);
-    expect(Object.values(plan.music ?? {}).flatMap(tuneProblems)).toEqual([]);
+    expect(Object.values(plan.music ?? {}).flatMap((one) => ('is' in one ? [] : tuneProblems(one)))).toEqual(
+      [],
+    );
   });
 
   it('makes only what has changed', () => {
@@ -205,6 +216,120 @@ describe('the plan', () => {
         bar: undefined,
       },
     });
+  });
+});
+
+describe('recordings', () => {
+  const door = bigSoundBank(302, 'Creaking Door #1');
+  const birds = {
+    page: 'https://example.org/birds',
+    title: 'Birds in May',
+    by: 'Ann',
+    licence: 'CC BY 4.0',
+    file: 'https://example.org/files/Birds%20in%20May.ogg',
+  };
+  /** Silence, a loud moment, silence, and a second one. */
+  const twoKnocks = (): Stereo => {
+    const wave = new Float64Array(4 * RATE);
+    for (const at of [1, 2.5]) for (let i = 0; i < 0.2 * RATE; i++) wave[at * RATE + i] = Math.sin(i / 9);
+    return [wave, wave.slice()];
+  };
+
+  it('need a licence that lets a game be sold and changed', () => {
+    const of = (licence: string) => licenceProblem({ ...birds, licence });
+    for (const fine of ['CC0', 'public domain', 'Public Domain', 'CC BY 3.0'])
+      expect(of(fine)).toBeUndefined();
+    for (const not of ['CC BY-NC 4.0', 'CC BY-ND 4.0', 'CC BY-SA 4.0', 'free', 'royalty free', ''])
+      expect(of(not), not).toBeTruthy();
+    expect(licenceProblem({ ...birds, by: '' })).toMatch(/maker/);
+    expect(licenceProblem({ ...birds, page: '' })).toMatch(/page/);
+    expect(licenceProblem(door)).toBeUndefined();
+  });
+
+  it('are left alone by tools where the library asks for that', () => {
+    expect(mayFetch(birds.file)).toBe(true);
+    expect(mayFetch(door.file)).toBe(false);
+    expect(mayFetch('https://bigsoundbank.com/UPLOAD/mp3/0302.mp3')).toBe(false);
+    expect(mayFetch('https://www.opengameart.org/x.ogg')).toBe(false);
+  });
+
+  it('are found by how their name begins', () => {
+    expect(fileOf(door, ['03021.mp3', '0302.wav'])).toBe('0302.wav');
+    expect(fileOf(door, ['0302-creaking-door.mp3'])).toBe('0302-creaking-door.mp3');
+    expect(fileOf(door, ['03021.mp3'])).toBeUndefined();
+    expect(fileOf(birds, ['Birds in May.ogg'])).toBe('Birds in May.ogg');
+  });
+
+  it('lose the silence round them, or give what is cut out of them', () => {
+    const seconds = ([left]: Stereo) => left.length / RATE;
+    expect(seconds(trimmed(twoKnocks(), {}))).toBeCloseTo(1.735, 2);
+    const cuts: [number, number][] = [
+      [1, 1.2],
+      [2.4, 2.8],
+    ];
+    expect(seconds(trimmed(twoKnocks(), { cuts }, 1))).toBeCloseTo(0.4, 3);
+    const [first] = trimmed(twoKnocks(), { cuts }, 0);
+    expect(first[0]).toBe(0);
+    expect(Math.abs(first.at(-1) as number)).toBeLessThan(0.001);
+    expect(seconds(trimmed(twoKnocks(), { cuts: [[0, 4]], overlap: 1 }))).toBeCloseTo(3, 3);
+    expect(() => trimmed(twoKnocks(), { cuts: [[5, 6]] })).toThrow(/nothing from 5/);
+    expect(() => trimmed([new Float64Array(99), new Float64Array(99)], {})).toThrow(/silent/);
+  });
+
+  it('are heard where something happens, and not where the room only hisses', () => {
+    const by = chance(3);
+    const [left, right] = twoKnocks();
+    const hissing: Stereo = [left.map((x) => x + by.between(-0.01, 0.01)), right];
+    const near = momentsIn(hissing).flat();
+    expect(near).toHaveLength(4);
+    for (const [i, at] of [1, 1.2, 2.5, 2.7].entries()) expect(near[i]).toBeCloseTo(at, 1);
+    // Rain is loud all the time, and nothing of it is silence.
+    const rain = Float64Array.from({ length: RATE }, () => by.between(-0.5, 0.5));
+    expect(momentsIn([rain, rain])).toEqual([[0, 1]]);
+  });
+
+  it('take the place of a draft when somebody has fetched them', () => {
+    const plan = {
+      out: '',
+      made: '',
+      sounds: {
+        door: { is: door, draft: 'door opens' as const },
+        steps: {
+          is: door,
+          draft: 'steps' as const,
+          cuts: [[0, 1] as [number, number], [1, 2] as [number, number]],
+        },
+        street: { is: birds, overlap: 2 },
+      },
+      music: { morning: { is: birds, beat: 120, bar: 3 } },
+    };
+    const names = (jobs: ReturnType<typeof soundJobs>) =>
+      jobs.map((job) => `${job.name} ${job.bus} ${'from' in job ? 'recorded' : 'calculated'}`);
+    expect(names(soundJobs(plan, () => false))).toEqual([
+      'door effects calculated',
+      'steps-1 effects calculated',
+      'steps-2 effects calculated',
+    ]);
+    const jobs = soundJobs(plan);
+    expect(names(jobs)).toEqual([
+      'door effects recorded',
+      'steps-1 effects recorded',
+      'steps-2 effects recorded',
+      'street ambience recorded',
+      'morning music recorded',
+    ]);
+    expect(madeBar(jobs[4] as SoundJob)).toBe(1.5);
+    // The draft is made again as soon as there is a recording.
+    expect(madeOf(jobs[0] as SoundJob)).not.toBe(madeOf(soundJobs(plan, () => false)[0] as SoundJob));
+    expect(recordingsIn(plan).map(([name]) => name)).toEqual(['door', 'steps', 'street', 'morning']);
+  });
+
+  it('name those first who have to be named, and everybody once', () => {
+    const made = { a: { from: door }, b: { from: birds }, c: { from: door }, d: {} };
+    expect(soundCredits(made)).toEqual([
+      '“Birds in May” by Ann, CC BY 4.0, shortened',
+      'Joseph Sardin, BigSoundBank.com',
+    ]);
   });
 });
 

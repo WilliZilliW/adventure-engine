@@ -685,14 +685,13 @@ const paintOver = `(async (made) => {
     const canvas = document.createElement('canvas');
     [canvas.width, canvas.height] = [image.width, image.height];
     const ctx = canvas.getContext('2d');
-    // Somebody who is put together from a painting keeps the colours of it.
-    ctx.filter = kind === 'film' && one !== 'ann-look' ? 'blur(1px)' : 'hue-rotate(25deg) blur(1px)';
+    ctx.filter = 'hue-rotate(25deg) blur(1px)';
     ctx.drawImage(image, 0, 0);
     ctx.filter = 'none';
     // A dark thing that nobody asked for.
     if (kind === 'place') ctx.fillRect(1000, 60, 120, 160);
-    // A detail that is only in the painting, and has to be found again in every other position.
-    if (one === 'ann-look')
+    // A detail that is only in the paintings, and has to be the same in every position.
+    if (kind === 'film' && one !== 'ann-face')
       for (const [x, y] of await pointsOn('ann', one, 'body', 34, -92)) {
         ctx.fillStyle = '#f0e020';
         ctx.fillRect(x - 11, y - 11, 22, 22);
@@ -836,8 +835,8 @@ const artChecks = {
     for (const [r, g, b] of await game.run('colours'))
       assert.ok(r > 130 && g > 170 && b < 110, `the yellow pocket is ${[r, g, b]} in one of the positions`);
     const told = JSON.parse(await game.run('made.notes'));
-    assert.match(told.join('; '), /walk-2: something is gone from body/);
-    assert.match(told.join('; '), /walk-3: something is new on near-shin/);
+    assert.match(told.join('; '), /ann walk-2: the others have something that is not on body here/);
+    assert.match(told.join('; '), /ann walk-3: something is on near-shin that the others do not have/);
     assert.equal(told.length, 2, told.join('; '));
     await look();
   },
@@ -951,6 +950,22 @@ const starterChecks = {
       return [...source.getContext('2d').getImageData(source.width / 2, source.height / 2, 1, 1).data]; })()`);
     assert.ok(blue[2] > 150 && blue[0] < 60, `the coat is ${blue}`);
     await game.shot(`${folder}/joined.png`);
+  },
+  async 'what somebody wears is seen on a figure that the engine has drawn'(game) {
+    await game.until('running.drafts.has("figure baker")');
+    const worn = () => game.run('[...document.querySelectorAll(".hotspots .part")].map((e) => e.dataset.id)');
+    assert.deepEqual(await worn(), []);
+    await game.run(`(async () => {
+      const { game: def } = await import('/starter/src/game/game.ts');
+      def.hotspots.push({ id: 'scarf', view: 'square', on: 'baker', label: 'Scarf', kind: 'look',
+        when: (s) => s.had.includes('horseshoe'), area: { x: -50, y: -270, w: 100, h: 60 }, click: (turn) => turn.say('Red.') });
+    })()`);
+    await game.tap('[data-id="horseshoe"]');
+    await game.until('running.state.items.includes("horseshoe") && !running.busy');
+    assert.deepEqual(await worn(), ['scarf']);
+    const stroke = 'getComputedStyle(document.querySelector("[data-id=scarf]")).stroke';
+    assert.notEqual(await game.run(stroke), 'rgba(0, 0, 0, 0)', 'the scarf is not seen');
+    await game.shot(`${folder}/worn.png`);
   },
 };
 

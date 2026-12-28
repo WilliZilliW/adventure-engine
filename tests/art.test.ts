@@ -319,4 +319,23 @@ describe('what is asked of whoever paints', () => {
       ]),
     ]);
   });
+
+  it('names every detail that has to stay the same, in every picture of the whole figure', () => {
+    const ask = (details?: string[]) =>
+      jobsOf(
+        {
+          folder: 'art/ink',
+          out: 'out',
+          cut: 'cut.json',
+          style: 'an ink drawing',
+          films: { ann: { words: 'Ann.', ...(details && { details }) } },
+        },
+        { films: { ann: ['ann-1', 'ann-2'] } },
+      ).map(({ prompt }) => prompt);
+    const all = ask(['three brass buttons', 'no pocket on the chest']);
+    expect(all).toHaveLength(3);
+    for (const one of all) expect(one).toMatch(/details.*: three brass buttons; no pocket on the chest\./);
+    // Whoever has nothing to say about them says nothing.
+    for (const one of ask()) expect(one).not.toMatch(/details/);
+  });
 });

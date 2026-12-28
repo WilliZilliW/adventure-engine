@@ -276,7 +276,7 @@ For each figure: first one picture of it from all sides, then its parts or its p
 
 ## 11. Sound
 
-A place has a sound of its own, everything that is done makes one, and music comes where the story turns. Where they come from, how `npm run sounds` calculates them, how a tune is written and how loud everything is to be is in [sound.md](sound.md). Nobody but a person can tell whether a sound is good, so the maker listens to all of them on the page `art/sounds.html`. Every sound that means something has words (A3). Try the game once with the sound off, and once with your eyes shut.
+A place has a sound of its own, everything that is done makes one, and music comes where the story turns. They are recordings out of free libraries: `npm run find-sound` looks for them, and `npm run sounds` cuts them and writes down where they are from. Some libraries let only a person download, so give the maker the whole list at once. Until then a calculated draft is heard. All of that, what a licence has to allow and how loud everything is to be is in [sound.md](sound.md). Nobody but a person can tell whether a sound is good, so the maker listens to all of them on the page `art/sounds.html`. Every sound that means something has words (A3). Try the game once with the sound off, and once with your eyes shut.
 
 ## 12. People play it
 
@@ -295,6 +295,7 @@ Nobody can say how many people a session of Claude replaces, but it is not five.
 Show the maker the finished game and this list:
 
 - [ ] Rights and `CREDITS.md`: every text, picture, sound and font, with its licence
+- [ ] No sound is only a calculated draft: `npm run sounds` names them
 - [ ] The name of the game is not somebody else's
 - [ ] No file with the text of the book, nothing of `docs/`, names of people or paths of a computer in the finished files. Words that must not be there: `publish.never` in `package.json`
 - [ ] What was made with AI is told where the shop asks for it. [Steam](https://partner.steamgames.com/doc/gettingstarted/contentsurvey) asks for what the player sees and hears, and itch.io has a field for it

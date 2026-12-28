@@ -52,12 +52,16 @@ export const plan: ArtPlan = {
 
 ### Somebody stays the same
 
-Whoever paints a figure thirty times paints thirty people: a pocket goes, a button comes, the nose grows (V1). So nothing about a figure is painted more than once if it can be helped:
+Every position is painted as a whole picture of its own. That gives natural shoulders, folds and hands. But whoever paints a figure thirty times paints thirty people: a pocket goes, a button comes, the nose grows (V1). This is what holds them together:
 
-- The first sheet shows the figure from all sides, and once more in the position in which most is seen of what is hidden at rest, such as the coat behind the arm. **This one sheet decides how somebody looks.** Look at it for a long time, and paint it again until it is right.
-- For all other positions the tool cuts the figure out of that sheet, part by part, and puts it together again like a puppet. Every part comes from the position in which most of it is seen. The painter only has to paint over the joints, and finds every pocket and every lock of hair in its place. Look at `sources/film-….png`: what is wrong there is painted too.
-- Every face is painted from the same finished head, and the words ask for nothing but another expression. Of what comes back only the brows, the eyes, the mouth and the skin round them are taken. The hair, the nose, the ears and the outline are those of the calm one in every mood.
-- `cut` then goes through every position part by part, from the hair to the shoes, and compares it with the first sheet. What has gone and what is new is told, and stands with a frame round it in `look/same-….png`. **A position with a changed detail is painted again**, with another `seed`, or is mended by hand.
+- **The drawing shows every detail.** Whatever is not drawn is invented anew each time. So the body in `figures` is not only a coat and a head: it has each button, each pocket with its flap, the collar, the cuffs, the ears, the parting of the hair and the patch on the knee, in clear colours with a dark line round them. Each hangs on its part, so it is in the right place in every position by itself. Give `dressed` a function of your own that draws what `plain` draws and the details over it.
+- **`details` of the film names them one by one**, with number, place and colour: `three brass buttons down the front of the jacket`. What must not be there belongs in it as well: `no pocket on the chest`.
+- **The first sheet decides how somebody looks**: from the side, from the front and from behind. Look at it for a long time, and paint it again until it is right. The figure from it stands on every further sheet, finished, beside the ones that are to be painted.
+- **Only a few figures come on a sheet**, as large as they go. What is only a few pixels large is painted as it comes.
+- **Every face is painted from the same finished head**, and the words ask for nothing but another expression. Of what comes back only the brows, the eyes, the mouth and the skin round them are taken. The hair, the nose, the ears and the outline are those of the calm one in every mood.
+- **`cut` compares.** It turns each part of each position upright and lays the same part of all positions side by side in `look/same-….png`. Where one has lost what the others have there is a red frame, and a yellow one where only that one has something. **A position with a changed detail is painted again**: delete its sheet in `paintings/`, and give it another `seed`, or mend it by hand.
+
+Two other ways were tried and turned down. A figure cut out of its first painting and put together in every other position keeps its details, but looks like a paper doll with broken joints, also when somebody paints over it. And a painting can not be cut into parts afterwards: what an arm hides is not there.
 
 ### 2. Draw, paint, cut
 
@@ -69,7 +73,7 @@ python src/engine/tools/art/paint.py <the model> art/gouache
 npm run art -- cut       # cuts everything out and compares it with the plan
 ```
 
-There are two rounds because a painter paints best what is beside something finished. The things of a place are drawn into its painting. Somebody who is painted whole is painted first from all sides, and is put together from that painting for every further sheet. A second picture given beside the first one, "it should look like this", does not work: the model puts both into the same picture.
+There are two rounds because a painter paints best what is beside something finished. The things of a place are drawn into its painting. Somebody who is painted whole is painted first from all sides, and stands finished on every further sheet. A second picture given beside the first one, "it should look like this", does not work: the model puts both into the same picture.
 
 `paint.py` tells at its top which model it needs and how to get it. Any other painter will do, also a person: a painting of the same shape as `sources/<name>.png` goes into `paintings/<name>.webp`.
 
@@ -81,7 +85,7 @@ There are two rounds because a painter paints best what is beside something fini
 
 - `look/place-….png` has the drawing and the painting side by side, with frames where the painting has something else. Is there something that nobody asked for? A painter likes to add an animal, a door or a second moon, and the player will click on it. Below are the same in grey and out of focus: is it still clear what matters?
 - `look/film-….png` has the person in many positions and moods. Is it the same person in all of them? Are there two hands with five fingers? Can the moods be told apart in this size?
-- `look/same-….png` has every position beside the figure that was put together from the first sheet. Red frames are round what is gone, yellow ones round what is new. The tool sees large things better than small ones: go through it yourself from the hair to the shoes, one part at a time.
+- `look/same-….png` has one part in a row, upright, out of every position. Red frames are round what one of them has lost, yellow ones round what only that one has. The tool sees large things better than small ones: go through it yourself from the hair to the shoes, one row at a time, and count the buttons.
 - `look/faces-….png` has every face on its body, one mood in a row. Is the feeling the one that was asked for, and does nothing but the face change from one to the next? Is the neck whole?
 - In the game: press F2. Hotspots shows whether everything is still where the rules think it is. Walk everywhere: the feet must be on the ground, and the hero as large as the doors.
 
