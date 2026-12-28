@@ -2,9 +2,9 @@
 
 What each version means for a game that uses the engine. Newest first.
 
-## Not yet a version
+## v0.5.0 (28 December 2026)
 
-Nearly all of [docs/roadmap.md](docs/roadmap.md): what players know from other adventures, and the way from a book to a game with its tools. A game that uses none of it has to change nothing but the calls of `canCombine`, and its own tests if they read the texts of answers: those can now be functions.
+Nearly all of [docs/roadmap.md](docs/roadmap.md): what players know from other adventures, and the way from a book to a game with its tools. A game that uses none of it has to change nothing but the calls of `canCombine`, and its own tests: the texts of answers can now be functions, and `paint` of a look is called with three arguments.
 
 What a player of an older game can notice: a click on nothing is answered with a small ring, a hero who is told to go somewhere else on the way does not stop first, and the name beside the cursor tells about the right button in a game that has `look`. The settings have more rows and stand in groups, the keys can be changed, a scene of more than three lines has a button that skips all of it, and Escape pressed twice does the same.
 
