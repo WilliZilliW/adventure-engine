@@ -276,7 +276,7 @@ For each figure: first one picture of it from all sides, then its parts or its p
 
 ## 11. Sound
 
-A place has a sound of its own, everything that is done makes one, and music comes where the story turns. They are recordings out of free libraries: `npm run find-sound` looks for them, and `npm run sounds` cuts them and writes down where they are from. Nobody has to download anything by hand. All of that, what a licence has to allow and how loud everything is to be is in [sound.md](sound.md). Nobody but a person can tell whether a sound is good, so the maker listens to all of them on the page `art/sounds.html`. Every sound that means something has words (A3). Try the game once with the sound off, and once with your eyes shut.
+A place has a sound of its own, everything that is done makes one, and music comes where the story turns. They are recordings out of free libraries: `npm run find-sound` looks for them, and `npm run sounds` cuts them and writes down where they are from. Nobody has to download anything by hand. All of that, what a licence has to allow and how loud everything is to be is in [sound.md](sound.md). With `--hear` a model listens to them and puts the best first, and at the end it names those that do not sound like what they should be. The maker is not asked to go through them: they hear them in the game. Every sound that means something has words (A3). Try the game once with the sound off.
 
 ## 12. People play it
 

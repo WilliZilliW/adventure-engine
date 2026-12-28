@@ -45,7 +45,7 @@ export const plan: SoundPlan = {
   out: 'public/sounds',
   made: 'src/show/sounds.json',
   sounds: {
-    door: { is: freesound('dev/12345', 'Old door', 'somebody', 'CC0'), words: 'a door creaks' },
+    door: { is: freesound('dev/12345', 'Old door', 'somebody', 'CC0'), words: 'the door creaks', like: 'a heavy wooden door creaks open' },
     // Single steps out of a walk: grass-1, grass-2, grass-3.
     grass: { is: freesound('eval/23456', 'Walking in grass', 'somebody', 'CC0'), cuts: [[0.4, 0.8], [1.1, 1.5], [1.8, 2.2]] },
     // A minute that goes round without a seam.
@@ -57,15 +57,16 @@ export const plan: SoundPlan = {
 
 ```sh
 npm run sounds                      # loads the recordings, cuts them, and makes them equally loud
-npm run sounds -- --moments grass   # where something is heard in a recording: for cuts
+npm run sounds -- --moments grass   # where something is heard in a recording, and every single step: for cuts
 npm run sounds -- knock             # only this one, again
+npm run sounds -- --hear            # a model listens to all of them, see below
 npm run sounds -- --alone           # the page to listen to as one file, for sending
 ```
 
 - The recordings lie in `art/recordings/` as they came. What the maker has recorded is put there by hand, with its name as `file`.
 - `draft` is a calculated sound that is heard as long as the recording is missing. The tool names the drafts every time.
 - Without `cuts` the silence before and after a sound goes by itself.
-- `art/recordings/SOURCES.md` is written by the tool: every page, maker and licence, and where it is heard. `CREDITS.md` of the game points to it. `soundCredits(made)` gives the lines for `credits` of the presentation.
+- `art/recordings/SOURCES.md` is written by the tool: every page, maker and licence, and where it is heard. `CREDITS.md` of the game points to it. `credits: [{ heading: 'Sounds and music', lines: soundCredits(made) }]` in the presentation names everybody on the last page.
 - A library may want to know how the user of a tool can be reached. Nothing is sent about them unless they say so: `CONTACT=... npm run sounds`.
 
 It needs `ffmpeg`, which makes the two kinds of file that all browsers can play between them. In the presentation:
@@ -80,7 +81,7 @@ loops: ({ view }) => (view === 'street' ? { street: 1 } : {}),
 music: () => ({ name: 'morning' }),
 ```
 
-**What to look for.** Take three that could do, and read their descriptions. What touches what: what it is made of, how large it is, how hard it is hit. The recording should have nothing else in it: no voices, no cars, no birds in a cellar. All sounds of one place should come from rooms of the same kind, or the door is in a church and the lamp in a cupboard. A recording that is too long can be cut, but one with an echo can not be dried.
+**What to look for.** Let `--hear` put them in order, see [below](#before-it-is-good), and read the descriptions of the first three. What touches what: what it is made of, how large it is, how hard it is hit. The recording should have nothing else in it: no voices, no cars, no birds in a cellar. All sounds of one place should come from rooms of the same kind, or the door is in a church and the lamp in a cupboard. A recording that is too long can be cut, but one with an echo can not be dried.
 
 ## Calculated sounds, for a draft
 
@@ -116,6 +117,19 @@ As the plan makes them: what is done at -23 LUFS, music at -27, the background a
 
 ## Before it is good
 
-No tool can tell whether a sound is good. The page `art/sounds.html` has all of them with a line beside each for what is wrong. **The maker listens to it before the sounds are called done**, on loudspeakers and with headphones. Whoever has only read the numbers says so.
+**A model listens first.** [CLAP](https://huggingface.co/laion/clap-htsat-unfused) tells how well some words describe a sound. It is free, needs no account and no graphics card, and is 600 MB:
 
-Then play the game once with the sound off: everything that has to be known is still told (A3). And once with closed eyes: is it clear where one is, and that one has done something?
+```sh
+python3 -m venv env && env/bin/pip install torch transformers
+env/bin/hf download laion/clap-htsat-unfused --local-dir ears
+export EARS=$PWD/ears PYTHON=$PWD/env/bin/python
+
+npm run find-sound -- door creak --hear "a heavy wooden door creaks open"   # the best one first
+npm run sounds -- --hear                                                    # all of the game, and which to look at again
+```
+
+It names a sound that does not fit its words, one that sounds more like another in the game, one with talk, traffic, wind or a hum in it, and one that was too loud for the microphone or has something under it all the time. Of the first thirty that were chosen by their descriptions alone, it found four that were wrong, and better ones for them. Words that are written for players say too little for it: `like` in the plan says what one should hear, `a judge strikes a wooden gavel`.
+
+It does not know whether a sound is beautiful, fits the place or is annoying after the tenth time. **The maker is not asked to go through a list of sounds.** They hear them in the game, as the players do, and tell when one is wrong. Decided by Vili on 28 December 2026. Say plainly that only a model has listened until then. For somebody who does want a list there is the page `art/sounds.html`, with a line beside each sound for what is wrong.
+
+Then play the game once with the sound off: everything that has to be known is still told (A3).

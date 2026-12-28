@@ -1,7 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { doubtsAbout, faultsIn, UNWANTED } from '../core/hearing';
 import {
+  blowsIn,
   fileOf,
   freesound,
   licenceProblem,
@@ -10,7 +12,16 @@ import {
   soundCredits,
   trimmed,
 } from '../core/recordings';
-import { LOUD, madeBar, madeOf, recordingsIn, type SoundJob, soundJobs, soundsOf } from '../core/sound-plan';
+import {
+  LOUD,
+  likesIn,
+  madeBar,
+  madeOf,
+  recordingsIn,
+  type SoundJob,
+  soundJobs,
+  soundsOf,
+} from '../core/sound-plan';
 import { ALWAYS, ONCE, type OnceName, ready, step } from '../core/sounds';
 import {
   band,
@@ -290,6 +301,73 @@ describe('recordings', () => {
     // Rain is loud all the time, and nothing of it is silence.
     const rain = Float64Array.from({ length: RATE }, () => by.between(-0.5, 0.5));
     expect(momentsIn([rain, rain])).toEqual([[0, 1]]);
+  });
+
+  it('are looked at again when they do not sound like what they should be', () => {
+    const quiet = Object.fromEntries(UNWANTED.map((one) => [one, 0.05]));
+    const heard = { ...quiet, 'a door creaks': 0.45, 'a bell': 0.1 };
+    expect(doubtsAbout('a door creaks', heard)).toEqual([]);
+    expect(doubtsAbout('a door creaks', { ...heard, 'a bell': 0.6 })).toEqual(['sounds more like "a bell"']);
+    expect(doubtsAbout('a door creaks', { ...heard, 'cars and traffic': 0.42 })).toEqual([
+      'one hears "cars and traffic" in it',
+    ]);
+    expect(doubtsAbout('a bell', { ...quiet, 'a bell': 0.1 })).toEqual(['does not sound much like "a bell"']);
+    // Somebody who wants birds is not told that there are birds.
+    expect(doubtsAbout('birds singing', { ...quiet, 'birds singing': 0.6 })).toEqual([]);
+  });
+
+  it('are looked at again when they are badly recorded', () => {
+    const [left, right] = twoKnocks();
+    expect(faultsIn([left, right])).toEqual([]);
+    const by = chance(4);
+    const hissing = left.map((x) => x + by.between(-0.08, 0.08));
+    expect(faultsIn([hissing, hissing])).toEqual([expect.stringMatching(/under it all the time/)]);
+    expect(faultsIn([hissing, hissing], true)).toEqual([]);
+    const loud = Float64Array.from({ length: RATE }, (_, i) =>
+      Math.max(-0.5, Math.min(0.5, Math.sin((i / RATE) * 2 * Math.PI * 200))),
+    );
+    expect(faultsIn([loud, loud], true)).toEqual([expect.stringMatching(/too loud/)]);
+  });
+
+  it('give single steps even when there is no silence between them', () => {
+    const by = chance(5);
+    // Something crunches all the time, and more so at every step.
+    const steps = [0.4, 1, 1.55, 2.1];
+    const walk = Float64Array.from({ length: 2.6 * RATE }, (_, i) => {
+      const near = Math.max(...steps.map((at) => Math.exp(-(((i / RATE - at) / 0.06) ** 2))));
+      return by.between(-0.5, 0.5) * (0.12 + near);
+    });
+    expect(momentsIn([walk, walk])).toHaveLength(1);
+    const found = blowsIn([walk, walk]);
+    expect(found).toHaveLength(4);
+    for (const [i, [from, to]] of found.entries()) {
+      expect(from).toBeLessThan((steps[i] as number) - 0.05);
+      expect(to).toBeGreaterThan((steps[i] as number) + 0.05);
+      expect(to).toBeLessThanOrEqual(found[i + 1]?.[0] ?? 2.6);
+    }
+  });
+
+  it('are listened to by what the plan says of them', () => {
+    const plan = {
+      out: '',
+      made: '',
+      sounds: {
+        door: { is: door, words: 'the door!', like: 'a heavy door creaks' },
+        steps: {
+          is: door,
+          like: 'footsteps on gravel',
+          cuts: [[0, 1] as [number, number], [1, 2] as [number, number]],
+        },
+        click: { is: door },
+      },
+      music: { morning: { is: birds, words: 'birds' } },
+    };
+    expect(likesIn(plan, ['door', 'steps-1', 'steps-2', 'click', 'morning'])).toEqual({
+      door: 'a heavy door creaks',
+      'steps-1': 'footsteps on gravel',
+      'steps-2': 'footsteps on gravel',
+      morning: 'birds',
+    });
   });
 
   it('take the place of a draft when somebody has fetched them', () => {

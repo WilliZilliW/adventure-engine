@@ -89,7 +89,7 @@ export const fileOf = ({ file }: Recording, files: string[]): string | undefined
 };
 
 /** How loud it is every ten milliseconds, in decibels. */
-function levels(whole: Stereo): number[] {
+export function levels(whole: Stereo): number[] {
   const long = RATE / 100;
   return Array.from({ length: Math.ceil(whole[0].length / long) }, (_, n) => {
     const power = whole.map((side) => {
@@ -122,6 +122,36 @@ export function momentsIn(whole: Stereo, apart = 0.12): [from: number, to: numbe
   return found.filter(
     ([from, to]) => Math.max(...all.slice(Math.round(from * 100), Math.round(to * 100))) > loud - 30,
   );
+}
+
+/**
+ * The single steps of a walk, or blows of a hammer, where one goes over into the next without any silence: from the stillest
+ * place before each to the stillest after it. No two of them are nearer to each other than `apart`.
+ */
+export function blowsIn(whole: Stereo, apart = 0.35): [from: number, to: number][] {
+  const sharp = levels(whole);
+  // A step on gravel is made of many small ones. Only what lasts a twentieth of a second counts.
+  const all = sharp.map((_, n) => {
+    const near = sharp.slice(Math.max(0, n - 2), n + 3);
+    return 10 * Math.log10(near.reduce((sum, level) => sum + 10 ** (level / 10), 0) / near.length);
+  });
+  const loud = Math.max(...all);
+  const far = Math.round(apart * 100);
+  const peaks: number[] = [];
+  for (const n of all.map((_, n) => n).sort((a, b) => (all[b] as number) - (all[a] as number))) {
+    if ((all[n] as number) < Math.max(loud - 12, -60)) break;
+    if (peaks.every((other) => Math.abs(other - n) >= far)) peaks.push(n);
+  }
+  peaks.sort((a, b) => a - b);
+  const stillest = (from: number, to: number) => {
+    const some = all.slice(from, to + 1);
+    return from + some.indexOf(Math.min(...some));
+  };
+  return peaks.map((peak, i) => {
+    const before = Math.max(peaks[i - 1] ?? 0, peak - far);
+    const after = Math.min(peaks[i + 1] ?? all.length - 1, peak + 2 * far);
+    return [stillest(before, peak) / 100, stillest(peak, after) / 100];
+  });
 }
 
 /** What the game gets out of a recording. Without `cuts` the silence before and after it goes. */

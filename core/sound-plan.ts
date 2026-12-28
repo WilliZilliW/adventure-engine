@@ -31,6 +31,8 @@ export interface PlannedSound extends Told, Trimmed {
   draft?: Calculated;
   /** What it sounds like, for players who read it. Needed for every sound that tells something. */
   words?: string;
+  /** What one should hear, for the tool that listens, if `words` do not say it: `footsteps on gravel`. */
+  like?: string;
   /** What goes on in the background follows another volume. A ready sound knows it by itself. */
   bus?: 'ambience' | 'effects';
   /** How loud, in LUFS. */
@@ -49,7 +51,7 @@ export interface RecordedMusic extends Trimmed {
   bar?: number;
 }
 
-export type PlannedMusic = (Tune | RecordedMusic) & { words?: string; lufs?: number };
+export type PlannedMusic = (Tune | RecordedMusic) & { words?: string; like?: string; lufs?: number };
 
 /**
  * How loud things are if the plan does not say. The whole game is to be about -23, as EBU R 128 says. What stands under what
@@ -136,6 +138,18 @@ export function soundJobs(plan: SoundPlan, there: (one: Recording) => boolean = 
     } else if (one.draft) jobs.push({ ...music, tune: one.draft });
   }
   return jobs;
+}
+
+/** What one should hear in each of the files, by the plan. */
+export function likesIn({ sounds = {}, music = {} }: SoundPlan, names: string[]): Record<string, string> {
+  const all: Record<string, { words?: string; like?: string }> = { ...sounds, ...music };
+  return Object.fromEntries(
+    names.flatMap((name) => {
+      const one = all[name] ?? all[name.replace(/-\d+$/, '')];
+      const like = one?.like ?? one?.words;
+      return like ? [[name, like]] : [];
+    }),
+  );
 }
 
 /** What a job was made of, short. */

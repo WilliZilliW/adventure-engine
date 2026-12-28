@@ -4,6 +4,7 @@ import { availableParallelism, tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { createServer } from 'vite';
+import { decode, hear } from './ears.mjs';
 import { politely } from './politely.mjs';
 
 /**
@@ -15,6 +16,7 @@ import { politely } from './politely.mjs';
  *   node src/engine/tools/sound.mjs knock morning      only these
  *   node src/engine/tools/sound.mjs other/plan.ts      another plan
  *
+ *   node src/engine/tools/sound.mjs --hear             listens to them and names those that do not sound like their words
  *   node src/engine/tools/sound.mjs --moments grass    where something is heard in this recording, for `cuts`
  *
  * With `--alone` the page has the sounds in itself, so that it can be sent to somebody as one file.
@@ -22,8 +24,8 @@ import { politely } from './politely.mjs';
  * The recordings are loaded into the folder `recordings` beside the plan. What the maker has recorded is put there by hand.
  * `recordings/SOURCES.md` tells where everything is from.
  *
- * Needs ffmpeg. Beside the plan it writes a page on which one can hear all of them and write what is wrong with each:
- * no tool can tell whether a sound is good, only somebody who listens.
+ * Needs ffmpeg. Beside the plan it writes a page on which one can hear all of them and write what is wrong with each. To
+ * listen it needs a model, see `ears.mjs`.
  */
 const rest = process.argv.slice(2);
 const file = rest.find((word) => word.endsWith('.ts')) ?? 'art/sounds.ts';
@@ -42,8 +44,8 @@ const server = await createServer({
 });
 const load = (path) => server.ssrLoadModule(path);
 const { plan } = await load(resolve(file));
-const { soundJobs, madeOf, madeBar, recordingsIn } = await load(join(engine, 'core/sound-plan.ts'));
-const { fileOf, licenceProblem, mayFetch, momentsIn, sourcesIn, trimmed } = await load(
+const { likesIn, soundJobs, madeOf, madeBar, recordingsIn } = await load(join(engine, 'core/sound-plan.ts'));
+const { blowsIn, fileOf, licenceProblem, mayFetch, momentsIn, sourcesIn, trimmed } = await load(
   join(engine, 'core/recordings.ts'),
 );
 const { peakOf } = await load(join(engine, 'core/synth.ts'));
@@ -51,27 +53,7 @@ const kept = join(dirname(file), 'recordings');
 const fetched = () => (existsSync(kept) ? readdirSync(kept) : []);
 
 /** A recording as it came, as numbers. */
-async function decoded(recording) {
-  const { stdout } = await run(
-    'ffmpeg',
-    [
-      '-v',
-      'error',
-      '-i',
-      join(kept, fileOf(recording, fetched())),
-      '-ac',
-      '2',
-      '-ar',
-      '48000',
-      '-f',
-      'f32le',
-      '-',
-    ],
-    { encoding: 'buffer', maxBuffer: 2 ** 30 },
-  );
-  const all = new Float32Array(stdout.buffer.slice(stdout.byteOffset, stdout.byteOffset + stdout.byteLength));
-  return [0, 1].map((side) => Float64Array.from({ length: all.length / 2 }, (_, i) => all[i * 2 + side]));
-}
+const decoded = (recording) => decode(join(kept, fileOf(recording, fetched())));
 
 /** Makes one of them, in a program of its own when there are many. */
 async function make(job) {
@@ -148,10 +130,15 @@ if (rest.includes('--moments')) {
   for (const [name, one] of recordings.filter(([name]) => only.length === 0 || only.includes(name))) {
     if (!fileOf(one, fetched())) continue;
     const whole = await decoded(one);
-    const found = momentsIn(whole);
-    console.log(
-      `${name}, ${(whole[0].length / 48_000).toFixed(1)} s:\n${found.map(([a, b]) => `  [${Math.max(0, a - 0.01).toFixed(2)}, ${(b + 0.05).toFixed(2)}],  peak ${peakOf(whole.map((side) => side.slice(a * 48_000, b * 48_000))).toFixed(0)} dB`).join('\n')}`,
-    );
+    const line = ([from, to]) => {
+      const peak = peakOf(whole.map((side) => side.slice(from * 48_000, to * 48_000)));
+      return `[${from.toFixed(2)}, ${to.toFixed(2)}],  peak ${peak.toFixed(0)} dB`;
+    };
+    console.log(`${name}, ${(whole[0].length / 48_000).toFixed(1)} s:`);
+    for (const [from, to] of momentsIn(whole))
+      console.log(`  ${line([Math.max(0, from - 0.01), to + 0.05])}`);
+    const blows = blowsIn(whole);
+    if (blows.length > 2) console.log(`  one by one:\n${blows.map((one) => `    ${line(one)}`).join('\n')}`);
   }
   await server.close();
   process.exit(0);
@@ -276,6 +263,37 @@ ${Object.entries(all)
 <script>document.querySelector('button').onclick=async()=>{const all=[...document.querySelectorAll('input')].filter(i=>i.value.trim()).map(i=>i.dataset.name+': '+i.value.trim()).join('\\n');await navigator.clipboard.writeText(all);document.querySelector('output').textContent=all?'Copied':'Nothing is written yet'}</script></html>
 `,
 );
-console.log(`Listen to them: ${relative(process.cwd(), page)}`);
+console.log(`All of them can be heard on ${relative(process.cwd(), page)}`);
+
+if (rest.includes('--hear')) {
+  const { doubtsAbout, faultsIn, UNWANTED } = await load(join(engine, 'core/hearing.ts'));
+  const likes = likesIn(plan, Object.keys(all));
+  const names = Object.keys(likes).filter((name) => only.length === 0 || only.includes(name));
+  const heardIn = await hear(
+    names.map((name) => join(plan.out, all[name].files[0])),
+    [...Object.values(likes), ...UNWANTED],
+  );
+  const lines = [];
+  const music = (name) => all[name].bus === 'music';
+  for (const [i, name] of names.entries()) {
+    const { bus, from, seconds } = all[name];
+    // A tune is compared with the other tunes, and nobody minds that there is music in it.
+    const others = names.filter((other) => music(other) === music(name)).map((other) => likes[other]);
+    const near = [...others, ...UNWANTED.filter((one) => one !== 'music' || !music(name))];
+    const why = [
+      ...doubtsAbout(likes[name], Object.fromEntries(near.map((one) => [one, heardIn[i][one]]))),
+      ...(from && !music(name) ? faultsIn(await decoded(from), bus === 'ambience' || seconds > 5) : []),
+    ];
+    if (why.length > 0) lines.push(`- ${name}, ${heardIn[i][likes[name]].toFixed(2)}: ${why.join('; ')}`);
+  }
+  const deaf = Object.keys(all).filter((name) => !(name in likes));
+  if (deaf.length > 0)
+    console.log(`Not listened to, because nothing says what they should be: ${deaf.join(', ')}`);
+  console.log(
+    lines.length > 0
+      ? `Look at these again, ${lines.length} of ${names.length}:\n${lines.join('\n')}`
+      : `All ${names.length} sound like what they should be`,
+  );
+}
 await server.close();
 process.exit(0);
