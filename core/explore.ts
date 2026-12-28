@@ -23,6 +23,8 @@ export interface Exploration<F extends Flags> {
   events: Set<string>;
   /** Every cue that was played. */
   cues: Set<string>;
+  /** Every sound that stands beside a line. */
+  sounds: Set<string>;
   /** What was spoken and by whom, as it is written in the game, for the tables of other languages. See `core/texts.ts`. */
   texts: Set<string>;
   /** Everything that was read, and every reward that was earned. What is missing here can never be seen. */
@@ -91,16 +93,18 @@ export function explore<F extends Flags>(
   const spoken = new Set<string>();
   const events = new Set<string>();
   const cues = new Set<string>();
+  const sounds = new Set<string>();
   const texts = new Set<string>();
   const papers = new Set<string>();
   const rewards = new Set<string>();
   const silent: Exploration<F>['silent'] = [];
   let actions = 0;
 
-  const say = ({ apart, text, speaker }: Line) => {
+  const say = ({ apart, text, speaker, sound }: Line) => {
     (apart ? events : spoken).add(wordsOf(text));
     texts.add(text);
     if (speaker !== undefined) texts.add(speaker);
+    if (sound !== undefined) sounds.add(sound);
   };
   const note = ({ effects, others = [] }: { effects: Effect<F>[]; others?: Line[] }) => {
     for (const line of others) say(line);
@@ -197,6 +201,7 @@ export function explore<F extends Flags>(
     spoken: new Set([...spoken, ...events]),
     events,
     cues,
+    sounds,
     texts,
     papers,
     rewards,

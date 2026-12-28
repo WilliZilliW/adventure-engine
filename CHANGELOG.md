@@ -12,6 +12,12 @@ What the first game that was made with the guide has shown. Nothing has to be ch
 - Mended: whoever nods has no gap in the collar any more. A painted collar can stand higher than the drawn one, so the head is told from the clothes by its colours, and it goes on a little under them. Cut the paintings again for it.
 - New: what was drawn in one colour has the same one in every position. Each sheet is painted by itself, and a coat came out grey-blue on one and bright blue on the next. `cut` gives every position the colours of the first painting, and leaves light, folds and brushwork as they are. It tells when something was very different, and when something else was painted there.
 - Changed: `art.mjs cut` takes about a third of the time.
+- New: `sound` of a line names what is heard with it, and `turn.cue` takes the name of a sound for which nobody has made a show. `missingOnStage` tells when there is no such sound.
+- New: `cast` of `cover`, for somebody who stands elsewhere on the opening screen than in the game. `playthrough.mjs` tells when a game has no `cover`.
+- New: `rate` and `above` in the plan of the sounds make one slower and lower, and take the wind and the hum out of it. Several `cuts` of a tune give several pieces of music. `sound.mjs` tells when a sound begins with quiet, and `--moments` where a tune rests.
+- Changed: `soundCredits` gives the addresses of the works and of the licences, as CC BY asks, and one line for all who ask for nothing. A game with other languages has to translate its lines again.
+- Changed: `find-sound.mjs` no longer asks Wikimedia Commons, whose robots.txt closes the address for it.
+- Mended: `sound.mjs --hear` says what is missing when nothing in the plan tells what one should hear.
 - New: `art.mjs sources` tells when a picture asks for more words than the painter reads. `paint.py` does not begin with such a one, takes more names out of `queue.txt` while it works, and stops after a picture when there is a file `stop`.
 - New: `texts.mjs fi --read` prints only the translation, and `--fill` takes a file of the same kind in. In the table stands which thing was used, or what was asked about, beside who says it.
 - Changed: `playthrough.mjs` builds the game and plays that, so that one can go on working at it. With an address it is as before. It tells in which talk a text lay over a face.

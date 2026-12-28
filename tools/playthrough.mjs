@@ -120,11 +120,13 @@ const wayFrom = (state) => {
 };
 
 let done = 0;
+let covered = true;
 let last = 'the beginning';
 try {
   await game.until('!!document.querySelector(".title-screen .main:not(:disabled)")');
   if (language) await game.until(`document.querySelector('.stage').lang === ${q(language)}`);
   await game.shot(`${folder}/000-title.png`);
+  covered = await game.run('!!running.show.cover');
   await game.begin();
   if (process.env.BEGIN) await game.run(`running.jump(${q(situation(def, process.env.BEGIN))})`);
   await settle();
@@ -176,6 +178,8 @@ try {
 for (const problem of new Set(game.problems)) faults.add(problem);
 const drafts = await game.run('[...(running.drafts ?? [])].sort()').catch(() => []);
 if (drafts.length > 0) console.log(`Drawn by the engine, without a picture of its own: ${drafts.join(', ')}`);
+if (!covered)
+  console.log('The opening screen is dark: `cover` in the presentation puts a place of the game there');
 const never = Object.keys(def.puzzles ?? {}).filter((id) => !solved.has(id));
 if (never.length > 0)
   console.log(`Not solved with the mouse on this way: ${never.join(', ')}. Try them with try.mjs`);
