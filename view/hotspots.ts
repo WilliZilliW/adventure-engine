@@ -48,6 +48,8 @@ export class HotspotLayer {
   /** The hotspot a keyboard player was on, so that they do not lose their place. */
   private place: string | null = null;
   private readonly points = new Map<string, () => void>();
+  /** Tells what the pointer is on. */
+  private over: (() => void) | undefined;
   private following: { shape: SVGElement; on: string }[] = [];
   private box = '';
   /** What is there now, so that it is not made anew for nothing. */
@@ -126,6 +128,7 @@ export class HotspotLayer {
     this.drawn = drawn;
     this.events.point(undefined);
     this.following = [];
+    this.over = undefined;
     this.points.clear();
     this.root.replaceChildren(
       ...order.map((h) => {
@@ -174,8 +177,14 @@ export class HotspotLayer {
           if (shiftKey) this.events.other(h.id, middle());
           else this.events.choose(h.id, middle());
         });
-        shape.addEventListener('pointerenter', () => point(false));
-        shape.addEventListener('pointerleave', () => this.events.point(undefined));
+        shape.addEventListener('pointerenter', () => {
+          this.over = () => point(false);
+          this.over();
+        });
+        shape.addEventListener('pointerleave', () => {
+          this.over = undefined;
+          this.events.point(undefined);
+        });
         shape.addEventListener('focus', () => {
           if (keyed(shape)) point(true);
         });
@@ -230,6 +239,8 @@ export class HotspotLayer {
       focused.blur();
     }
     this.root.toggleAttribute('inert', !on);
+    // The browser says nothing of a pointer that has not left the place in the meantime.
+    if (on) this.over?.();
   }
 }
 
