@@ -306,7 +306,7 @@ describe('what is asked of whoever paints', () => {
     // The calm face is there already.
     expect(wordsOf('')).toBeUndefined();
     expect(wordsOf('~o')).toMatch(
-      /^Change only the expression.*calm.*speaks.*small and round.*very same one: Ann\./,
+      /^Change only the expression.*calm.*speaks.*small and round.*very same one.*just as old\. Ann\./,
     );
     expect(wordsOf('~cross')).toMatch(/angry.*mouth is shut/);
     expect(wordsOf('~cross~blink')).toMatch(/angry.*Both eyes are shut/);

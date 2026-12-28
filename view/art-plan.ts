@@ -290,7 +290,7 @@ export function jobsOf(
       jobs.push({
         out: `paintings/film-${one}.webp`,
         images: [`sources/film-${name}-face.png`],
-        prompt: `Change only the expression of this face. ${faceIn(face)} It is the very same one: ${words}${face.shut ? '' : ' The eyes have the same size, shape and colour as in the picture.'} Everything else stays exactly as it is and as it is painted: ${bare ? 'the nose, the ears' : 'the hair, the nose, the ears, the clothes'}, the smoothness and the colour of the skin, the outline, the size and the place of the head. The background stays empty.`,
+        prompt: `Change only the expression of this face. ${faceIn(face)} It is the very same one as in the picture, and just as old. ${words}${face.shut ? '' : ' The eyes are painted in the same simple way as in the picture, large and of the same colour.'} Everything else stays exactly as it is and as it is painted: ${bare ? 'the nose, the ears' : 'the hair, the nose, the ears, the clothes'}, the smoothness and the colour of the skin, the outline, the size and the place of the head. The background stays empty.`,
         w: CLOSE,
         h: CLOSE,
         seed,
