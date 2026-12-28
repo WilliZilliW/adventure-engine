@@ -442,13 +442,12 @@ export class PuzzleBoard<F extends Flags> {
       events.arrange(next as Plain);
     };
     const lay = (one: string, place: string | undefined) => {
-      // What is right already is in nobody's way, and stays.
-      const there = Object.keys(at).find((other) => at[other]?.in === place && place !== undefined);
       hold(undefined);
-      if (settled(one) || (there && there !== one && settled(there) && !spare.includes(place as string)))
-        return;
-      if (at[one]?.in === place) return;
-      move(layPiece(at, one, place, spare), one);
+      if (settled(one) || at[one]?.in === place) return;
+      // What is right already is in nobody's way, and stays. So does what can not be taken.
+      const fixed = Object.keys(at).filter((other) => settled(other) || puzzle.pieces[other]?.stays);
+      const next = layPiece(at, one, place, spare, fixed);
+      if (next !== at) move(next, one);
     };
     const turn = (one: string, step = 1) => {
       const { turns } = puzzle.pieces[one] ?? {};

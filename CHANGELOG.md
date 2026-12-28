@@ -179,6 +179,7 @@ What a player of an older game can notice: a click on nothing is answered with a
 - Fixed: a keyboard player who has done something with a carried thing goes on from the same thing.
 - Fixed: somebody who moves the text on with many clicks or keys no longer starts something new with the one that comes just after the last text.
 - Fixed: on a slow computer a line is seen for a third of a second before a click can move it on. Before, the time was counted from when it was written and not from when it was seen.
+- Changed: `silent` of `explore` tells also of what says nothing and changes nothing although the screen is drawn again for it. A test of a game that found nothing before can now find something.
 
 ## v0.4.0 (28 December 2026)
 
