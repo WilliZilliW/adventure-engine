@@ -164,5 +164,6 @@ Learned with FLUX.2 klein 4B. Other models differ, so try one place and one pers
 - Broad colours drift towards the favourites of the model. `keep` brings them back towards the drawing.
 - The model reads the drawing more than the words. If they disagree, the drawing wins.
 - Name a thing once. Eight sheep were drawn and named, and "with the sheep alone on it" further down brought two more.
+- Say where each thing is, and between what. "Eight sheep sit in the grass" stood after the cave and the clover, and two different models painted a second flock there, on the empty hill.
 - A flat look keeps the outlines to the pixel, but not the tones: three greens for near, middle and far grass came back as one. Where the tones carry the depth, look at them first, and raise `keep` or draw a line between them.
 - Letters come out as nonsense. Leave signs empty, and write on them in the game.
