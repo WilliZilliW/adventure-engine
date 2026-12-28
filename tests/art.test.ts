@@ -379,6 +379,32 @@ describe('what is asked of whoever paints', () => {
     expect(ask([undefined], [bow])).not.toContain('details');
   });
 
+  it('tells what the face has with every expression', () => {
+    const eyes = 'large round eyes with black pupils';
+    const faces = [
+      { name: 'a-face-sad', face: { name: 'sad', move: 'rest', at: 0, mood: 'sad' } },
+      { name: 'a-face-blink', face: { name: 'blink', move: 'rest', at: 0, shut: true } },
+    ];
+    const ask = (face?: string[]) =>
+      jobsOf(
+        {
+          folder: 'a',
+          out: 'o',
+          cut: 'c',
+          style: 'an ink drawing',
+          films: { ann: { words: 'Ann.', face, details: ['a red belt'] } },
+        },
+        { looks: { ann: [{ name: 'rest', move: 'rest', at: 0 }] }, heads: { ann: faces } },
+      ).map(({ prompt }) => prompt);
+    const [look, sad, blink] = ask(['freckles on both cheeks', eyes]);
+    expect(look).toContain(`looks the same: freckles on both cheeks; ${eyes}; a red belt.`);
+    expect(sad).toContain(`just as clear: freckles on both cheeks; ${eyes}.`);
+    // Whoever hears of eyes opens them, and whoever hears of a belt paints the whole of Ann.
+    expect(blink).toContain('just as clear: freckles on both cheeks.');
+    expect(sad).not.toContain('belt');
+    for (const one of ask()) expect(one).not.toContain('what this face has');
+  });
+
   it('are told when they are longer than a painter reads', () => {
     const job = { out: 'paintings/a.webp', images: [], w: 16, h: 16, seed: 1 };
     expect(wordsTooLong([{ ...job, prompt: 'word '.repeat(400) }])).toEqual([]);
