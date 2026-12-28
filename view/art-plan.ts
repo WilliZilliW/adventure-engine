@@ -300,11 +300,12 @@ export function jobsOf(
         `One and the same figure is seen in several positions, like the pictures of a film. The first one is finished, and the others are only simple flat dolls. Paint every doll as well, as ${plan.style}${even}, with ${alive}, so that it is the same one as the finished one, with ${same}. ${made ? 'Everything that is drawn on a doll is painted there, in the same place and of the same size.' : bare ? 'Every spike, spot and claw that is drawn on a doll is painted there, in the same place and of the same size.' : 'Every pocket, button, collar and cuff that is drawn on a doll is painted there, in the same place and of the same size, and the cloth between them is plain.'} ${words}${care}`,
       );
     // The calm one is the finished head itself. Whoever paints it once more paints somebody else.
+    // What is told about the whole figure is not told here: whoever hears of shoes paints them, and the head becomes small.
     for (const { name: one, face } of (heads[name] ?? []).filter((head) => head.face.name !== 'rest'))
       jobs.push({
         out: `paintings/film-${one}.webp`,
         images: [`sources/film-${name}-face.png`],
-        prompt: `Change only the expression of this face. ${faceIn(face, plan.feelings)} It is the very same one as in the picture, and just as old. ${words}${face.shut ? '' : ' The eyes are painted in the same simple way as in the picture, large and of the same colour.'} Everything else stays exactly as it is and as it is painted: ${made ? 'the nose, everything that is worn, the surface and its colour' : `${bare ? 'the nose, the ears' : 'the hair, the nose, the ears, the clothes'}, the smoothness and the colour of the skin`}, the outline, the size and the place of the head. The background stays empty.`,
+        prompt: `Change only the expression of this face. ${faceIn(face, plan.feelings)} It is the very same one as in the picture, and just as old.${face.shut ? '' : ' The eyes are painted in the same simple way as in the picture, large and of the same colour.'} Everything else stays exactly as it is and as it is painted: ${made ? 'the nose, everything that is worn, the surface and its colour' : `${bare ? 'the nose, the ears' : 'the hair, the nose, the ears, the clothes'}, the smoothness and the colour of the skin`}, the outline, the size and the place of the head. It is seen from just as near: the head and the shoulders fill the picture, and nothing below them is in it. The background stays empty.`,
         w: CLOSE,
         h: CLOSE,
         seed,

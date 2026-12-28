@@ -309,8 +309,10 @@ describe('what is asked of whoever paints', () => {
     // The calm face is there already.
     expect(wordsOf('')).toBeUndefined();
     expect(wordsOf('~o')).toMatch(
-      /^Change only the expression.*calm.*speaks.*small and round.*very same one.*just as old\. Ann\./,
+      /^Change only the expression.*calm.*speaks.*small and round.*very same one.*just as old\. The eyes.*nothing below them/,
     );
+    // What is told about all of her would bring the shoes into the picture.
+    expect(wordsOf('~o')).not.toContain('Ann.');
     expect(wordsOf('~cross')).toMatch(/angry.*mouth is shut/);
     // A game tells how its own feelings look.
     expect(ask({ cross: 'cold as ice' }).find(({ out }) => /cross\.webp$/.test(out))?.prompt).toMatch(
