@@ -1651,7 +1651,7 @@ class Player<F extends Flags> implements Running<F> {
 
   /** Does what the player has written, if it is clear what that is. */
   private write(text: string): Understood {
-    const { word, say } = this.tongue;
+    const { word, say, forms } = this.tongue;
     const { state } = this;
     const lexicon = {
       look: word('typeLook'),
@@ -1662,7 +1662,7 @@ class Player<F extends Flags> implements Running<F> {
       skip: word('typeSkip'),
     };
     if (state.talk || state.box !== null || state.puzzle !== null || this.working) return { unknown: text };
-    const meant = understand(this.def, state, text, lexicon, say);
+    const meant = understand(this.def, state, text, lexicon, say, forms);
     const hold = (item: string) =>
       this.inventory.hold(carriedItems(this.def, state, this.show.icons ?? {}).find(({ id }) => id === item));
     if ('hold' in meant) hold(meant.hold);

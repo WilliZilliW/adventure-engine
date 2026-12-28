@@ -84,7 +84,11 @@ What a player of an older game can notice: a click on nothing is answered with a
 ### Words
 
 - New: `languages`. A text of the game is its own key in the table of a language. A name can have forms, and `phrase` puts names and numbers into a sentence so that every language bends them in its own way. The language changes in the middle of the game, and what is written from right to left stands that way.
-- New: `textsOf` and `untranslated` tell what is missing from a table.
+- New: `like` of a language, for a dialect, plain words, or the same language in two countries. Such a variant needs only what is different in it, in its words and in its table.
+- New: `view/words-fi.ts` has every word of the engine in Finnish, for `words` of a language.
+- New: `tools/texts.mjs` collects every text of a game into the table of a language, in the order in which it belongs together and with who says it and where. What is translated stays when it is run again, a text that has changed shows how it was, and `--check` tells what is missing. What is empty in a table is shown in the language of the game.
+- New: whoever writes what to do can use any form of a name that the table has.
+- New: `textsOf` and `untranslated` tell what is missing from a table. A `*`, a new line or a sign that is lost in a translation is told as well.
 - New: `running.pretend` shows every text in strange letters and longer than it is, to find what does not fit.
 - New: words of the engine that name a key follow the keys of the player.
 

@@ -164,19 +164,20 @@ A hotspot says with `stand` where something is done, and with `on` that it belon
 
 The test theatre, `tests/room/theatre.ts` and `theatre-main.ts`, has a small example of each.
 
-| What                                                         | How                                                                                                |
-| ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
-| Answers that are there once, or lead back                    | `once`, `stay` and `into` of an answer                                                             |
-| An answer has to come in time                                | `silence` of a question                                                                            |
-| Words over the head, a portrait, colours, or no words at all | `textAt` and `speakers` in `Presentation`                                                          |
-| Something to read, with pages                                | `papers` of the game, and `turn.read`                                                              |
-| Rewards                                                      | `rewards` of the game                                                                              |
-| Music, voices and steps                                      | `music`, `voices` and `steps` in `Presentation`                                                    |
-| Other languages                                              | `languages` in `Presentation`. `phrase` in `core/phrase.ts` puts names and numbers into a sentence |
-| Places to save in                                            | `saves` in `Presentation`                                                                          |
-| What has happened, for somebody who comes back               | `recap` in `Presentation`                                                                          |
-| A picture or a place of the game behind the opening screen   | `cover` in `Presentation`                                                                          |
-| The last page, and who has made the game                     | `ending` and `credits` in `Presentation`. The page comes when the story is `over`                  |
+| What                                                          | How                                                                                                |
+| ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| Answers that are there once, or lead back                     | `once`, `stay` and `into` of an answer                                                             |
+| An answer has to come in time                                 | `silence` of a question                                                                            |
+| Words over the head, a portrait, colours, or no words at all  | `textAt` and `speakers` in `Presentation`                                                          |
+| Something to read, with pages                                 | `papers` of the game, and `turn.read`                                                              |
+| Rewards                                                       | `rewards` of the game                                                                              |
+| Music, voices and steps                                       | `music`, `voices` and `steps` in `Presentation`                                                    |
+| Other languages                                               | `languages` in `Presentation`. `phrase` in `core/phrase.ts` puts names and numbers into a sentence |
+| A dialect, plain words, or the same language in two countries | `like` of a language: it needs only what is different                                              |
+| Places to save in                                             | `saves` in `Presentation`                                                                          |
+| What has happened, for somebody who comes back                | `recap` in `Presentation`                                                                          |
+| A picture or a place of the game behind the opening screen    | `cover` in `Presentation`                                                                          |
+| The last page, and who has made the game                      | `ending` and `credits` in `Presentation`. The page comes when the story is `over`                  |
 
 ### Puzzles
 
@@ -213,12 +214,13 @@ Words, facts and names can be found out as well as things. The test harbour, `te
 
 `npm run dev` shows the game with a panel behind F2: go anywhere, take anything, set any fact, and see what can be clicked and where one can walk. Give the beginnings of chapters names in `situations`, and `?begin=` with a name in the address begins there. A finished game has none of this in it.
 
-Two tools read a whole game, and a third does single things in it and writes down what is said. `over` in the rules has to tell where the story ends.
+Two tools read a whole game, a third does single things in it and writes down what is said, and a fourth collects its texts for another language. `over` in the rules has to tell where the story ends.
 
 ```bash
 node src/engine/tools/review.mjs src/game/game.ts docs/chart.md
 node src/engine/tools/playthrough.mjs src/game/game.ts screenshots
 node src/engine/tools/try.mjs src/game/game.ts begin:cellar click:barrel use:key+door shot:open
+node src/engine/tools/texts.mjs fi
 ```
 
 ## What is where
@@ -237,6 +239,7 @@ A game can use these in its own tests:
 
 - `core/explore.ts` plays the game in every order.
 - `core/texts.ts` collects every text of the game, and tells what is missing from the table of a language.
+- `tools/texts.mjs` writes that table: every text in the order in which it belongs together, with who says it and where. What is translated stays when it is run again. The words of the engine itself are ready in Finnish, `view/words-fi.ts`.
 - `core/review.ts` reads the whole game by playing it: the puzzle chart, what is never used, dead ends, and texts that are missing, too long or said twice.
 - `core/length.ts` tells how long the text of a game takes, on the shortest way and with a look at everything beside it.
 - `core/puppet.ts` finds moves and moods that use parts or drawings that do not exist, with `missingIn`, and `core/body.ts` the same for a body, with `missingInBody`.
