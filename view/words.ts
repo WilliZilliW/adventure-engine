@@ -150,6 +150,17 @@ export const WORDS = {
   cannotSaveHere: 'There is no room for it in this browser. Erase another one, or save it as a file.',
   toTitle: 'To the beginning',
 
+  // A version that others try out
+  /** On the opening screen. */
+  recordTold:
+    'This is a test version. What you do is written down on this computer only, and sent nowhere. In the settings you can save it as a file and send it to the makers, if you want to.',
+  record: 'For the makers',
+  recordHelp:
+    'The file tells what you did in the game and when, and what you write here. Nothing in it tells who you are.',
+  remark: 'What was good, bad or unclear?',
+  recordFile: 'Save for the makers',
+  recordErase: 'Erase what is written down',
+
   // Settings
   language: 'Language',
   forText: 'Text',

@@ -132,6 +132,8 @@ What a player of an older game can notice: a click on nothing is answered with a
 - New: `missingInBody` in `core/body.ts` tells which moves and drawings a body lacks.
 - Changed: a figure that is put on the screen in a move that stays, such as sitting, is already sitting. Before it sat down first.
 - New: F2 opens a panel while the game is being made. It goes anywhere, gives and takes things, changes facts, opens talks and puzzles, plays sounds and shows, draws everything that can be clicked and walked on, and pretends another language. A finished game has none of it: the build leaves it out.
+- New: `record` in `Presentation`, for a version that others try out. What a player does is written down on their own computer and sent nowhere. The opening screen says so, and in the settings the player can write a remark and save it all as a file. `node src/engine/tools/record.mjs src/game/game.ts played.json ...` plays the files once more by the rules and tells where people got stuck, what they tried there, how long each problem took, and where they clicked on nothing.
+- New in the panel behind F2: `in grey` and `out of focus` show whether what matters stands out by light and shape, or only by its colour.
 - New: `situations` in the rules are places in the story by name. `?begin=` and the name in the address begin from there, `situation` does the same in a test, and the panel copies the one that is on the screen as code.
 - New in `tools/browser.mjs`: `type`.
 - New: `over` in the rules tells where the story ends. `explore` uses it as the goal when it gets none.

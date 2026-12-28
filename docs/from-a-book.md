@@ -248,6 +248,7 @@ A place has a sound of its own, everything that is done makes one, and music com
 Three rounds of about five people find more than one round of fifteen ([Nielsen](https://www.nngroup.com/articles/why-you-only-need-to-test-with-5-users/)). The first round can play without pictures.
 
 - Sit beside them and say nothing. Ask them to think aloud. Help only when somebody has been in the same place for half an hour ([how the makers of Thimbleweed Park did it](https://blog.thimbleweedpark.com/playtest.html))
+- Set `record: true` in the presentation of a test version. What a player does is then written down on their own computer, the opening screen tells them so, and in the settings they can save it as a file, with a remark. `npm run played -- their-files/*.json` tells where they got stuck, what they tried, where they clicked on nothing and what they said
 - Write down where they stop, what they try there and what they believe. A try that three people make deserves an answer, or is the better solution (P13)
 - Do not ask whether they liked it. Ask what they were trying to do, and what they thought would happen
 - Between the rounds mend the three worst things, not all of them

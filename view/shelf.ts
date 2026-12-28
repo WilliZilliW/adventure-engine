@@ -10,6 +10,13 @@ export interface OnShelf<F extends Flags> {
   picture?: string;
 }
 
+/** Gives the player a file. */
+export function saveAs(text: string, name: string): void {
+  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+  el('a', { href: url, download: name }).click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
 /** Everything that is saved: the game that goes on by itself, places for those that are saved by hand, and files. */
 export class Shelf<F extends Flags> {
   readonly auto: SaveSlot<F>;
@@ -67,10 +74,7 @@ export class Shelf<F extends Flags> {
 
   /** Gives the player a file with the game in it. */
   toFile(state: GameState<F>): void {
-    const url = URL.createObjectURL(new Blob([sealed(this.def, state)], { type: 'application/json' }));
-    const day = new Date().toISOString().slice(0, 10);
-    el('a', { href: url, download: `${this.def.id}-${day}.json` }).click();
-    window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    saveAs(sealed(this.def, state), `${this.def.id}-${new Date().toISOString().slice(0, 10)}.json`);
   }
 
   /** Lets the player choose a file. Nothing comes back if they change their mind, and null if it is something else. */

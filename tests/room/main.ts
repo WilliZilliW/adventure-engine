@@ -35,6 +35,8 @@ const running = await play(
     journalTitle: 'Notes',
     hintsTitle: 'Help',
     hintsIntro: 'One step at a time.',
+    // `?record` is a version that others try out.
+    record: new URLSearchParams(location.search).has('record'),
     arts: ['#', '##'].map((name, i) => ({
       look: { ...plainLook(), id: `plain-${i}`, name: `Look ${name}` },
       load: async () => {},

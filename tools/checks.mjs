@@ -604,6 +604,43 @@ const yardChecks = {
     await game.shot(`${folder}/yard-small.png`);
   },
 };
+const recordChecks = {
+  async 'a player who tries the game out can send what they did'(game) {
+    await game.run(`window.files = [];
+      HTMLAnchorElement.prototype.click = function () { fetch(this.href).then((r) => r.text()).then((text) => files.push({ name: this.download, text })); };`);
+    await game.tap('[data-id="chest"]');
+    await game.until('running.state.view === "chest" && !running.busy');
+    // Beside the chest there is nothing.
+    const [x, y] =
+      await game.run(`(() => { const s = document.querySelector('.stage').getBoundingClientRect();
+      return [s.x + s.width * 0.1, s.y + s.height * 0.2]; })()`);
+    await game.click(x, y);
+    await game.press('j');
+    await game.tap('.hint button');
+    await game.press('Escape');
+    await game.until('!document.querySelector(".journal-panel")');
+    await game.tap('.hud-settings');
+    await game.until('!!document.querySelector(".record")');
+    // What is written is written, and no key of the game.
+    await game.run('document.querySelector(".record textarea").focus()');
+    await game.type('Where is the key? jh');
+    assert.equal(await game.run('document.querySelector(".record textarea").value'), 'Where is the key? jh');
+    await game.run('document.querySelector(".record").scrollIntoView()');
+    await game.shot(`${folder}/record.png`);
+    await game.tap('.record-file');
+    await game.until('files.length === 1');
+    const { name, text } = await game.run('files[0]');
+    assert.equal(name, 'test-room-played.json');
+    const { entries } = JSON.parse(text);
+    assert.deepEqual(
+      entries.map((e) => e.begin ?? e.do?.hotspot ?? e.hint ?? e.remark ?? e.miss),
+      ['new', 'chest', [192, 216], 'chest', 'Where is the key? jh'],
+    );
+    await game.reload();
+    assert.match(await game.run('document.querySelector(".record-told").textContent'), /sent nowhere/);
+    await game.shot(`${folder}/record-told.png`);
+  },
+};
 const bareChecks = {
   async 'a game that uses nothing extra shows nothing extra'(game) {
     // What the player sees and can reach with the keyboard, by its class.
@@ -662,7 +699,18 @@ const places = worldChecks(folder);
 const stage = { ...theatreChecks(folder), ...handsChecks(folder) };
 const attic = atticChecks(folder);
 const harbour = harbourChecks(folder);
-Object.assign(checks, yardChecks, things, places, stage, attic, harbour, bareChecks, starterChecks);
+Object.assign(
+  checks,
+  yardChecks,
+  things,
+  places,
+  stage,
+  attic,
+  harbour,
+  recordChecks,
+  bareChecks,
+  starterChecks,
+);
 
 const settings = (values) => ({ 'test-room.settings': values });
 /** The guard has been paid and the door can be opened. */
@@ -715,6 +763,7 @@ const pageOf = (name) => {
   if (name in places) return new URL(`world.html${worldPages[name] ?? ''}`, url).href;
   if (name in attic) return new URL(`attic.html${atticPages[name] ?? ''}`, url).href;
   if (name in harbour) return new URL(`harbour.html${harbourPages[name] ?? ''}`, url).href;
+  if (name in recordChecks) return new URL('?record', url).href;
   if (name in bareChecks) return new URL('bare.html', url).href;
   if (name in starterChecks) return new URL('../../starter/index.html', url).href;
   return name in yardChecks ? new URL('yard.html', url).href : url;

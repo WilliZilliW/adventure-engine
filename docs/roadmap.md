@@ -74,7 +74,7 @@ The first four are basic in every game, so they come first.
 - [ ] Art tools for any style: sheets of parts out, a style over them, parts cut out again, and checks that a person looks the same in every picture
 - [x] A machine that plays any game through on the screen, from what `explore` finds
 - [x] The puzzle chart of a game drawn from the game itself, and things that are never used
-- [ ] For testing with people: what they did and how long it took, kept only on their own computer, and a file with it and the save that they can send
+- [x] For testing with people: what they did and how long it took, kept only on their own computer, and a file with it and the save that they can send
 - [ ] A look at the pictures in grey, to see whether what matters stands out
 - [x] A machine that reads every text: banned phrases, too long, said twice, missing replies, and how many tries end in the same reply
 - [ ] **The proof:** a new session that knows nothing but this repository gets a short story whose rights have run out, and a style. It makes a small game that can be played from start to finish. What goes wrong is mended here, and it is tried again with another story and another style

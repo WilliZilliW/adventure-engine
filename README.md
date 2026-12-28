@@ -242,6 +242,7 @@ A game can use these in its own tests:
 - `core/rules.ts` makes the state of a named beginning, with `situation`.
 - `tools/review.mjs` writes the review and the puzzle chart into a file.
 - `tools/playthrough.mjs` plays any game to its end on the screen, compares it with the rules and photographs every place.
+- `tools/record.mjs` tells from the files of players who have tried a test version out where they got stuck and what they tried.
 - `tools/browser.mjs` opens the game in Chrome, also in the middle, and clicks, reads and photographs it.
 - `tools/publish.mjs` builds a game, looks that nothing private is in it, and puts it on GitHub Pages.
 - `tools/film.mjs` counts how often a film of the game flashes. Needs `ffmpeg`.

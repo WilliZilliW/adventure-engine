@@ -3,6 +3,7 @@ import { hintEntries } from './core/hints';
 import { type KeyName, keyOf, meantBy } from './core/keys';
 import { canConclude, inNotebook, topicsFor } from './core/notes';
 import { otherOf } from './core/puzzle';
+import { Recorder } from './core/record';
 import {
   canCombine,
   heroesFor,
@@ -63,7 +64,7 @@ import { createPictureGame, type Look, type Picture, type PictureScene } from '.
 import { type DrawPuzzle, PuzzleBoard } from './view/puzzle-board';
 import { type SavedGame, savesPage, sureButton } from './view/saves-page';
 import { ALL_KEYS, keyName, settingsForm } from './view/settings-form';
-import { Shelf } from './view/shelf';
+import { Shelf, saveAs } from './view/shelf';
 import { SoundDesk, type SoundFile, type Voice } from './view/sound-desk';
 import { fitStage } from './view/stage-size';
 import { type Direction, nudge, ownArrows, stepOn, stepTo } from './view/steer';
@@ -236,6 +237,12 @@ export interface Presentation<F extends Flags> {
   /** The languages of the game. The first one is that in which it is written. */
   languages?: Language[];
   saves?: Saves<F>;
+  /**
+   * For a version that others try out. What the player does is written down on their own computer, and they can send it as
+   * a file from the settings, with something they want to say. `tools/record.mjs` tells from the files where people got
+   * stuck. The opening screen says that this is so.
+   */
+  record?: boolean;
   /** What has happened until now. Shown to somebody who comes back after half a day or more. */
   recap?: (state: Readonly<GameState<F>>) => string | string[];
 }
@@ -316,6 +323,7 @@ class Player<F extends Flags> implements Running<F> {
   private from?: string;
   private puppets?: Record<string, DrawnPuppet>;
   private readonly shelf: Shelf<F>;
+  private readonly record?: Recorder<F>;
   private readonly sound: SoundDesk;
   private readonly stage = el('div', { class: 'stage' });
   private readonly hud = el('div', { class: 'hud', hidden: true });
@@ -408,6 +416,7 @@ class Player<F extends Flags> implements Running<F> {
     readonly drafts: Drafts,
   ) {
     this.shelf = new Shelf(def, store, show.saves?.slots ?? 0);
+    if (show.record) this.record = new Recorder(def, store);
     this.tongue = new Tongue(show.words, show.languages);
     const { say, word } = this.tongue;
     this.sound = new SoundDesk(show.sounds ?? {}, settings, show.underVoices, (words) =>
@@ -860,6 +869,7 @@ class Player<F extends Flags> implements Running<F> {
     this.stopWalking();
     this.quiet();
     const result = perform(this.def, this.state, action);
+    this.record?.did(action);
     if (this.state.puzzle !== null && (await this.playPuzzle(this.state.puzzle, action, result))) return;
     if (action.type === 'choose' || action.type === 'silence') this.captions.choose([], () => {});
     await this.perform(result.state, result.effects);
@@ -1614,6 +1624,7 @@ class Player<F extends Flags> implements Running<F> {
       const at = this.toPixels({ x, y });
       const { left, top } = this.stage.getBoundingClientRect();
       this.cursor.ring(left + at.x, top + at.y);
+      this.record?.missed(x, y);
     }
   }
 
@@ -1823,6 +1834,7 @@ class Player<F extends Flags> implements Running<F> {
           conclude: (one, other) => this.conclude(one, other, fresh),
           guess: (sign, text) => {
             this.state = perform(def, this.state, { type: 'guess', sign, text }).state;
+            this.record?.did({ type: 'guess', sign, text });
             this.shown = this.state;
             this.keep(this.state);
           },
@@ -1846,6 +1858,7 @@ class Player<F extends Flags> implements Running<F> {
     if (!canConclude(def, this.state, one, other)) return undefined;
     const action: Action = { type: 'conclude', of: [one, other] };
     const { state, effects } = perform(def, this.state, action);
+    this.record?.did(action);
     const { shown } = this;
     const stays = (['view', 'variant', 'talk', 'puzzle', 'box', 'hero'] as const).every(
       (what) => JSON.stringify(state[what]) === JSON.stringify(shown[what]),
@@ -2288,6 +2301,7 @@ class Player<F extends Flags> implements Running<F> {
         show.tagline && el('p', { class: 'tagline' }, say(show.tagline)),
         show.warnings?.length &&
           el('div', { class: 'warnings' }, ...show.warnings.map((w) => el('p', {}, say(w)))),
+        this.record && el('p', { class: 'record-told' }, word('recordTold')),
         this.levelList(),
         this.settingsList(true),
         this.savedGames(undefined, (state) => begin(state), ready),
@@ -2462,6 +2476,7 @@ class Player<F extends Flags> implements Running<F> {
     this.hud.hidden = false;
     this.art.ahead?.().catch((error) => console.warn('Not loaded ahead of time', error));
     if (saved) {
+      this.record?.begin(saved, 'saved');
       this.state = saved;
       this.shown = saved;
       this.show.follow?.(saved);
@@ -2474,6 +2489,7 @@ class Player<F extends Flags> implements Running<F> {
       return;
     }
     const first = newGame(this.def, this.level);
+    this.record?.begin(first.state, 'new');
     this.shown = first.state;
     this.renderHud(first.state);
     this.show.follow?.(first.state);
@@ -2570,8 +2586,33 @@ class Player<F extends Flags> implements Running<F> {
         log.length > 0 && el('details', {}, el('summary', {}, word('readAgain')), ...log.reverse()),
         this.def.rewards && this.rewardList(this.def.rewards),
         !first && game,
+        this.record && this.recordPart(this.record),
       );
     });
+  }
+
+  /** Where somebody who tries the game out says what they think, and gets the file they can send. */
+  private recordPart(record: Recorder<F>): HTMLElement {
+    const { word } = this.tongue;
+    const text = el('textarea', { rows: '3', 'aria-label': word('remark') });
+    const file = () => {
+      record.remark(text.value);
+      text.value = '';
+      saveAs(record.file, `${this.def.id}-played.json`);
+    };
+    return el(
+      'section',
+      { class: 'record' },
+      el('h3', {}, word('record')),
+      el('p', {}, word('recordHelp')),
+      el('label', {}, el('span', {}, word('remark')), text),
+      el(
+        'div',
+        { class: 'files' },
+        el('button', { type: 'button', class: 'record-file', click: file }, word('recordFile')),
+        sureButton(word('recordErase'), word('sure'), () => record.clear(), 'record-erase'),
+      ),
+    );
   }
 
   /** Goes on with another game that has been saved. */
@@ -2668,6 +2709,7 @@ class Player<F extends Flags> implements Running<F> {
             : undefined,
           ask: (topic) => {
             this.state = perform(def, this.state, { type: 'hint', topic }).state;
+            this.record?.hinted(topic);
             this.keep(this.state);
             redraw();
             // The button that was pressed is gone. The keyboard goes on from the next one of the same hint, or from the

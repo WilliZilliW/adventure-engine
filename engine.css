@@ -1781,6 +1781,30 @@ html {
   margin: 0;
 }
 
+.record-told {
+  color: var(--dim);
+  font-size: 0.85em;
+}
+
+.record {
+  margin-top: 1.6em;
+}
+
+.record label {
+  display: grid;
+  gap: 0.3em;
+}
+
+.record textarea {
+  padding: 0.4em 0.6em;
+  border: 1px solid rgb(230 220 200 / 25%);
+  border-radius: 6px;
+  background: rgb(0 0 0 / 25%);
+  color: inherit;
+  font: inherit;
+  resize: vertical;
+}
+
 .settings {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 14em), 1fr));

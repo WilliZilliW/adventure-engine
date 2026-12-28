@@ -60,6 +60,8 @@ export function toldAs<F extends Flags>(def: GameDef<F>, state: GameState<F>): P
   } as Partial<GameState<F>>;
 }
 
+const EYES = { 'in grey': 'grayscale(1)', 'out of focus': 'grayscale(1) blur(8px)' };
+
 const pointsOf = (area: Area): string =>
   'points' in area
     ? area.points.map((p) => p.join()).join(' ')
@@ -254,6 +256,15 @@ export class Maker<F extends Flags> {
               else this.shows.delete(what);
             }),
           ),
+          // What matters has to stand out by light and shape, and not only by its colour.
+          ...Object.entries(EYES).map(([what, filter]) =>
+            check(what, this.eyes === filter, (on) => {
+              this.eyes = on ? filter : '';
+              const canvas = this.game.stage.querySelector<HTMLElement>('.canvas');
+              if (canvas) canvas.style.filter = this.eyes;
+              this.draw();
+            }),
+          ),
           check('pretended language', this.pretends, (on) => {
             this.pretends = on;
             this.game.pretend(on);
@@ -268,6 +279,7 @@ export class Maker<F extends Flags> {
   }
 
   private pretends = false;
+  private eyes = '';
 
   /** For `situations` of the game: what is different here from a new game. */
   private copy(state: GameState<F>): void {
