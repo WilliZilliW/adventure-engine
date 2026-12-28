@@ -93,7 +93,8 @@ Write `docs/book.md`:
 
 - **For every chapter**: what happens, where, who, and **what somebody does** in it. What the makers of 80 Days ask of every scene is which action it turns on ([inkle](https://www.inklestudios.com/2011/12/15/learning-to-adapt.html)). A chapter in which nobody does anything becomes a place, a rumour or nothing
 - **Things, places and faces** that one remembers, with the words of the book
-- **What makes it this book.** Three sentences. Read what others have written about it, and see whether they name the same
+- **What makes it this book.** Three sentences. Then read two or three things that others have written about it, and see whether they name the same
+- **What others have added.** If a film, a play or a newer version is better known than the book, list what is only in that one. It belongs to them, and one invents it a second time without knowing
 - **What has aged badly**: how it speaks of peoples, women, the poor, the sick. Say how the game deals with each. To leave it out is an answer. To repeat it without noticing is not
 - **What nobody can know** who has not read it. The game has to work for them too
 
@@ -143,7 +144,19 @@ Read the first chapter of [features.md](features.md). What is basic is there wit
 | Comedy | verbs and the right button, `vary`, a reply for every thing on every thing |
 | Fear | light, `clocks`, sound, few people, the softer settings |
 
-How each is used is in [README.md](../README.md), and a small working example of each stands in `tests/room/`.
+How each is used is told where it is defined, in `core/types.ts`, and for quarrels and witnesses in `core/bouts.ts`. A small working example of each stands in `tests/room/`.
+
+What the ready bodies can do, for planning scenes (`tests/room/bodies.html` shows them all):
+
+| Body | Moves | Feelings |
+|---|---|---|
+| `person()`, also in a gown | rest, walk, run, sneaks, says, explains, points, gives, takes, takesLow, takesHigh, uses, thinks, shrugs, waves, bows, nods, refuses, starts, laughs, sighs, scratches, pushes, climbs, sits, falls | glad, merry, cross, sad, afraid, amazed, sly, proud |
+| `beast()`: horse, bull, dog, cat, pig, or any other shape | rest, walk, trot, run, grazes, eats, sniffs, nods, shakes, calls, starts, rears, paws, butts, sits, lies | glad, cross, sad, afraid, amazed |
+| `bird()`: hen, crow, owl, goose, heron | rest, walk, flies, hops, pecks, nods, calls, flaps, looks, starts | the same |
+| `riding(person, beast)`: a knight, a messenger | whatever the animal does on its feet, and whatever the person does with head and hands | those of the person |
+
+Anything else that somebody does is a move of the game's own, or a drawing.
+
 
 Choose also: how one clicks (one click, two buttons, verbs, I11), where text stands (box, over the head, none), whether somebody walks or one sees through their eyes, and whether music and voices are planned.
 
@@ -155,7 +168,7 @@ Read [game-design.md](game-design.md), chapters Puzzles and Structure, and [puzz
 
 1. Begin with the last thing that happens in the chapter. What has to be true for it? Write each of those below it, and ask the same of them. Gilbert's chart shows what depends on what and not what comes first ([how](https://grumpygamer.com/puzzle_dependency_charts)).
 2. Solving one thing opens two or three. Then they come together again. At the end of a chapter there is one narrow place.
-3. Mix four or five kinds from [puzzles.md](puzzles.md). Not twice the same in a chapter.
+3. Mix four or five kinds from [puzzles.md](puzzles.md). Not twice the same in a chapter. In a game of one chapter its parts count as chapters, and the first time something is taught (L1) does not count.
 4. For every puzzle fill in this line. **A puzzle whose line has a gap is not ready.**
 
 | Puzzle | What is in the way, and when it is seen | Clue 1 | Clue 2 | What people try first, and what they get | What it tells about the story | Why it is there at all |
@@ -172,7 +185,7 @@ Show the maker, before anything is built, on one page if you can:
 - The story in five sentences, and the one idea
 - Who one is, and the people: what each wants, how each speaks
 - The places, and how one gets from one to another
-- The puzzle chart, as a picture
+- The puzzle chart, as a picture. Write it as Mermaid into the plan, like the one that `npm run review` draws from the finished game: then the two can be laid side by side
 - The fifteen lines
 - What of the book is kept, changed and left out
 - Which parts of the engine are used, and what has to be built
@@ -207,7 +220,7 @@ Read the chapters Responses, Talk, Hints and Teaching in [game-design.md](game-d
 3. Every text again after the world has changed (R3).
 4. Three to five hints for each problem, written together with it (H3, H6).
 5. Read it all aloud, in your head at least, from `texts.ts`. Cut a third.
-6. `npm run review` again. It lists what is never used, said twice, too long, or heard all too often. Aim for few tries that end in a general reply where the player is likely to try something.
+6. `npm run review` again. It lists what is never used, said twice, too long, or heard all too often. Aim for few tries that end in a general reply where the player is likely to try something. In our own opening scene it is 3 of a hundred. The story in the starter has 68: it shows how a game is laid out, and not how much there is to say in a good one.
 
 Things to watch in your own writing, because they come by themselves:
 
@@ -225,7 +238,7 @@ Without pictures, from beginning to end, and without your help. What they do not
 
 ## 9. Three looks for one scene
 
-Take the scene with the most in it: people, light, something small that matters. Make it in two or three styles, **finished**, with somebody who moves and changes face. A sketch tells nothing about a style.
+Take the scene with the most in it: people, light, something small that matters. Make it in two or three styles, **finished**, with somebody who moves and changes face. If the maker has already named the style, make two or three ways of that one: more or less detail, stronger or softer lines, darker or lighter. A sketch tells nothing about a style.
 
 How pictures are made and get into the game is in [art.md](art.md).
 
@@ -272,7 +285,7 @@ Show the maker the finished game and this list:
 
 - [ ] Rights and `CREDITS.md`: every text, picture, sound and font, with its licence
 - [ ] The name of the game is not somebody else's
-- [ ] Nothing of the book's text, `docs/`, names of people or paths of a computer in the finished files. Words that must not be there: `publish.never` in `package.json`
+- [ ] No file with the text of the book, nothing of `docs/`, names of people or paths of a computer in the finished files. Words that must not be there: `publish.never` in `package.json`
 - [ ] What was made with AI is told where the shop asks for it. [Steam](https://partner.steamgames.com/doc/gettingstarted/contentsurvey) asks for what the player sees and hears, and itch.io has a field for it
 - [ ] Played through in the smallest window, with the keyboard alone, with large text, with the sound off, with a finger if it is meant for one
 - [ ] No picture flashes more than three times a second (`tools/film.mjs`)

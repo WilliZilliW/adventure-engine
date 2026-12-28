@@ -6,7 +6,7 @@ description: Makes a point-and-click adventure game out of a book or a story wit
 
 # From a book to an adventure
 
-The whole way is in [docs/from-a-book.md](../../../docs/from-a-book.md). Read it from the beginning, also if you think you know it, and follow it stage by stage. It says which other document to read when. Do not read them all at once.
+The whole way is in [docs/from-a-book.md](../../../docs/from-a-book.md). Read it from the beginning, also if you think you know it, and follow it stage by stage. It says which other document to read when. Do not read them all at once. For the plan you need `docs/game-design.md`, `docs/puzzles.md`, the first chapter of `docs/features.md`, and `core/types.ts`, which tells what every part of the engine asks for. `README.md` is for later, when you build.
 
 **A new game**
 

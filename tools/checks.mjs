@@ -698,13 +698,13 @@ const artChecks = {
       return JSON.parse(await game.run('made["jobs.json"]')).map(({ out }) => out.slice(10, -5));
     };
     const first = await round();
-    assert.deepEqual(first, ['place-hall', 'items-1', 'sheet-ann', 'film-ann-look', 'film-ann-1']);
+    assert.deepEqual(first, ['place-hall', 'items-1', 'sheet-ann', 'film-ann-look']);
     const said = await game.run('made.notes');
     assert.match(said, /run `sources` again/);
     assert.doesNotMatch(said, /colour of the paper/);
     assert.deepEqual(
       (await round()).filter((name) => !first.includes(name)),
-      ['things-hall-1', 'things-hall-2'],
+      ['things-hall-1', 'things-hall-2', 'film-ann-1'],
     );
     await game.run('cut().then((made) => { window.made = made; })');
     const names = await game.run('Object.keys(made)');

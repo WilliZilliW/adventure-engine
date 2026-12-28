@@ -62,10 +62,14 @@ async function sources(): Promise<Record<string, string>> {
     made[`sources/figure-${name}.png`] = png(contact(puppet));
   const films: Record<string, string[]> = {};
   for (const [name, film] of Object.entries(plan.films ?? {})) {
-    const all = filmsOf(name, film);
-    for (const { name: one, drawn } of all) made[`sources/film-${one}.png`] = png(drawn.picture);
-    if (all[0]) tooPale(`The figure ${name}`, all[0].drawn.mask);
-    films[name] = all.slice(1).map((one) => one.name);
+    const { look, films: all } = await filmsOf(name, film);
+    for (const { name: one, drawn } of [look, ...all]) made[`sources/film-${one}.png`] = png(drawn.picture);
+    tooPale(`The figure ${name}`, look.drawn.mask);
+    if (all.length === 0)
+      notes.push(
+        `${name} is first painted from all sides, and that goes into every other sheet. Paint it, and run \`sources\` again`,
+      );
+    films[name] = all.map((one) => one.name);
   }
   if (notes.length > 0) made.notes = JSON.stringify(notes);
   made['jobs.json'] = JSON.stringify(jobsOf(plan, { sheets: names, films, things, items }), null, 1);
