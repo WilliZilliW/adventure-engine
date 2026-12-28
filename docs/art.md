@@ -141,4 +141,6 @@ Learned with FLUX.2 klein 4B. Other models differ, so try one place and one pers
 - "Keep the composition and every single thing exactly where it is, with the same size, shape and colour" is needed every time. The tool adds it.
 - Broad colours drift towards the favourites of the model. `keep` brings them back towards the drawing.
 - The model reads the drawing more than the words. If they disagree, the drawing wins.
+- Name a thing once. Eight sheep were drawn and named, and "with the sheep alone on it" further down brought two more.
+- A flat look keeps the outlines to the pixel, but not the tones: three greens for near, middle and far grass came back as one. Where the tones carry the depth, look at them first, and raise `keep` or draw a line between them.
 - Letters come out as nonsense. Leave signs empty, and write on them in the game.

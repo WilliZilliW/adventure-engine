@@ -648,12 +648,19 @@ const yardChecks = {
     })()`);
     await game.spot('keeper');
     await game.shot(`${folder}/yard-film.png`);
-    const { walker, keeper } = await game.run('seen');
-    const walked = new Set(
-      walker.map((name) => name.split(' ')[0]).filter((name) => name.startsWith('walk-')),
-    );
-    // How many are seen depends on the computer. A unit test looks at all of them.
-    assert.ok(walked.size >= 3, `only ${[...walked]}`);
+    const { keeper } = await game.run('seen');
+    const walked = async () => [
+      ...new Set(
+        (await game.run('seen.walker'))
+          .map((name) => name.split(' ')[0])
+          .filter((name) => name.startsWith('walk-')),
+      ),
+    ];
+    // How many are seen on one way depends on the computer, so a slow one lets them go up and down some more. A unit test
+    // looks at all of them.
+    await game.leaveTalk();
+    for (let i = 0; i < 6 && (await walked()).length < 3; i++) await game.spot(i % 2 ? 'gate' : 'well');
+    assert.ok((await walked()).length >= 3, `only ${await walked()}`);
     // The mouth moves, and the face stays cross.
     const spoken = [...new Set(keeper)];
     assert.ok(
