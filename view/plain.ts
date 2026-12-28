@@ -24,7 +24,7 @@ export interface Colours {
 
 /**
  * Gives a body its drawings, and makes it something that a game can show. What is drawn outside the box of a part is cut off,
- * unless the part has `room`: `bones.map((one) => (one.id === 'head' ? { ...one, room: 16 } : one))`.
+ * unless the part has `room`: `eachBone(person(), (one) => (one.id === 'head' ? { ...one, room: 16 } : one))`.
  */
 export function dressed(body: Body, draw: DrawBone, density = 2, view: View = 'side'): DrawnPuppet {
   const { bones, sides, ...rest } = body;

@@ -27,6 +27,22 @@ export interface Body extends Omit<Puppet, 'parts' | 'sides'> {
   sides?: { front?: Body; back?: Body };
 }
 
+/** The same body with other bones, from every side: a longer box for a coat, `room` for a hat. */
+export function eachBone(body: Body, change: (bone: Bone) => Bone): Body {
+  const { bones, sides } = body;
+  const { front, back } = sides ?? {};
+  return {
+    ...body,
+    bones: bones.map(change),
+    ...(sides && {
+      sides: {
+        ...(front && { front: eachBone(front, change) }),
+        ...(back && { back: eachBone(back, change) }),
+      },
+    }),
+  };
+}
+
 const { sin, cos, atan2, acos, hypot, PI, min, max, round } = Math;
 const RAD = PI / 180;
 export const wave = (t: number) => sin(2 * PI * t);

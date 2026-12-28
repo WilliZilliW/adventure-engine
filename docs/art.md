@@ -122,7 +122,7 @@ A place, a person or a thing that has no painting yet is still drawn by the engi
 
 ## Drawn by code
 
-`plain` in `view/plain.ts` draws the bodies in flat colours and shows how a part gets its drawing. A game that draws its own people gives a function of the same kind to `dressed`: it gets a canvas, the part and its box, and draws. Look at a figure in every movement on one page before you go on to the next one. What sticks out of a part, such as a long nose, a hat or a bag, needs `room` on its bone, or it is cut off at the edge.
+`plain` in `view/plain.ts` draws the bodies in flat colours and shows how a part gets its drawing. A game that draws its own people gives a function of the same kind to `dressed`: it gets a canvas, the part and its box, and draws. Look at a figure in every movement on one page before you go on to the next one. What sticks out of a part, such as a long nose, a hat or a bag, needs `room` on its bone, or it is cut off at the edge. `eachBone` in `core/body.ts` gives it from every side.
 
 What makes such a figure look cheap: circles and straight tubes where a body has weight, the same line everywhere, one flat colour without a shadow, a face without a skull, hands like mittens. What helps: a clear outline that tells who it is even in black, one large, one middling and one small shape, clothes that say something, and a lighter and a darker side.
 
