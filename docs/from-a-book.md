@@ -157,7 +157,7 @@ What the ready bodies can do, for planning scenes (`tests/room/bodies.html` show
 | `bird()`: hen, crow, owl, goose, heron | rest, walk, flies, hops, pecks, nods, calls, flaps, looks, starts, sleeps | the same |
 | `riding(person, beast)`: a knight, a messenger | whatever the animal does on its feet, and whatever the person does with head and hands | those of the person |
 
-Anything else that somebody does, a yawn or a salute, is told in `acts` of `person()`: a few positions in the words of an actor, such as how far an arm goes up and how low the hips are. The same way a game changes one of the ready moves. What has nothing to do with a body is a drawing.
+Anything else that somebody does, a yawn or a salute, is told in `acts` of `person()`: a few positions in the words of an actor, such as how far an arm goes up and how low the hips are. The same way a game changes one of the ready moves. A mood that only your people have, smug or deeply offended, is told in `feels`: how high the brows are and how they slant, the mouth, the eyes and the head. What has nothing to do with a body is a drawing.
 
 
 Choose also: how one clicks (one click, two buttons, verbs, I11), where text stands (box, over the head, none), whether somebody walks or one sees through their eyes, and whether music and voices are planned.
