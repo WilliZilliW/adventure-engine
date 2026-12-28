@@ -23,6 +23,12 @@ export interface Part<Source = unknown> {
   drawings: Record<string, Drawing<Source>>;
   /** The drawing that is seen when nothing says anything else. The first one without this. */
   shows?: string;
+  /**
+   * The name of another part, for lids and lips that have to fit every face. The drawings come in sets, one for every
+   * drawing of that part, and are named `drawing/name`. Moves and moods use only the name. What a set does not have is
+   * not seen, and nothing is seen before something asks for it.
+   */
+  of?: string;
 }
 
 /** What is different from the resting position in one part. Turns are in degrees, clockwise. */
@@ -138,6 +144,11 @@ export function together(...poses: (Pose | undefined)[]): Pose {
 /** Puts every part in its place, from the back to the front. */
 export function layOut(puppet: Puppet, pose: Pose): Laid[] {
   const places = new Map<string, Laid>();
+  const showsOf = (id: string): string => {
+    const part = puppet.parts.find((p) => p.id === id);
+    if (!part) throw new Error(`Unknown part: ${id}`);
+    return pose[id]?.shows ?? part.shows ?? Object.keys(part.drawings)[0] ?? '';
+  };
   const place = (part: Part): Laid => {
     const known = places.get(part.id);
     if (known) return known;
@@ -147,9 +158,10 @@ export function layOut(puppet: Puppet, pose: Pose): Laid[] {
     const base = parent ? place(parent) : { x: 0, y: 0, turn: 0 };
     const angle = (base.turn * Math.PI) / 180;
     const [dx, dy] = [part.at[0] + (bend.x ?? 0), part.at[1] + (bend.y ?? 0)];
+    const shows = bend.shows ?? part.shows;
     const laid = {
       id: part.id,
-      shows: bend.shows ?? part.shows ?? Object.keys(part.drawings)[0] ?? '',
+      shows: part.of ? `${showsOf(part.of)}/${shows ?? ''}` : (shows ?? Object.keys(part.drawings)[0] ?? ''),
       x: base.x + dx * Math.cos(angle) - dy * Math.sin(angle),
       y: base.y + dx * Math.sin(angle) + dy * Math.cos(angle),
       turn: base.turn + (bend.turn ?? 0),
@@ -183,7 +195,10 @@ export function missingIn(puppet: Puppet): string[] {
     Object.entries(pose).flatMap(([id, { shows }]) => {
       const part = parts.get(id);
       if (!part) return [`${where}: no part ${id}`];
-      return shows && !part.drawings[shows] ? [`${where}: no drawing ${shows} in ${id}`] : [];
+      const known = part.of
+        ? Object.keys(part.drawings).some((name) => name.endsWith(`/${shows}`))
+        : shows && part.drawings[shows];
+      return shows && !known ? [`${where}: no drawing ${shows} in ${id}`] : [];
     }),
   );
   return [...new Set(problems)];

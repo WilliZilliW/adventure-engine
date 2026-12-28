@@ -186,6 +186,8 @@ export function framed(coat: string, skin: string): DrawnPuppet {
       ctx.textAlign = 'center';
       ctx.fillText(face, 66, 54);
     });
+  /** Lids that lie on the eyes of every face. This one has them a little higher when it smiles. */
+  const lids = (y: number) => part(120, 340, [60, 330], (ctx) => rounded(ctx, '#411', [46, y, 12, 26], 5));
   return {
     tall: 330,
     stride: 190,
@@ -200,6 +202,17 @@ export function framed(coat: string, skin: string): DrawnPuppet {
           talks: whole(0, ':o'),
           left: whole(14, ':|'),
           right: whole(-14, ':|'),
+        },
+      },
+      {
+        id: 'lids',
+        of: 'all',
+        at: [0, 0],
+        drawings: {
+          'plain/shut': lids(30),
+          'talks/shut': lids(30),
+          'frown/shut': lids(30),
+          'smile/shut': lids(27),
         },
       },
     ],
@@ -228,5 +241,6 @@ export function framed(coat: string, skin: string): DrawnPuppet {
     },
     moods: { glad: { all: { shows: 'smile' } }, cross: { all: { shows: 'frown' } } },
     talk: { part: 'all', shows: ['talks', 'plain'] },
+    blink: { lids: { shows: 'shut' } },
   };
 }

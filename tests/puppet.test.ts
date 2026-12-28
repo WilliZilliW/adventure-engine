@@ -69,6 +69,27 @@ describe('puppets', () => {
     expect(mix({}, { arm: { wide: 3 } }, 0.5).arm?.wide).toBe(2);
   });
 
+  it('can have lids and lips that fit every face', () => {
+    const faces: Puppet = {
+      ...puppet,
+      parts: [
+        { id: 'face', at: [0, 0], drawings: { calm: drawing, cross: drawing } },
+        { id: 'lids', of: 'face', at: [0, 0], drawings: { 'calm/shut': drawing, 'cross/shut': drawing } },
+      ],
+      moves: {},
+      moods: { cross: { face: { shows: 'cross' } } },
+      blink: { lids: { shows: 'shut' } },
+    };
+    const lids = (pose: Parameters<typeof layOut>[1]) => layOut(faces, pose)[1]?.shows;
+    expect(lids({})).toBe('calm/');
+    expect(lids({ lids: { shows: 'shut' } })).toBe('calm/shut');
+    expect(lids(together(faces.moods?.cross, faces.blink))).toBe('cross/shut');
+    expect(missingIn(faces)).toEqual([]);
+    expect(missingIn({ ...faces, blink: { lids: { shows: 'half' } } })).toEqual([
+      'blink: no drawing half in lids',
+    ]);
+  });
+
   it('are checked for names that do not exist', () => {
     expect(missingIn(puppet)).toEqual([]);
     const broken: Puppet = {

@@ -479,6 +479,21 @@ const yardChecks = {
     await game.until('document.querySelector(".stage").dataset.look === "yard-1" && !running.busy');
     await standsAt(game, 'walker', { x: 420, y: 760 });
     await game.shot(`${folder}/yard-other-look.png`);
+    // The lids of this look belong to the face that is seen, and nobody has to know which one.
+    const lids = (mood) =>
+      game.run(`(() => {
+        const one = running.picture.figures.all.get('walker');
+        one.feel(${JSON.stringify(mood)});
+        one.soft = undefined;
+        one.speaking = 0;
+        one.untilBlink = 0;
+        one.step(1, false);
+        const image = one.images.get('lids');
+        return { seen: image?.visible ?? false, texture: image?.texture.key };
+      })()`);
+    const [calm, glad] = [await lids(), await lids('glad')];
+    assert.ok(calm.seen && glad.seen, 'the lids are not seen');
+    assert.notEqual(calm.texture, glad.texture);
     await resume(game);
     await game.until('!!running.picture.figures.placeOf("keeper")');
     await standsAt(game, 'keeper', { x: 1500, y: 780 });
