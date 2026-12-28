@@ -449,19 +449,7 @@ export function cutOut(
     const x = i % w;
     return [...(x > 0 ? [i - 1] : []), ...(x < w - 1 ? [i + 1] : []), i - w, i + w];
   };
-  const grow = () => {
-    for (let turn = 0; turn < 3; turn++) {
-      const next: number[] = [];
-      for (let i = 0; i < w * h; i++) {
-        if (outside[i] || kept(i) || distance(i) >= (other(i, paper) ? 18 : 13)) continue;
-        if (beside(i).some((n) => outside[n] === 1)) next.push(i);
-      }
-      for (const i of next) outside[i] = 1;
-    }
-  };
-  grow();
-  // Between two curls and high up between two legs it has a shade of its own, but it is smooth, and what is round it is
-  // something quite different. A light on scales is not smooth, and round a stripe of white wool there is more wool.
+  /** How fast the colour changes. */
   const slope = (i: number) => {
     const [left, right, up, down] = [i - 1, i + 1, i - w, i + w].map((n) => labAt(pixels, n * 4)) as [
       Lab,
@@ -471,6 +459,21 @@ export function cutOut(
     ];
     return Math.hypot(apartFrom(left, right), apartFrom(up, down)) / 2;
   };
+  const grow = () => {
+    for (let turn = 0; turn < 3; turn++) {
+      const next: number[] = [];
+      for (let i = 0; i < w * h; i++) {
+        if (outside[i] || kept(i) || distance(i) >= (other(i, paper) ? 18 : 13)) continue;
+        if (!beside(i).some((n) => outside[n] === 1)) continue;
+        // An edge goes over from one colour into the other. What is nearly white and even is a stocking.
+        if (distance(i) < even + 2 || slope(i) > 2) next.push(i);
+      }
+      for (const i of next) outside[i] = 1;
+    }
+  };
+  grow();
+  // Between two curls and high up between two legs it has a shade of its own, but it is smooth, and what is round it is
+  // something quite different. A light on scales is not smooth, and round a stripe of white wool there is more wool.
   const pale = (i: number) => distance(i) < 10;
   const met = new Uint8Array(outside);
   for (let i = 0; i < met.length; i++) {
@@ -504,7 +507,7 @@ export function cutOut(
     for (let i = 0; i < w * h; i++)
       if ((drawing[i * 4 + 3] as number) > 128)
         [top, bottom] = [Math.min(top, Math.floor(i / w)), Math.floor(i / w)];
-    const low = (bottom - (bottom - top) * 0.12) * w;
+    const low = (bottom - (bottom - top) * 0.09) * w;
     const smooth = pixelsOf(
       blurred(
         canvasOf(w, h, (ctx) => ctx.drawImage(painting, -x, -y)),
@@ -512,14 +515,26 @@ export function cutOut(
       ),
     );
     /**
-     * Grey, without a colour of its own, where nothing like it was drawn. Some of it is hatched with a pen, so it is looked at
-     * a little from afar, but the outline of a shoe is black and stops it.
+     * A shadow is the paper made darker, and keeps its hue. The folds of a white stocking are cooler, and a blue foot is
+     * blue. Some shadows are hatched with a pen, so they are looked at a little from afar, but the outline of a shoe is black
+     * and stops them. Where something was drawn, only what is lighter or duller than that can be a shadow.
      */
-    const isShadow = (i: number) => {
-      if (i < low || labAt(pixels, i * 4)[0] < 18) return false;
+    const offHue = (i: number) => {
       const [light, a, b] = labAt(smooth, i * 4);
-      if (light < 28 || light > paper[0] || Math.hypot(a, b) > 14) return false;
-      return (drawing[i * 4 + 3] as number) <= 128 || other(i, [light, a, b], 14);
+      const dark = light / paper[0];
+      return Math.hypot(a - paper[1] * dark, b - paper[2] * dark);
+    };
+    const isShadow = (i: number) => {
+      if (i < low) return false;
+      const [sharp, sa, sb] = labAt(pixels, i * 4);
+      if (sharp < 18 || Math.hypot(sa, sb) > 18) return false;
+      const [light, a, b] = labAt(smooth, i * 4);
+      const free = (drawing[i * 4 + 3] as number) <= 128;
+      // The line round a foot is much darker than what is beside it, and the lines of a hatched shadow only a little.
+      if (light < 28 || sharp < light - 21 || offHue(i) > (free && light > 60 ? 6 : 3.5)) return false;
+      if (free) return true;
+      const [was, wa, wb] = labAt(drawing, i * 4);
+      return light - was > 10 || Math.hypot(wa, wb) - Math.hypot(a, b) > 14;
     };
     const without = new Uint8Array(outside);
     for (let turn = 0; turn < 4; turn++) {
@@ -527,7 +542,7 @@ export function cutOut(
       without.set(flood(w, h, around, (i) => without[i] === 1 || isShadow(i)));
       // When the light between the lines is gone, the lines are what is thin.
       const thin = thinIn(w, h, without, Math.max(Math.floor(low), 0)).filter(
-        (i) => (drawing[i * 4 + 3] as number) <= 128 || other(i, labAt(smooth, i * 4), 14),
+        (i) => offHue(i) < 6 && ((drawing[i * 4 + 3] as number) <= 128 || other(i, labAt(smooth, i * 4), 14)),
       );
       if (thin.length === 0) break;
       for (const i of thin) without[i] = 1;

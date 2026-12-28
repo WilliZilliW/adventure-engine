@@ -11,7 +11,7 @@ What the first game that was made with the guide has shown, most of all about pa
 - New: `face` of a film names what the face has. It is told with every single expression, so that freckles stay and nobody grows old by being angry.
 - Mended: whoever nods has no gap in the collar any more. A painted collar can stand higher than the drawn one, so the head is told from the clothes by its colours, and it goes on a little under them. Cut the paintings again for it.
 - New: what was drawn in one colour has the same one in every position. Each sheet is painted by itself, and a coat came out grey-blue on one and bright blue on the next. `cut` gives every position the colours of the first painting, and leaves light, folds and brushwork as they are. It tells when something was very different, and when something else was painted there.
-- Mended: whoever is cut out of a painting takes no paper and no shadow along between the legs, and no pale light on somebody is taken for paper. The drawing now also tells what colour something should have. Cut the paintings again for it.
+- Mended: whoever is cut out of a painting takes no paper and no shadow along between the legs, and no pale light on somebody and no white stocking is taken for paper or shadow. The drawing now also tells what colour something should have. Cut the paintings again for it.
 - New: `art.mjs cut hero yard items` cuts only these, and leaves everything else as it was.
 - Changed: `art.mjs cut` takes about a third of the time.
 - New: `sound` of a line names what is heard with it, and `turn.cue` takes the name of a sound for which nobody has made a show. `missingOnStage` tells when there is no such sound.
