@@ -1022,6 +1022,43 @@ const artChecks = {
     })()`);
     assert.deepEqual(seen, [255, 0, 255, 0]);
   },
+  async 'no paper and no shadow stays between two thin legs, and a pale light on scales does'(game) {
+    const seen = await game.run(`(async () => {
+      const { canvasOf, cutOut } = await import('/tools/art/paint-over.ts');
+      const PAPER = '#e4dcc4';
+      const box = (ctx, colour, ...at) => { ctx.fillStyle = colour; ctx.fillRect(...at); };
+      // Drawn with thick legs and a narrow gap, painted with thin ones, and a shadow of pen lines under them.
+      const body = (ctx, leg, colours) => {
+        box(ctx, colours[0], 100, 40, 120, 140);
+        box(ctx, colours[1], 100, 180, leg, 120);
+        box(ctx, colours[1], 220 - leg, 180, leg, 120);
+      };
+      const painting = canvasOf(320, 320, (ctx) => {
+        box(ctx, PAPER, 0, 0, 320, 320);
+        box(ctx, '#8a8a84', 80, 290, 160, 14);
+        for (let y = 290; y < 304; y += 3) box(ctx, '#3a3a38', 80, y, 160, 1);
+        body(ctx, 42, ['#3c5a8c', '#4a3020']);
+        // As pale as the paper, up to the edge, but uneven.
+        for (let y = 60; y < 100; y++)
+          for (let x = 188; x < 220; x++) if ((x * 7 + y * 5) % 11 < 7) box(ctx, (x + y) % 2 ? PAPER : '#d2ccb8', x, y, 1, 1);
+        // A stain on the paper between the legs.
+        box(ctx, '#f4f0e2', 156, 220, 8, 8);
+      });
+      const mask = canvasOf(320, 320, (ctx) => body(ctx, 56, ['#3c5a8c', '#4a3020']));
+      const { canvas } = cutOut(painting, mask, { x: 0, y: 0, w: 320, h: 320 }, true);
+      const { data } = canvas.getContext('2d').getImageData(0, 0, 320, 320);
+      const share = (x, y, w, h) => {
+        let n = 0;
+        for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (data[(j * 320 + i) * 4 + 3] > 128) n++;
+        return Math.round((n / (w * h)) * 100);
+      };
+      return { gap: share(146, 186, 28, 112), shadow: share(84, 292, 12, 12), legs: share(104, 184, 34, 112), light: share(186, 58, 30, 44) };
+    })()`);
+    assert.ok(seen.gap < 2, `${seen.gap} % between the legs is still there`);
+    assert.ok(seen.shadow < 2, `${seen.shadow} % of the shadow is still there`);
+    assert.ok(seen.legs > 97, `only ${seen.legs} % of the leg is there`);
+    assert.ok(seen.light > 95, `only ${seen.light} % of the light is there`);
+  },
 };
 const bodyChecks = (folder) => ({
   async 'every body is drawn in every move, from every side'(game) {

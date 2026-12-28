@@ -323,15 +323,38 @@ export function movedBy(
 /** The width of a brush that finds its way round a figure, but not into it through a gap in the outline. In pixels, halved. */
 const BRUSH = 4;
 
+/** Every place of a disc round a pixel. */
+function discOf(radius: number): [number, number][] {
+  const disc: [number, number][] = [];
+  for (let y = -radius; y <= radius; y++)
+    for (let x = -radius; x <= radius; x++) if (x * x + y * y <= radius * radius) disc.push([x, y]);
+  return disc;
+}
+
+/** What is not `outside` from the pixel `from` on, and too thin for a small disc: lines of a pen, and not a shoe. */
+function thinIn(w: number, h: number, outside: Uint8Array, from: number): number[] {
+  const disc = discOf(3);
+  const start = Math.max(from - 8 * w, 0);
+  const thick = new Uint8Array(w * h);
+  for (let i = start; i < w * h; i++) {
+    if (outside[i]) continue;
+    const [x, y] = [i % w, Math.floor(i / w)];
+    const at = disc.map(([dx, dy]) => [x + dx, y + dy] as const);
+    if (at.some(([nx, ny]) => nx < 0 || ny < 0 || nx >= w || ny >= h || outside[ny * w + nx])) continue;
+    for (const [nx, ny] of at) thick[ny * w + nx] = 1;
+  }
+  const found: number[] = [];
+  for (let i = from; i < w * h; i++) if (!outside[i] && !thick[i]) found.push(i);
+  return found;
+}
+
 /**
  * What has been taken for paper and is not: a shining forehead has the colour of the paper, and a gap of a pixel in the
  * outline lets it run out. So wherever there is room for a brush, but no way for the brush to get there, and something was
  * drawn, that is part of the figure.
  */
 function leaks(w: number, h: number, outside: Uint8Array, drawn: (i: number) => boolean): number[] {
-  const disc: [number, number][] = [];
-  for (let y = -BRUSH; y <= BRUSH; y++)
-    for (let x = -BRUSH; x <= BRUSH; x++) if (x * x + y * y <= BRUSH * BRUSH) disc.push([x, y]);
+  const disc = discOf(BRUSH);
   const round = (i: number, each: (n: number) => boolean) => {
     const [x, y] = [i % w, Math.floor(i / w)];
     return disc.every(([dx, dy]) => {
@@ -396,7 +419,20 @@ export function cutOut(
       2,
     ),
   );
-  const isPaper = (i: number) => distance(i) < ((deep[i * 4 + 3] as number) > 200 ? 3 : 13);
+  /**
+   * Something was drawn here, but it looks quite different from `seen`. A painted leg is often thinner than the drawn one,
+   * and then there is paper, or a shadow, where a dark boot was drawn.
+   */
+  const other = (i: number, seen: Lab, by = 32) =>
+    (drawing[i * 4 + 3] as number) > 128 && apartFrom(labAt(drawing, i * 4), seen) > by;
+  /**
+   * Bare paper is even, and a light on somebody is not, even where it is as pale. So what counts as paper is only as uneven
+   * as this one came out, and its soft edge is taken along afterwards.
+   */
+  const bare = far.filter((_, i) => (near[i * 4 + 3] as number) === 0).sort();
+  const even = Math.min(Math.max((bare[Math.floor(bare.length * 0.9)] ?? 0) * 1.8, 3), 9);
+  const kept = (i: number) => (deep[i * 4 + 3] as number) > 200 && !other(i, paper);
+  const isPaper = (i: number) => distance(i) < (kept(i) ? 3 : even);
   const outside = flood(w, h, edge, isPaper);
   for (const i of leaks(w, h, outside, (at) => (drawing[at * 4 + 3] as number) > 128)) outside[i] = 0;
   // Between the legs and under an arm there is paper as well, but not where the drawing has something.
@@ -404,29 +440,124 @@ export function cutOut(
   for (let i = 0; i < seen.length; i++) {
     if (seen[i] || distance(i) >= 6) continue;
     const hole = spotAt(w, h, i, seen, isPaper);
-    const covered = hole.filter((n) => (drawing[n * 4 + 3] as number) > 128).length;
-    if (hole.length > 40 && covered < hole.length * 0.5) for (const n of hole) outside[n] = 1;
+    const free = hole.filter((n) => (drawing[n * 4 + 3] as number) <= 128).length;
+    const covered = hole.filter((n) => (drawing[n * 4 + 3] as number) > 128 && !other(n, paper)).length;
+    if (hole.length > 40 && free > hole.length * 0.1 && covered < hole.length * 0.5)
+      for (const n of hole) outside[n] = 1;
   }
+  const beside = (i: number) => {
+    const x = i % w;
+    return [...(x > 0 ? [i - 1] : []), ...(x < w - 1 ? [i + 1] : []), i - w, i + w];
+  };
+  const grow = () => {
+    for (let turn = 0; turn < 3; turn++) {
+      const next: number[] = [];
+      for (let i = 0; i < w * h; i++) {
+        if (outside[i] || kept(i) || distance(i) >= (other(i, paper) ? 18 : 13)) continue;
+        if (beside(i).some((n) => outside[n] === 1)) next.push(i);
+      }
+      for (const i of next) outside[i] = 1;
+    }
+  };
+  grow();
+  // Between two curls and high up between two legs it has a shade of its own, but it is smooth, and what is round it is
+  // something quite different. A light on scales is not smooth, and round a stripe of white wool there is more wool.
+  const slope = (i: number) => {
+    const [left, right, up, down] = [i - 1, i + 1, i - w, i + w].map((n) => labAt(pixels, n * 4)) as [
+      Lab,
+      Lab,
+      Lab,
+      Lab,
+    ];
+    return Math.hypot(apartFrom(left, right), apartFrom(up, down)) / 2;
+  };
+  const pale = (i: number) => distance(i) < 10;
+  const met = new Uint8Array(outside);
+  for (let i = 0; i < met.length; i++) {
+    if (met[i] || !pale(i)) continue;
+    const loop = spotAt(w, h, i, met, pale);
+    if (loop.length < 16 || loop.filter(kept).length > loop.length * 0.15) continue;
+    if (!loop.some((n) => [-4, 4, -4 * w, 4 * w].some((by) => outside[n + by] === 1))) continue;
+    const mine = new Set(loop);
+    // A shining forehead is smooth too, but it is broad.
+    if (
+      loop.some((n) =>
+        [-7, 7, -7 * w, 7 * w, 5 * w + 5, 5 * w - 5, -5 * w + 5, -5 * w - 5].every((by) => mine.has(n + by)),
+      )
+    )
+      continue;
+    const round = loop
+      .flatMap((n) => [n - 3, n + 3, n - 3 * w, n + 3 * w])
+      .filter((n) => n >= 0 && n < w * h && !mine.has(n) && !outside[n])
+      .map(distance)
+      .sort((a, b) => a - b);
+    if ((round[Math.floor(round.length / 2)] ?? 0) < 35) continue;
+    const inner = loop.filter(
+      (n) => beside(n).length === 4 && beside(n).every((at) => at >= 0 && at < w * h && pale(at)),
+    );
+    const slopes = inner.map(slope).sort((a, b) => a - b);
+    if ((slopes[Math.floor(slopes.length / 2)] ?? 9) < 2.6) for (const n of loop) outside[n] = 1;
+  }
+  grow();
   if (stands) {
     let [top, bottom] = [h, 0];
     for (let i = 0; i < w * h; i++)
       if ((drawing[i * 4 + 3] as number) > 128)
         [top, bottom] = [Math.min(top, Math.floor(i / w)), Math.floor(i / w)];
     const low = (bottom - (bottom - top) * 0.12) * w;
-    /** Pale and without a colour of its own, where nothing was drawn. The outline of a shoe is dark and stops it. */
+    const smooth = pixelsOf(
+      blurred(
+        canvasOf(w, h, (ctx) => ctx.drawImage(painting, -x, -y)),
+        1.6,
+      ),
+    );
+    /**
+     * Grey, without a colour of its own, where nothing like it was drawn. Some of it is hatched with a pen, so it is looked at
+     * a little from afar, but the outline of a shoe is black and stops it.
+     */
     const isShadow = (i: number) => {
-      if (i < low || (drawing[i * 4 + 3] as number) > 128) return false;
-      const [light, a, b] = labAt(pixels, i * 4);
-      return light > 42 && light < paper[0] && Math.hypot(a, b) < 18;
+      if (i < low || labAt(pixels, i * 4)[0] < 18) return false;
+      const [light, a, b] = labAt(smooth, i * 4);
+      if (light < 28 || light > paper[0] || Math.hypot(a, b) > 14) return false;
+      return (drawing[i * 4 + 3] as number) <= 128 || other(i, [light, a, b], 14);
     };
-    const around = Array.from({ length: w * h }, (_, i) => i).filter((i) => outside[i]);
-    outside.set(flood(w, h, around, (i) => outside[i] === 1 || isShadow(i)));
+    const without = new Uint8Array(outside);
+    for (let turn = 0; turn < 4; turn++) {
+      const around = Array.from({ length: w * h }, (_, i) => i).filter((i) => without[i]);
+      without.set(flood(w, h, around, (i) => without[i] === 1 || isShadow(i)));
+      // When the light between the lines is gone, the lines are what is thin.
+      const thin = thinIn(w, h, without, Math.max(Math.floor(low), 0)).filter(
+        (i) => (drawing[i * 4 + 3] as number) <= 128 || other(i, labAt(smooth, i * 4), 14),
+      );
+      if (thin.length === 0) break;
+      for (const i of thin) without[i] = 1;
+    }
+    // A grey shoe without an outline would go the same way. A shadow takes only a little of where something was drawn.
+    let [lost, all] = [0, 0];
+    for (let i = Math.max(Math.floor(low), 0); i < w * h; i++)
+      if ((drawing[i * 4 + 3] as number) > 128) {
+        all++;
+        if (without[i] && !outside[i]) lost++;
+      }
+    for (let i = 0; i < w * h; i++)
+      if (without[i] && (lost < all * 0.2 || (drawing[i * 4 + 3] as number) <= 128)) outside[i] = 1;
   }
   // Only what hangs together with something that was drawn.
   const drawnAt = Array.from({ length: w * h }, (_, i) => i).filter(
     (i) => (drawing[i * 4 + 3] as number) > 200,
   );
   const mine = flood(w, h, drawnAt, (i) => !outside[i]);
+  // A stain on the paper between the legs lies where a leg was drawn, but it is no leg.
+  const apart = Uint8Array.from(mine, (is) => 1 - is);
+  const pieces: number[][] = [];
+  for (const i of drawnAt) if (!apart[i]) pieces.push(spotAt(w, h, i, apart, (n) => mine[n] === 1));
+  const largest = Math.max(...pieces.map((one) => one.length), 0);
+  for (const one of pieces)
+    if (
+      one.length < largest * 0.01 &&
+      one.filter((i) => other(i, labAt(pixels, i * 4))).length > one.length / 2
+    )
+      for (const i of one) mine[i] = 0;
   const soft = pixelsOf(
     blurred(
       canvasOf(w, h, (ctx) => {
