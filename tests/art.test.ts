@@ -284,22 +284,25 @@ describe('a figure that is drawn frame by frame', () => {
 describe('what is asked of whoever paints', () => {
   it('has the same words about the style in every picture', () => {
     const faces = facesOf(doll, { moods: ['cross'], mouths: ['o'] });
-    const jobs = jobsOf(
-      {
-        folder: 'art/ink',
-        out: 'out',
-        cut: 'cut.json',
-        style: 'an ink drawing',
-        places: { hall: { words: 'A hall.', draw: [] } },
-        sheets: { all: { who: ['ann'], words: 'Ann in parts.', like: ['paintings/place-hall.webp'] } },
-        films: { ann: { words: 'Ann.' } },
-      },
-      {
-        sheets: { all: ['all-1', 'all-2'] },
-        films: { ann: ['ann-1'] },
-        heads: { ann: faces.map((face) => ({ name: face.name.replace('rest', 'ann-face'), face })) },
-      },
-    );
+    const ask = (feelings?: Record<string, string>) =>
+      jobsOf(
+        {
+          folder: 'art/ink',
+          out: 'out',
+          cut: 'cut.json',
+          style: 'an ink drawing',
+          places: { hall: { words: 'A hall.', draw: [] } },
+          sheets: { all: { who: ['ann'], words: 'Ann in parts.', like: ['paintings/place-hall.webp'] } },
+          films: { ann: { words: 'Ann.' } },
+          feelings,
+        },
+        {
+          sheets: { all: ['all-1', 'all-2'] },
+          films: { ann: ['ann-1'] },
+          heads: { ann: faces.map((face) => ({ name: face.name.replace('rest', 'ann-face'), face })) },
+        },
+      );
+    const jobs = ask();
     const wordsOf = (name: string) =>
       jobs.find(({ out }) => out === `paintings/film-ann-face${name}.webp`)?.prompt;
     expect(jobs.at(-1)).toMatchObject({ images: ['sources/film-ann-face.png'], w: 512, h: 512 });
@@ -309,6 +312,10 @@ describe('what is asked of whoever paints', () => {
       /^Change only the expression.*calm.*speaks.*small and round.*very same one.*just as old\. Ann\./,
     );
     expect(wordsOf('~cross')).toMatch(/angry.*mouth is shut/);
+    // A game tells how its own feelings look.
+    expect(ask({ cross: 'cold as ice' }).find(({ out }) => /cross\.webp$/.test(out))?.prompt).toMatch(
+      /Now it is cold as ice\./,
+    );
     expect(wordsOf('~cross~blink')).toMatch(/angry.*Both eyes are shut/);
     // A face keeps the style of the head that it is painted from.
     expect(jobs.every(({ out, prompt }) => / an ink drawing[.,]/.test(prompt) !== /-face/.test(out))).toBe(

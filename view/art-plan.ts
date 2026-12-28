@@ -99,6 +99,11 @@ export interface ArtPlan {
   items?: Record<string, ItemPlan>;
   /** By the name of the figure whose joints show the positions. */
   films?: Record<string, FilmPlan>;
+  /**
+   * How the moods of the game's own look, for whoever paints the faces: `frosty: 'cold and offended, with half-shut eyes and
+   * the corners of the mouth down'`. The moods that every ready body has are told already.
+   */
+  feelings?: Record<string, string>;
   /** The parts of figures that the game goes on drawing itself. The parts of the face without this. */
   leave?: RegExp;
 }
@@ -140,7 +145,7 @@ const FEELINGS: Record<string, string> = {
   sly: 'sly, with a crooked smile, narrowed eyes and one raised brow',
   proud: 'proud and haughty, with lowered lids, raised brows and pressed lips',
 };
-const feeling = (mood: string): string => FEELINGS[mood] ?? mood;
+const feeling = (mood: string, own?: Record<string, string>): string => own?.[mood] ?? FEELINGS[mood] ?? mood;
 
 const MOUTHS: Record<string, string> = {
   a: 'The mouth is wide open, as in the middle of a loud word.',
@@ -152,8 +157,8 @@ const MOUTHS: Record<string, string> = {
 export const CLOSE = 512;
 
 /** What is different in one face from the calm one. */
-function faceIn({ mood, mouth, shut }: Shot): string {
-  const feels = mood ? `Now it is ${feeling(mood)}. That is seen from far away.` : 'It is still calm.';
+function faceIn({ mood, mouth, shut }: Shot, own?: Record<string, string>): string {
+  const feels = mood ? `Now it is ${feeling(mood, own)}. That is seen from far away.` : 'It is still calm.';
   if (shut) return `${feels} Both eyes are shut.`;
   if (mouth === undefined) return `${feels} The mouth is ${mood === 'merry' ? 'as wide as that' : 'shut'}.`;
   return `${feels} It speaks. ${MOUTHS[mouth] ?? `The mouth is as in ${mouth}.`}`;
@@ -290,7 +295,7 @@ export function jobsOf(
       jobs.push({
         out: `paintings/film-${one}.webp`,
         images: [`sources/film-${name}-face.png`],
-        prompt: `Change only the expression of this face. ${faceIn(face)} It is the very same one as in the picture, and just as old. ${words}${face.shut ? '' : ' The eyes are painted in the same simple way as in the picture, large and of the same colour.'} Everything else stays exactly as it is and as it is painted: ${bare ? 'the nose, the ears' : 'the hair, the nose, the ears, the clothes'}, the smoothness and the colour of the skin, the outline, the size and the place of the head. The background stays empty.`,
+        prompt: `Change only the expression of this face. ${faceIn(face, plan.feelings)} It is the very same one as in the picture, and just as old. ${words}${face.shut ? '' : ' The eyes are painted in the same simple way as in the picture, large and of the same colour.'} Everything else stays exactly as it is and as it is painted: ${bare ? 'the nose, the ears' : 'the hair, the nose, the ears, the clothes'}, the smoothness and the colour of the skin, the outline, the size and the place of the head. The background stays empty.`,
         w: CLOSE,
         h: CLOSE,
         seed,
