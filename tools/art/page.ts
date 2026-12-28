@@ -77,6 +77,7 @@ async function sources(): Promise<Record<string, string>> {
     heads[name] = faces.map(({ name: one, drawn }) => ({
       name: one,
       faces: drawn.film.shots.map(({ shot }) => shot),
+      size: drawn.film.size,
     }));
   }
   if (notes.length > 0) made.notes = JSON.stringify(notes);

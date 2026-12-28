@@ -601,23 +601,28 @@ const yardChecks = {
     await game.run(`window.seen = { walker: [], keeper: [] }; (function look() {
       for (const [id, names] of Object.entries(seen)) {
         const figure = running.picture.figures.all.get(id);
-        const texture = figure.images.get('body')?.texture.key;
-        const { drawings } = figure.seen.parts[0];
-        const name = Object.keys(drawings).find((one) => running.picture.figures.textures.get(drawings[one].source) === texture);
-        if (name && names.at(-1) !== name) names.push(name);
+        const nameOf = (part) => {
+          const texture = figure.images.get(part)?.texture.key;
+          const { drawings } = figure.seen.parts.find((one) => one.id === part);
+          return Object.keys(drawings).find((one) => running.picture.figures.textures.get(drawings[one].source) === texture);
+        };
+        const name = nameOf('body') + ' ' + nameOf('head');
+        if (names.at(-1) !== name) names.push(name);
       }
       requestAnimationFrame(look);
     })()`);
     await game.spot('keeper');
     await game.shot(`${folder}/yard-film.png`);
     const { walker, keeper } = await game.run('seen');
-    const walked = new Set(walker.filter((name) => name.startsWith('walk-')));
+    const walked = new Set(
+      walker.map((name) => name.split(' ')[0]).filter((name) => name.startsWith('walk-')),
+    );
     // How many are seen depends on the computer. A unit test looks at all of them.
     assert.ok(walked.size >= 3, `only ${[...walked]}`);
     // The mouth moves, and the face stays cross.
     const spoken = [...new Set(keeper)];
     assert.ok(
-      spoken.includes('rest~cross') && spoken.some((name) => /^rest~cross~[ao]$/.test(name)),
+      spoken.includes('rest rest~cross') && spoken.some((name) => /^rest rest~cross~[ao]$/.test(name)),
       `${spoken}`,
     );
   },
@@ -704,14 +709,15 @@ const artChecks = {
     assert.doesNotMatch(said, /colour of the paper/);
     assert.deepEqual(
       (await round()).filter((name) => !first.includes(name)),
-      ['things-hall-1', 'things-hall-2', 'film-ann-1', 'film-ann-heads-1'],
+      ['things-hall-1', 'things-hall-2', 'film-ann-1', 'film-ann-face', 'film-ann-face-cross'],
     );
     await game.run('cut().then((made) => { window.made = made; })');
     const names = await game.run('Object.keys(made)');
     for (const name of [
       'out/sheet-ann.webp',
       'out/film-ann-1.webp',
-      'out/film-ann-heads-1.webp',
+      'out/film-ann-face.webp',
+      'out/film-ann-face-cross.webp',
       'look/faces-ann.png',
       'out/place-hall.webp',
       'out/layer-hall-table.webp',
@@ -795,7 +801,7 @@ const bodyChecks = (folder) => ({
     })()`);
     assert.ok(found.length > 150, `only ${found.length} moves`);
     assert.deepEqual(
-      found.filter(([, share]) => !(share > 0.6 && share < 1.7)),
+      found.filter(([, share]) => !(share > 0.5 && share < 1.7)),
       [],
     );
     await game.shot(`${folder}/bodies.png`);

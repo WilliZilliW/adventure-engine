@@ -136,7 +136,7 @@ export function poseOf(
     pose: together(
       poseAt(one, one.ms * at),
       mood === undefined ? undefined : seen.moods?.[mood],
-      mouth === undefined || !talk ? undefined : { [talk.part]: { shows: mouth } },
+      mouth === undefined || !talk ? undefined : mouthOf(talk, mouth),
       shut ? seen.blink : undefined,
     ),
   };
@@ -190,7 +190,8 @@ export function filmed<Source>(
     }
     const words = new Set(Object.keys(faces).flatMap((name) => name.split('~').slice(1)));
     const moods = Object.entries(from.moods ?? {}).filter(([mood]) => words.has(mood));
-    const mouths = from.talk ? mouthNames(from.talk).filter((mouth) => words.has(mouth)) : [];
+    const spoken = new Set([...words].filter((word) => word !== SHUT && !from.moods?.[word]));
+    const mouths = from.talk ? mouthNames(from.talk, spoken) : [];
     return {
       parts: [
         ...(words.size > 0 || faces.rest
@@ -234,8 +235,26 @@ export function filmed<Source>(
   };
 }
 
-const mouthNames = (talk: NonNullable<Puppet['talk']>): string[] =>
-  'shows' in talk ? talk.shows : talk.adds;
+type Talk = NonNullable<Puppet['talk']>;
+
+/** A jaw has no drawings with names. `a` is as far open as it goes, and any other mouth is half open. */
+const mouthOf = (talk: Talk, mouth: string): Pose => ({
+  [talk.part]:
+    'turns' in talk ? { turn: Math.max(...talk.turns) * (mouth === 'a' ? 1 : 0.5) } : { shows: mouth },
+});
+
+/** The mouths in the order in which they take turns, out of those that have been drawn. */
+function mouthNames(talk: Talk, has: Set<string>): string[] {
+  if (!('turns' in talk)) return ('shows' in talk ? talk.shows : talk.adds).filter((mouth) => has.has(mouth));
+  const others = [...has].filter((mouth) => mouth !== 'a');
+  return talk.turns.flatMap((turn, i) =>
+    turn > Math.max(...talk.turns) * 0.7 && has.has('a')
+      ? ['a']
+      : turn > 0
+        ? (others[i % others.length] ?? [])
+        : [],
+  );
+}
 
 /** Whoever is drawn once still breathes. */
 const breathing = (shows: string, neck: number): Move => ({

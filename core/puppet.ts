@@ -86,8 +86,11 @@ export interface Puppet<Source = unknown> {
   moves: Record<string, Move>;
   /** Faces for feelings. Any names. */
   moods?: Record<string, Pose>;
-  /** The drawings that take turns in one part while the figure speaks. */
-  talk?: { part: string; shows: string[] } | { part: string; adds: string[] };
+  /** The drawings that take turns in one part while the figure speaks, or how far a jaw is turned, in degrees. */
+  talk?:
+    | { part: string; shows: string[] }
+    | { part: string; adds: string[] }
+    | { part: string; turns: number[] };
   /** Shown for a moment every now and then. */
   blink?: Pose;
   /** How far two steps take it, in units. */
@@ -233,7 +236,9 @@ export function layOut(puppet: Puppet, pose: Pose): Laid[] {
 export const mouthsOf = (talk: NonNullable<Puppet['talk']>): Pose[] =>
   'shows' in talk
     ? talk.shows.map((shows) => ({ [talk.part]: { shows } }))
-    : talk.adds.map((word) => ({ [talk.part]: { adds: [word] } }));
+    : 'turns' in talk
+      ? talk.turns.map((turn) => ({ [talk.part]: { turn } }))
+      : talk.adds.map((word) => ({ [talk.part]: { adds: [word] } }));
 
 /** For tests: names of parts, drawings and moves that a puppet uses but does not have. */
 export function missingIn(puppet: Puppet): string[] {

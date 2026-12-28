@@ -8,7 +8,6 @@ import {
   filmsOf,
   finishedPlace,
   itemsOf,
-  jointed,
   PAPER,
   painting,
   placeOf,
@@ -19,7 +18,7 @@ import {
   thingsOf,
   W,
 } from './drawn';
-import { fitted, inTwo, type Piece, unlike } from './heads';
+import { type Fit, fitted, inTwo, type Piece, patched, unlike } from './heads';
 import { contact, everyFace, fourWays } from './looks';
 import {
   type Box,
@@ -126,6 +125,12 @@ type FilmsOf = Awaited<ReturnType<typeof filmsOf>>;
 /** Smaller than this, two painted faces look the same although the drawings of them do not. */
 const SAME = 9;
 
+const moved = ({ joint, density, ...piece }: Piece, [x, y]: Fit['by']): Piece => ({
+  ...piece,
+  density,
+  joint: [joint[0] - x * density, joint[1] - y * density],
+});
+
 /** The faces of somebody: each lies on the one at rest, so that nothing but the face moves when they take turns. */
 async function facesIn(key: string, heads: FilmsOf['heads'], notes: string[]) {
   const [mine, sheets]: [Sheets, HTMLCanvasElement[]] = [[], []];
@@ -135,34 +140,42 @@ async function facesIn(key: string, heads: FilmsOf['heads'], notes: string[]) {
     const raw = await painting(`film-${name}`);
     if (!raw) {
       notes.push(`film-${name} is not painted yet`);
-      return undefined;
+      if (!rest) return undefined;
+      continue;
     }
-    const by = raw.width / W;
     const finished = canvasOf(raw.width, raw.height);
-    const shots = shotsOn(raw, drawn).map((shot) => {
-      const { one, box, canvas, covered } = shot;
-      (finished.getContext('2d') as Ctx).drawImage(canvas, box.x, box.y);
-      const piece = jointed(shot, drawn, by);
-      const doll = canvasOf(canvas.width, canvas.height, (ctx) =>
-        ctx.drawImage(inSize(drawn.mask, raw.width, raw.height), -box.x, -box.y),
-      );
+    const dolls = inSize(drawn.mask, raw.width, raw.height);
+    const shots = shotsOn(raw, drawn);
+    rest ??= shots[0]?.piece as Piece;
+    // The finished head that shows the painter who it is stays out of the other sheets.
+    const own = mine.length > 0 ? shots.slice(1) : shots;
+    let base: { drawn: Piece; painted: Piece } | undefined;
+    const placed = own.map(({ one, box, canvas, piece, covered }) => {
+      const where = `${name} ${one.shot.name}`;
       if (covered < 0.8)
-        notes.push(`${name} ${one.shot.name}: only ${Math.round(covered * 100)} % of the drawing is painted`);
-      rest ??= piece;
-      const { by: moved, apart } = fitted(rest, piece);
-      if (apart > 25) notes.push(`${name} ${one.shot.name} does not look like the same person`);
-      const foot = one.foot.map((at, n) => at - (moved[n] as number) * drawn.film.scale) as [number, number];
-      const joint = piece.joint.map((at, n) => at - (moved[n] as number) * piece.density) as [number, number];
-      faces.push({ name: one.shot.name, drawn: { ...piece, source: doll }, painted: { ...piece, joint } });
+        notes.push(`${where}: only ${Math.round(covered * 100)} % of the drawing is painted`);
+      const source = canvasOf(canvas.width, canvas.height, (ctx) => ctx.drawImage(dolls, -box.x, -box.y));
+      const doll = { ...piece, source };
+      const fit = fitted(base?.painted ?? (rest as Piece), piece);
+      if (fit.apart > 25) notes.push(`${where} does not look like the same person`);
+      let painted = moved(piece, fit.by);
+      let { foot } = one;
+      if (base) {
+        painted = { ...piece, source: patched(base.painted, painted, [base.drawn, doll], piece) };
+      } else {
+        base = { drawn: doll, painted };
+        foot = foot.map((at, n) => at - (fit.by[n] as number) * drawn.film.scale) as typeof foot;
+      }
+      (finished.getContext('2d') as Ctx).drawImage(painted.source, box.x, box.y);
+      faces.push({ name: one.shot.name, drawn: doll, painted });
       return { ...one, foot };
     });
-    mine.push({ name: `film-${name}`, film: { ...drawn.film, shots } });
+    mine.push({ name: `film-${name}`, film: { ...drawn.film, shots: placed } });
     sheets.push(finished);
   }
   if (!rest) return undefined;
   for (const [i, one] of faces.entries())
     for (const other of faces.slice(i + 1)) {
-      if (one.name === other.name) continue;
       const more = unlike([one.drawn, other.drawn], [one.painted, other.painted]);
       if (more < SAME) notes.push(`${key}: the faces ${one.name} and ${other.name} look the same`);
     }
@@ -187,8 +200,7 @@ export async function cutFilms({ made, cut, notes }: Out): Promise<void> {
       }
       const finished = canvasOf(raw.width, raw.height);
       const onto = finished.getContext('2d') as Ctx;
-      const shots = shotsOn(raw, drawn).map((shot) => {
-        const { one, box, canvas, tall, covered } = shot;
+      const shots = shotsOn(raw, drawn).map(({ one, box, canvas, piece, tall, covered }) => {
         const where = `${name} ${[one.shot.name, one.shot.side].filter(Boolean).join(' ')}`;
         if (covered < 0.8)
           notes.push(
@@ -196,7 +208,7 @@ export async function cutFilms({ made, cut, notes }: Out): Promise<void> {
           );
         else if (Math.abs(tall - 1) > 0.06)
           notes.push(`${where}: ${Math.round(tall * 100)} % as high as the drawing`);
-        const two = faces && !one.shot.side && inTwo(puppet, one.shot, jointed(shot, drawn, raw.width / W));
+        const two = faces && !one.shot.side && inTwo(puppet, one.shot, piece);
         if (!two) {
           onto.drawImage(canvas, box.x, box.y);
           return one;

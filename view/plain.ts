@@ -422,6 +422,15 @@ export function plain({
         }
         return;
       case 'wing':
+        if (shows === 'tucked')
+          return blob(ctx, of(shade(coat, 0.8)), box, [
+            [0.42, 0.36],
+            [0.66, 0.04],
+            [0.94, 0.04],
+            [1, 0.28],
+            [0.84, 0.46],
+            [0.56, 0.56],
+          ]);
         if (shows === 'folded')
           return blob(ctx, of(shade(coat, 0.8)), box, [
             [0, 0.62],

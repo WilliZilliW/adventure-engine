@@ -48,7 +48,7 @@ export const plan: ArtPlan = {
 - **`things`** come and go: what can be taken, a door that opens. The place is painted without them. Name them like their hotspots, and they are seen as long as the hotspot can be clicked.
 - **`light`** of the plan falls on the places. People and loose things are painted in even light, because they go from one place to the next.
 - **`paper`** is what people and loose things lie on. Whatever has the same colour is cut away with it, so white clothes ask for a darker paper. `sources` warns about it.
-- **`films`** are people frame by frame. A walk has eight drawings, a gesture two or three, whatever is held one. The head is painted apart, once for every mood with a shut mouth, with every one of the `mouths` and with shut eyes, and goes on the body in every position. So somebody can be cross and speak in the middle of a step. Five moods and two mouths are 24 heads, and that is one picture. From the front and from behind there is one face.
+- **`films`** are people frame by frame. A walk has eight drawings, a gesture two or three, whatever is held one. The head is painted apart, once for every mood with a shut mouth, with every one of the `mouths` and with shut eyes, and goes on the body in every position. So somebody can be cross and speak in the middle of a step. Every mood is a picture of its own with four or five heads: a painter who gets all of them at once mixes them up. While somebody speaks or blinks, only the mouth or the eyes are taken from the other head, because painted hair never comes out the same twice and would flicker. From the front and from behind there is one face.
 
 ### 2. Draw, paint, cut
 
@@ -60,7 +60,7 @@ python src/engine/tools/art/paint.py <the model> art/gouache
 npm run art -- cut       # cuts everything out and compares it with the plan
 ```
 
-There are two rounds because a painter paints best what is beside something finished. The things of a place are drawn into its painting. Somebody who is painted whole is painted first from all sides, and those finished ones stand on every further sheet among the dolls that are not. The first of the heads is cut out of the same picture. A second picture given beside the first one, "it should look like this", does not work: the model puts both into the same picture.
+There are two rounds because a painter paints best what is beside something finished. The things of a place are drawn into its painting. Somebody who is painted whole is painted first from all sides, and those finished ones stand on every further sheet among the dolls that are not. Their head is cut out of the same picture and stands beside the faces. A second picture given beside the first one, "it should look like this", does not work: the model puts both into the same picture.
 
 `paint.py` tells at its top which model it needs and how to get it. Any other painter will do, also a person: a painting of the same shape as `sources/<name>.png` goes into `paintings/<name>.webp`.
 

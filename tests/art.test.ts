@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { BEASTS, beast } from '../core/animals';
+import { undrawn } from '../core/body';
 import { apartFrom, fromLab, toLab } from '../core/colour';
-import { facesOf, filmed, headIn, headOf, poseOf, shotsOf } from '../core/film';
+import { facesOf, filmed, headIn, headOf, poseOf, type Shot, shotsOf } from '../core/film';
 import { layOut, missingIn, mouthsOf, type Puppet, poseAt, together } from '../core/puppet';
 import { largestScale, layOutSheets, spread } from '../core/sheet';
 import { jobsOf } from '../view/art-plan';
@@ -239,6 +241,26 @@ describe('a figure that is drawn frame by frame', () => {
     }
   });
 
+  it('can be an animal that speaks with its jaw', () => {
+    const cat = undrawn(beast(BEASTS.cat));
+    const heads = facesOf(cat, { moods: ['cross'], mouths: ['a', 'e'] });
+    const turnOf = (name: string) => {
+      const { seen, pose } = poseOf(headOf(cat), heads.find((shot) => shot.name === name) as never);
+      return layOut(seen, pose).find(({ id }) => id === 'jaw')?.turn ?? 0;
+    };
+    expect(turnOf('rest~a') - turnOf('rest')).toBe(20);
+    expect(turnOf('rest~cross~e') - turnOf('rest~cross')).toBe(10);
+    const painted = filmed(
+      cat,
+      shotsOf(cat, {}),
+      ({ name }) => ({ source: name, joint, holds: { head: { at: [40, -60] } } }),
+      Object.fromEntries(heads.map(({ name }) => [name, { source: name, joint }])),
+    );
+    // Wide open, a little, and shut in between.
+    expect(painted.talk).toEqual({ part: 'head', adds: ['a', 'e', 'a', 'e', 'e', ''] });
+    expect(missingIn(painted)).toEqual([]);
+  });
+
   it('is whole in every position as long as nobody has painted its faces', () => {
     const plain = filmed(doll, shots, ({ name }) => ({ source: name, joint }));
     expect(plain.parts.map(({ id }) => id)).toEqual(['body']);
@@ -260,6 +282,7 @@ describe('a figure that is drawn frame by frame', () => {
 
 describe('what is asked of whoever paints', () => {
   it('has the same words about the style in every picture', () => {
+    const faces = facesOf(doll, { moods: ['cross'], mouths: ['o'] });
     const jobs = jobsOf(
       {
         folder: 'art/ink',
@@ -273,11 +296,21 @@ describe('what is asked of whoever paints', () => {
       {
         sheets: { all: ['all-1', 'all-2'] },
         films: { ann: ['ann-1'] },
-        heads: { ann: [{ name: 'ann-heads-1', faces: facesOf(doll, { moods: ['cross'], mouths: ['o'] }) }] },
+        heads: {
+          ann: [
+            { name: 'ann-face', faces: faces.slice(0, 3), size: [640, 400] },
+            { name: 'ann-face-cross', faces: [faces[0] as Shot, ...faces.slice(3)], size: [640, 400] },
+          ],
+        },
       },
     );
-    expect(jobs.at(-1)?.prompt).toContain(
-      '1. the finished one; 2. calm, the mouth round and open, speaking; 3. calm, both eyes shut; 4. cross; 5. cross, the mouth round and open, speaking; 6. cross, both eyes shut.',
+    const [calm, cross] = jobs.slice(-2);
+    expect([calm?.w, calm?.h]).toEqual([640, 400]);
+    expect(calm?.prompt).toContain(
+      'The second one speaks with the mouth small and round, with open eyes. The third one has both eyes shut.',
+    );
+    expect(cross?.prompt).toMatch(
+      /still calm.*angry.*The second one is silent.*The fourth one has both eyes shut/,
     );
     expect(jobs.every(({ prompt }) => / as an ink drawing[.,]/.test(prompt))).toBe(true);
     expect(jobs.map(({ out, images }) => [out, images.length])).toEqual([
@@ -286,7 +319,8 @@ describe('what is asked of whoever paints', () => {
       ['paintings/sheet-all-2.webp', 2],
       ['paintings/film-ann-look.webp', 1],
       ['paintings/film-ann-1.webp', 1],
-      ['paintings/film-ann-heads-1.webp', 1],
+      ['paintings/film-ann-face.webp', 1],
+      ['paintings/film-ann-face-cross.webp', 1],
     ]);
   });
 });
