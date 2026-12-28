@@ -187,6 +187,8 @@ class Player<F extends Flags> implements Running<F> {
   /** When the player last moved something on, and the moment before which clicks do nothing. */
   private moved = 0;
   private deaf = 0;
+  /** When the last show ended and answers could be given. */
+  private free = 0;
   private told = 0;
   /** The moment before which the last line stays. */
   private stays = 0;
@@ -309,6 +311,7 @@ class Player<F extends Flags> implements Running<F> {
       await pause(Math.max(this.moved + SAME_CLICK, this.stays) - performance.now());
     } finally {
       this.shown = state;
+      this.free = performance.now();
       this.setBusy(false);
       this.refresh();
     }
@@ -545,6 +548,8 @@ class Player<F extends Flags> implements Running<F> {
     this.captions.choose(
       talkOptions(this.def, state).map((o) => o.text),
       (option) => {
+        // Somebody who hurries the text on with many clicks must not give an answer that they have not seen.
+        if (performance.now() < this.free + SAME_CLICK) return;
         this.captions.choose([], () => {});
         this.act({ type: 'choose', option });
       },

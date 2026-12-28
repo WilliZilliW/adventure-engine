@@ -211,6 +211,8 @@ export async function openGame(url, { width = 1920, height = 1080, stored = {} }
       for (const n of answers) {
         await game.until(`document.querySelectorAll('.options button').length > ${n}`);
         heard.push(`> ${await run(`document.querySelectorAll('.options button')[${n}].textContent`)}`);
+        // Answers that have just come do not listen yet.
+        await sleep(400);
         await game.tap(`.options button:nth-child(${n + 1})`);
         await sleep(30);
         await game.settle();

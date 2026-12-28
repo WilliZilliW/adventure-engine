@@ -2,6 +2,10 @@
 
 What each version means for a game that uses the engine. Newest first.
 
+## v0.3.1 (28 December 2026)
+
+- Fixed: answers that have just come do not listen for a third of a second. Before, somebody who hurried the text on with many clicks, or by pressing Enter again and again, could give the first answer without having seen it. A game has to change nothing. Tests that click by themselves have to wait for a moment before they give an answer, and `say` in `tools/browser.mjs` does.
+
 ## v0.3.0 (28 December 2026)
 
 - New: a part of a figure can belong to another part with `of`. Its drawings come in sets, one for every drawing of that part, so lids and lips can fit every face without a mood or a blink knowing which face is seen. A game that does not use it has to change nothing.

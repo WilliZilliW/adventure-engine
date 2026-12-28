@@ -276,6 +276,40 @@ const checks = {
     assert.equal(await game.run(text), 'For a coin.');
     assert.equal((await game.state()).talk, null);
   },
+  async 'hurried clicks give no answer that has not been seen'(game) {
+    /** Clicks in every frame, as fast as nobody can, until the answers have been there for a moment. */
+    const hurry = async (click) => {
+      await game.run(`window.there = 0; window.clicks = 0;
+        new MutationObserver((_, me) => {
+          if (!document.querySelector('.options button')) return;
+          window.there = performance.now(); me.disconnect();
+        }).observe(document.querySelector('.options'), { childList: true });
+        (function again() {
+          if (there && performance.now() - there > 150) return void (window.over = true);
+          window.over = false; clicks++; ${click};
+          requestAnimationFrame(again);
+        })()`);
+      await game.tap('.hotspots [data-id="guard"]');
+      await game.until('there && over', 10_000);
+      assert.equal(await game.run(`document.querySelectorAll('.options button').length`), 3);
+      assert.equal(await game.run('running.busy'), false);
+      assert.ok((await game.run('clicks')) > 1);
+    };
+    await game.spot('guard');
+    const [x, y] = await middleOf(game, '.options button');
+    await game.leaveTalk();
+    // The mouse stands where the first answer comes, and clicks on nothing but the text and the answers.
+    await hurry(`document.elementFromPoint(${x}, ${y})?.closest('.shield, .options button')?.click()`);
+    await game.leaveTalk();
+    // Enter moves the text on, and presses the answer that has the focus.
+    await hurry(`document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      document.activeElement?.closest('.options button')?.click()`);
+    // And a moment later they do listen.
+    await game.sleep(400);
+    await game.press('Enter');
+    await enterUntilFree(game);
+    assert.equal(await game.run(text), 'For a coin.');
+  },
   async 'another look is taken into use and remembered'(game) {
     const look = () => game.run('document.querySelector(".stage").dataset.look');
     const first = await look();
