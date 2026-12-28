@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { createServer } from 'vite';
 import { openGame } from './browser.mjs';
@@ -9,6 +9,7 @@ import { openGame } from './browser.mjs';
  *   node src/engine/tools/art.mjs sources art/plan.ts    draws what is painted over, and writes down what is asked for
  *   (whoever paints makes paintings/<name>.webp out of sources/<name>.png, for example src/engine/tools/art/paint.py)
  *   node src/engine/tools/art.mjs cut art/plan.ts        cuts the paintings for the game, and compares them with the plan
+ *   node src/engine/tools/art.mjs cut hero yard items    only this figure, this place and the carried things
  *
  * While drawing and painting:
  *
@@ -37,6 +38,9 @@ const page = await openGame(url.href);
 try {
   await page.until('document.title === "ready"', 60_000);
   const { cut, out, folder } = await page.run('window.out');
+  // Without anything cut before, a part of it would be a game with nearly nothing in it.
+  const before =
+    step === 'cut' && words.length > 0 && existsSync(cut) ? readFileSync(cut, 'utf8') : 'undefined';
   if (step === 'again') {
     const [from, to] = [join(folder, 'paintings'), join(folder, 'turned-down')];
     const found = readdirSync(from).filter((one) => words.includes(one.replace(/\.\w+$/, '')));
@@ -51,7 +55,11 @@ try {
     }
   }
   const asked =
-    step === 'see' ? `see(${JSON.stringify(words[0])}, ${JSON.stringify(words.slice(1))})` : `${step}()`;
+    step === 'see'
+      ? `see(${JSON.stringify(words[0])}, ${JSON.stringify(words.slice(1))})`
+      : step === 'cut'
+        ? `cut(${JSON.stringify(words)}, ${before})`
+        : `${step}()`;
   if (step !== 'again') await page.run(`Promise.resolve(${asked}).then((made) => { window.made = made; })`);
   // One at a time: all of them at once are too much for one answer.
   for (const name of await page.run('Object.keys(window.made)')) {

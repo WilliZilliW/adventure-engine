@@ -89,6 +89,8 @@ There are two rounds because a painter paints best what is beside something fini
 
 A mood that only your game has needs words for the painter: `feelings: { frosty: 'cold and offended, with half-shut eyes and the corners of the mouth down' }` in the plan. The moods of the ready bodies have theirs already.
 
+`npm run art -- cut hero yard items` cuts only this figure, this place and the carried things, and leaves everything else as it was cut before. A figure with all positions and faces takes about a minute, so that is worth it in a larger game. Cut everything once more at the end, because only then colours are compared between all sheets.
+
 While you draw somebody, `npm run art -- see hero rest walk-3 rest~cross~a rest/back` shows them in these positions, moods and mouths in `look/see.png`.
 
 While it paints, `paint.py` can be told more: names written into `queue.txt` in the folder of the look, one on a line, are painted when the others are done, and an empty file `stop` there ends the work after the picture that is being painted.

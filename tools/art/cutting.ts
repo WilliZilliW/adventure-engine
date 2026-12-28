@@ -50,6 +50,9 @@ export interface Out {
   notes: string[];
 }
 
+/** Whether something of the plan is cut this time. */
+type Wanted = (name: string) => boolean;
+
 export const png = (canvas: HTMLCanvasElement) => canvas.toDataURL('image/png');
 const webp = (canvas: HTMLCanvasElement) => canvas.toDataURL('image/webp', 0.86);
 
@@ -66,11 +69,12 @@ const copyOf = ({ parts, sides, ...rest }: DrawnPuppet): DrawnPuppet => ({
 });
 
 /** Figures in parts. */
-export async function cutSheets({ made, cut, notes }: Out): Promise<void> {
+export async function cutSheets({ made, cut, notes }: Out, wanted: Wanted): Promise<void> {
   const colours = new Map<string, { name: string; drawn: Lab; painted: Lab }[]>();
   const images: Record<string, HTMLCanvasElement> = {};
-  for (const [key, planned] of Object.entries(plan.sheets ?? {}))
-    for (const { name, sheet, picture, mask: small } of sheetsOf(key, planned)) {
+  const planned = Object.entries(plan.sheets ?? {}).filter(([key]) => wanted(key));
+  for (const [key, one] of planned)
+    for (const { name, sheet, picture, mask: small } of sheetsOf(key, one)) {
       const raw = await painting(`sheet-${name}`);
       if (!raw) {
         notes.push(`sheet-${name} is not painted yet`);
@@ -80,7 +84,7 @@ export async function cutSheets({ made, cut, notes }: Out): Promise<void> {
       const [mask, drawing] = [inSize(small, w, h), inSize(picture, w, h)];
       const by = w / W;
       const moved: string[] = [];
-      const done = recoloured(inside(raw, mask), inside(drawing, mask), 9 * by, planned.keep ?? 0.85);
+      const done = recoloured(inside(raw, mask), inside(drawing, mask), 9 * by, one.keep ?? 0.85);
       for (const { names, at, size } of sheet.parts) {
         const [x, y, wide, high] = [at[0], at[1], size[0] * sheet.scale, size[1] * sheet.scale].map((n) =>
           Math.round(n * by),
@@ -122,7 +126,7 @@ export async function cutSheets({ made, cut, notes }: Out): Promise<void> {
     Object.entries(plan.figures ?? {}).map(([name, one]) => [name, copyOf(one)]),
   );
   withSheets(figures, cut.sheets as Record<string, Sheet>, images);
-  for (const name of new Set(Object.values(plan.sheets ?? {}).flatMap(({ who }) => who)))
+  for (const name of new Set(planned.flatMap(([, { who }]) => who)))
     made[`look/figure-${name}.png`] = png(contact(figures[name] as DrawnPuppet));
 }
 
@@ -195,8 +199,9 @@ async function facesIn(key: string, puppet: DrawnPuppet, { faces, close }: Films
 }
 
 /** Figures that are painted whole in every position. */
-export async function cutFilms({ made, cut, notes }: Out): Promise<void> {
+export async function cutFilms({ made, cut, notes }: Out, wanted: Wanted): Promise<void> {
   for (const [key, planned] of Object.entries(plan.films ?? {})) {
+    if (!wanted(key)) continue;
     const puppet = plan.figures?.[key] as DrawnPuppet;
     const [mine, sheets]: [Sheets, HTMLCanvasElement[]] = [[], []];
     const all = await filmsOf(key, planned);
@@ -325,8 +330,8 @@ export async function cutItems({ made, cut, notes }: Out): Promise<void> {
 }
 
 /** Places, with what stands in front and what comes and goes. */
-export async function cutPlaces({ made, cut, notes }: Out): Promise<void> {
-  for (const name of Object.keys(plan.places ?? {})) {
+export async function cutPlaces({ made, cut, notes }: Out, wanted: Wanted): Promise<void> {
+  for (const name of Object.keys(plan.places ?? {}).filter(wanted)) {
     const { layers, drawn, whole, w, h } = placeOf(name);
     const base = await finishedPlace(name);
     if (!base) {

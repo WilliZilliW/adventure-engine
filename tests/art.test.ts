@@ -6,7 +6,9 @@ import { facesOf, filmed, headIn, headOf, poseOf, shotNamed, shotsOf } from '../
 import { person } from '../core/person';
 import { layOut, missingIn, mouthsOf, type Puppet, poseAt, together } from '../core/puppet';
 import { largestScale, layOutSheets, spread } from '../core/sheet';
-import { type Detail, jobsOf, wordsTooLong, wordsToThinkOf } from '../view/art-plan';
+import { merged, namesIn } from '../tools/art/merged';
+import { type ArtPlan, type Detail, jobsOf, wordsTooLong, wordsToThinkOf } from '../view/art-plan';
+import type { Cut } from '../view/painted';
 
 describe('colours', () => {
   it('come back as they were', () => {
@@ -467,6 +469,47 @@ describe('what is asked of whoever paints', () => {
       items: [['x']],
     }))
       expect(prompt.replace(plan.places.yard.words, '')).not.toMatch(/\b(no|not|without|never)\b/);
+  });
+});
+
+describe('cutting only some of the paintings', () => {
+  const thing = { words: 'a key', foot: 1, paint: () => {} };
+  const plan = {
+    films: { ann: { words: '' }, bob: { words: '' } },
+    sheets: { crowd: { who: [], words: '' }, 'crowd-far': { who: [], words: '' } },
+    places: {
+      yard: { words: '', things: { key: thing } },
+      'yard-old': { words: '', things: { key: thing } },
+    },
+    items: { rope: 'a rope' },
+  } as unknown as ArtPlan;
+  const film = (name: string) => [{ name, film: { size: [1, 1], scale: 1, shots: [] } }] as never;
+  const place = (w: number) => ({ size: [w, 1] as [number, number], layers: {} });
+  const before: Cut = {
+    sheets: { 'crowd-1': 'old', 'crowd-2': 'old', 'crowd-far': 'old' } as never,
+    places: { yard: place(1), 'yard-old': place(1) },
+    films: { ann: film('ann-old'), bob: film('bob-old') },
+    items: ['rope'],
+    open: ['thing-yard-key', 'thing-yard-old-key'],
+  };
+  const now = (some: Partial<Cut>): Cut => ({ sheets: {}, places: {}, ...some });
+
+  it('knows what there is to cut', () => {
+    expect(namesIn(plan)).toEqual(['ann', 'bob', 'crowd', 'crowd-far', 'yard', 'yard-old', 'items']);
+  });
+  it('leaves everything else as it was', () => {
+    const after = merged(plan, before, now({ films: { ann: film('ann-new') } }), ['ann']);
+    expect(after).toEqual({ ...before, films: { ann: film('ann-new'), bob: film('bob-old') } });
+  });
+  it('takes away what is not there any more, and nothing with a similar name', () => {
+    const after = merged(plan, before, now({ sheets: { crowd: 'new' } as never }), ['crowd']);
+    expect(after.sheets).toEqual({ crowd: 'new', 'crowd-far': 'old' });
+    const yard = merged(plan, before, now({ places: { yard: place(2) } }), ['yard']);
+    expect(yard.open).toEqual(['thing-yard-old-key']);
+    expect(yard.places).toEqual({ yard: place(2), 'yard-old': place(1) });
+    expect(merged(plan, before, now({ open: ['item-rope'] }), ['items'])).toMatchObject({
+      open: ['thing-yard-key', 'thing-yard-old-key', 'item-rope'],
+    });
   });
 });
 

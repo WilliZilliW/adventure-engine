@@ -3,6 +3,7 @@ import { type Laid, layOut } from '../../core/puppet';
 import { CLOSE, type Drawn, type FilmPlan, jobsOf, wordsTooLong, wordsToThinkOf } from '../../view/art-plan';
 import type { DrawnPuppet } from '../../view/figures';
 import { type DrawnFilm, drawFilm } from '../../view/films';
+import type { Cut } from '../../view/painted';
 import { stamp } from '../../view/plain';
 import { cutFilms, cutItems, cutPlaces, cutSheets, type Out, png } from './cutting';
 import {
@@ -20,6 +21,7 @@ import {
   W,
 } from './drawn';
 import { contact } from './looks';
+import { merged, namesIn } from './merged';
 import { type Box, canvasOf } from './paint-over';
 
 /**
@@ -113,15 +115,23 @@ async function sources(): Promise<Record<string, string>> {
   return made;
 }
 
-/** Cuts the paintings, and tells what does not look as it was asked for. */
-async function cut(): Promise<Record<string, string>> {
+/**
+ * Cuts the paintings, and tells what does not look as it was asked for. With names only those are cut, and everything else
+ * stays as it was cut `before`.
+ */
+async function cut(names: string[] = [], before?: Cut): Promise<Record<string, string>> {
+  const known = namesIn(plan);
+  const strange = names.filter((name) => !known.includes(name));
+  if (strange.length > 0) throw new Error(`${strange.join(', ')}? In the plan are ${known.join(', ')}`);
   const out: Out = { made: {}, cut: { sheets: {}, places: {}, open: [] }, notes: [] };
-  await cutSheets(out);
-  await cutFilms(out);
-  await cutItems(out);
-  await cutPlaces(out);
+  const wanted = (name: string) => names.length === 0 || names.includes(name);
+  await cutSheets(out, wanted);
+  await cutFilms(out, wanted);
+  if (wanted('items')) await cutItems(out);
+  await cutPlaces(out, wanted);
   if (out.cut.open?.length === 0) delete out.cut.open;
-  return { ...out.made, cut: `${JSON.stringify(out.cut)}\n`, notes: JSON.stringify(out.notes) };
+  const all = before && names.length > 0 ? merged(plan, before, out.cut, names) : out.cut;
+  return { ...out.made, cut: `${JSON.stringify(all)}\n`, notes: JSON.stringify(out.notes) };
 }
 
 /** For the check: where the heads are in the drawings. */
