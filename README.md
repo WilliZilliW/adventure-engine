@@ -2,6 +2,8 @@
 
 A small engine for point-and-click adventures in the browser, written in TypeScript on top of [Phaser 4](https://phaser.io) (MIT). It has rooms and close-ups with hotspots, things to carry, conversations, a journal with hints, settings, saves and sound. It knows nothing about the games that use it.
 
+The goal is that somebody can name a book and a style, and Claude makes a good adventure out of it. [docs/features.md](docs/features.md) lists what adventure engines can do and where this one stands, and [docs/roadmap.md](docs/roadmap.md) what is done next.
+
 - **The rules are plain functions.** A game describes its rooms, items and conversations as data and small handlers. An action goes in, a new state and a list of effects come out. Nothing in `core/` needs a screen.
 - **Every order of actions can be tested.** `core/explore.ts` plays a game in every possible order and reports dead ends, actions without an answer and the shortest way through.
 - **Pictures are split by light.** Every light source has a pass of its own, and a shader made by the game, called a look, mixes them. So a flame can flicker without a new picture.

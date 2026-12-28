@@ -1,0 +1,59 @@
+# From an engine to any book
+
+**The goal:** somebody names a book and a style, and Claude makes a good point-and-click adventure out of it with this engine.
+
+Two things are in the way. The engine lacks much that players of adventures take for granted ([features.md](features.md)), and nobody has written down how a book becomes a game. The steps below are done in order. Each feature gets a place in the test room, unit tests, a check in a real browser and a line in the changelog.
+
+The games wait until step 4 is done.
+
+## 1. Things and what one does with them
+
+- [ ] Recipes as data: any number of parts, in any order, what is used up and what is kept
+- [ ] `swap`: something becomes something else in the same place
+- [ ] Amounts
+- [ ] Dragging, besides click and click
+- [ ] Right click: puts back what is held, and looks where a game keeps looking and doing apart
+- [ ] Verbs: none, two buttons, a small menu at the cursor, or a bar. The game chooses
+- [ ] "Give … to" for people
+- [ ] Replies in layers: the place, the thing, the game
+- [ ] Replies in turn, in a circle or by lot
+- [ ] More things than fit in the bar
+- [ ] Saves from an older version get what they lack
+
+## 2. Places and people
+
+- [ ] What happens on entering and leaving, the first time and every time, and not when a save is opened
+- [ ] Places on the floor that do something when stepped on
+- [ ] Wide places, and a camera that follows, looks, comes nearer and shakes
+- [ ] Ways to go from one picture to another
+- [ ] Several heroes, each with a place and pockets
+- [ ] Somebody follows
+- [ ] Background life: small movements by chance, people who do their own things, somebody who mutters
+- [ ] People seen from the front and the back
+- [ ] Light that colours people by where they stand
+- [ ] A map to travel by, as an example
+
+## 3. Talk, scenes, saves, sound, words, devices
+
+- [ ] Answers for once and for good, back to the last question, texts that depend on the state, choices without a conversation
+- [ ] Words over the head, portraits
+- [ ] Voices, music, steps, and a volume for each
+- [ ] Skip a whole scene, with everything still happening
+- [ ] Menu, start over, places to save in with pictures, a save as a file
+- [ ] Papers and books with pages
+- [ ] Rewards
+- [ ] Every word in one table, other languages
+- [ ] Touch, gamepad, full screen
+- [ ] Pieces to drag and turn, dials and locks, writing a word
+- [ ] A panel for whoever makes the game: go, take, set, show, begin from a named situation
+
+## 4. From a book to a game
+
+- [ ] A guide for Claude, step by step: rights to the book, reading, what is kept and what is changed, people and places, the puzzle chart, a plan that is shown before anything is built, texts, style, pictures, sound, testing, publishing
+- [ ] A starter that is copied to begin a new game, playable at once
+- [ ] Grey pictures made from the description of the game by itself, so that every game can be played before it has any art, and a list of what is still grey
+- [ ] Skeletons and movements for the usual bodies: a person from the side, the front and the back, somebody in a long gown, an animal on four legs, a bird. A new person is then only drawings
+- [ ] Art tools for any style: sheets of parts out, a style over them, parts cut out again, and checks that a person looks the same in every picture
+- [ ] A machine that plays any game through on the screen, from what `explore` finds
+- [ ] A machine that reads every text: banned phrases, too long, said twice, missing replies
+- [ ] **The proof:** a new session that knows nothing but this repository gets a short story whose rights have run out, and a style. It makes a small game that can be played from start to finish. What goes wrong is mended here, and it is tried again with another story and another style

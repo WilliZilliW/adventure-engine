@@ -2,12 +2,21 @@
 
 The shared base of our point-and-click adventures, made for `a-hundred-years-of-night` and `the-wrong-tree`. The code, comments and docs are in English. Talk with Vili in Finnish. See [README.md](README.md) for what is where and how a game uses it.
 
+## The goal
+
+**Somebody names a book and a style, and Claude can make a good point-and-click adventure out of it with this engine.** Any book, any style. Decided by Vili on 28 December 2026. Everything here is measured by that:
+
+- **The engine can do what an adventure needs before a game asks for it.** What players know from other adventures is there, works in the way they expect, and is tested. `docs/roadmap.md` tells what is missing.
+- **A game is mostly data**: places, things, people, talks, texts and pictures. Code is for what only that game has.
+- **The way from a book to a game is written down for Claude**, step by step, so that a new session without any memory of the earlier games can follow it.
+- **A mistake is found by a tool, not by the player.** What can go wrong in every game has a check in the engine: dead ends, missing replies, missing pictures, targets that are too small, text that does not fit.
+
 ## No game in the engine
 
 - Nothing here knows which game is running: no story, no names, no texts of a game, not even as an example or a default. A text that a game would want to word itself is a setting of the game.
 - The engine imports nothing but Phaser and its own files. A test checks it.
 - Everything the engine can do can be seen in the test room, `tests/room/`, with content that belongs to no game. Something new gets a place there and a check.
-- The engine changes when a game needs it. Do not build for needs that nobody has yet.
+- A feature is built when it is part of what adventure games do, even if neither of our games needs it yet. Look first at how the established engines do it, and write down where ours differs and why.
 
 ## Versions, and the order of things
 
