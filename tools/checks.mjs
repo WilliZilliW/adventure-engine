@@ -371,6 +371,22 @@ const setOut = async (game, name) => {
 
 /** What somebody who walks brings with it, in the test yard. */
 const yardChecks = {
+  async 'the tools know where every face is'(game) {
+    // The play-through looks whether a text lies over one.
+    const heads = await game.run('running.picture.figures.heads');
+    assert.ok(heads.length > 1);
+    for (const { id, x, y, w, h } of heads) {
+      const at = await placeOf(game, id);
+      const [middle, high] = [x + w / 2 - at.x, at.y - (y + h / 2)];
+      assert.ok(Math.abs(middle) < at.tall * 0.3, `the face of ${id} is ${middle} beside its feet`);
+      assert.ok(high > at.tall * 0.7 && high < at.tall, `the face of ${id} is ${high} of ${at.tall} high`);
+      const [wide, tall] = [w / at.tall, h / at.tall];
+      assert.ok(
+        wide > 0.04 && wide < 0.4 && tall > 0.04 && tall < 0.3,
+        `the face of ${id} is ${wide} x ${tall}`,
+      );
+    }
+  },
   async 'somebody walks to a thing before anything is said'(game) {
     await watchWalk(game);
     await game.spot('well');

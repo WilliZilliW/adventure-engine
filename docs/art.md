@@ -42,7 +42,7 @@ export const plan: ArtPlan = {
 ```
 
 - **`style`** is the same for every picture: with what it is painted, how the lines and the edges are, how much detail there is. The light goes into `light`. Name materials and qualities, never a living artist or a studio.
-- **`draw`** is the place in simple shapes, 1920 x 1080 or larger. It decides everything that matters for the game: where things are, how large they are, what is light and what is dark. Draw every thing that can be clicked, and nothing that looks as if it could be and can not. The painter adds leaves, stones and light by itself.
+- **`draw`** is the place in simple shapes, 1920 x 1080 or larger. It decides everything that matters for the game: where things are, how large they are, what is light and what is dark. Draw every thing that can be clicked, and nothing that looks as if it could be and can not. Where faces have to be, so that no text lies over them, is told in stage 7 of the guide. The painter adds leaves, stones and light by itself.
 - **`words`** tell what the shapes are, from the back to the front. What is not told is guessed.
 - **`layers`** stand in front of people. They are cut out of the same painting, with the outline that you draw.
 - **`things`** come and go: what can be taken, a door that opens. The place is painted without them. Name them like their hotspots, and they are seen as long as the hotspot can be clicked.

@@ -39,7 +39,7 @@ export const mill: Hotspot[] = [
     on: 'dog',
     when: ({ flags }) => flags.dog === 'asleep',
     area: { x: -130, y: -130, w: 260, h: 140 },
-    stand: { x: 1280, y: 960, face: 'right' },
+    stand: { x: 1620, y: 960, face: 'left' },
     label: 'Dog on the flour bin',
     kind: 'act',
     click: (turn) => turn.talk('dog'),

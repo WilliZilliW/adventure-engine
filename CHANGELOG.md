@@ -142,6 +142,7 @@ What a player of an older game can notice: a click on nothing is answered with a
 - New: people kneel, lie down and sleep, and animals sleep. Animals speak with their jaws: `talk` of a puppet can have `turns`. `beast(BEASTS.dragon)`, or any other animal with `wings`, flies.
 - New: `missingOnStage` in `view/staged.ts` compares the rules with the presentation: who is to be clicked and is not there, cues and sounds that nobody has made, moves that a body does not have, places where the hero can not stand. `new-game` puts it into the tests of a new game.
 - New: `colours` in `Presentation` for the figures that the engine still draws itself.
+- New: `npm run playtest` names the faces that a text or the answers of a talk lie over.
 - Fixed: somebody who joins the others while the player is in the place is seen at once also when the engine draws them. Of two figures the one in front is clicked. `npm run review` knows what is said as a talk ends, and `npm run playtest` no longer takes a shadow for text that does not fit, or the last page for something in the way.
 - New: `riding(person(), beast(...))` in `core/ride.ts` is somebody on a horse or on any other animal: it goes as the animal goes, and points, waves, feels and speaks as the rider does. Animals can rear up: `rears`.
 - New: a skill for Claude, `.claude/skills/book-to-adventure`, that begins the way from a book to a game.

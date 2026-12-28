@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import { HEAD } from '../core/film';
 import {
   type Idles,
   layOut,
@@ -206,6 +207,28 @@ class Figure {
     if (across && this.puppet.sides?.front && !this.figures.calm()) this.turning = TURN;
     if (sideways) this.side = way;
     this.looks = way;
+  }
+
+  /**
+   * Where the face is, in stage units, so that nothing is laid over it. A bucket has none: only what has a part with the name
+   * `head` does. From the front and from behind the head may be drawn on the body, and then it is the upper end of it.
+   */
+  get face(): { x: number; y: number; w: number; h: number } | undefined {
+    const head = this.images.get(HEAD);
+    if (!this.puppet.parts.some(({ id }) => id === HEAD)) return undefined;
+    const apart = head?.visible;
+    const all = apart ? [head] : [...this.images.values()].filter(({ visible }) => visible);
+    const bounds = all.map((image) => image.getBounds());
+    if (bounds.length === 0) return undefined;
+    const [left, top] = [Math.min(...bounds.map((b) => b.left)), Math.min(...bounds.map((b) => b.top))];
+    const [w, h] = [
+      Math.max(...bounds.map((b) => b.right)) - left,
+      Math.max(...bounds.map((b) => b.bottom)) - top,
+    ];
+    // Hair, ears and the room round a drawing are not the face.
+    return apart
+      ? { x: left + w * 0.2, y: top + h * 0.25, w: w * 0.6, h: h * 0.6 }
+      : { x: left + w * 0.3, y: top + h * 0.04, w: w * 0.4, h: h * 0.14 };
   }
 
   /** Its height now, in stage units. */
@@ -613,6 +636,11 @@ export class Figures {
     if (!figure) return undefined;
     const { at, scale, faces, tall, foot } = figure;
     return { ...at, scale, faces, tall, foot };
+  }
+
+  /** Where the faces of everybody are now. */
+  get heads(): { id: string; x: number; y: number; w: number; h: number }[] {
+    return [...this.all].flatMap(([id, { face }]) => (face ? [{ id, ...face }] : []));
   }
 
   /** The colour of the light on somebody. */
