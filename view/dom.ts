@@ -1,3 +1,5 @@
+import { emphasis } from '../core/emphasis';
+
 type Child = Node | string | undefined | false;
 
 /** A small helper for building elements. */
@@ -21,3 +23,7 @@ export function svgEl(tag: string, attributes: Record<string, string | number> =
   for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, String(value));
   return node;
 }
+
+/** The pieces of a text in which *stars* mark what is said with more weight. */
+export const spoken = (text: string): (Node | string)[] =>
+  emphasis(text).map((piece, i) => (i % 2 ? el('em', {}, piece) : piece));

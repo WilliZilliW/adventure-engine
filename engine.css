@@ -294,6 +294,15 @@ html:not(.still) .goal.new {
   background: radial-gradient(closest-side, rgb(8 6 4 / 74%) 25%, rgb(8 6 4 / 48%) 60%, transparent);
 }
 
+/* In leaning letters the upright ones are those that stand out. */
+.captions .line.apart em {
+  font-style: normal;
+}
+
+.plain-text .captions .line.apart em {
+  font-style: italic;
+}
+
 .plain-text .captions .line.apart {
   font-style: normal;
 }

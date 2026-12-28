@@ -140,7 +140,7 @@ export const yard: GameDef<YardFlags> = {
         out: {
           lines: [{ speaker: 'Keeper', text: 'Find my bucket first. It is in the well.' }],
         },
-        time: { lines: [{ speaker: 'Keeper', text: 'Late.' }] },
+        time: { lines: [{ speaker: 'Keeper', text: '*Late*.' }] },
       },
     },
   },

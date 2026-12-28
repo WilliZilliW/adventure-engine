@@ -1,5 +1,5 @@
 import type { Line } from '../core/types';
-import { el } from './dom';
+import { el, spoken } from './dom';
 
 /** Milliseconds in which a second click still belongs to the first one, so that it does not skip what nobody has read. */
 export const SAME_CLICK = 350;
@@ -70,7 +70,11 @@ export class Captions {
   choose(options: string[], pick: (index: number) => void, tried: boolean[] = []): void {
     this.options.replaceChildren(
       ...options.map((text, i) =>
-        el('button', { type: 'button', class: tried[i] ? 'tried' : '', click: () => pick(i) }, text),
+        el(
+          'button',
+          { type: 'button', class: tried[i] ? 'tried' : '', click: () => pick(i) },
+          ...spoken(text),
+        ),
       ),
     );
     if (options.length > 0) this.more.hidden = true;
@@ -111,7 +115,7 @@ export class Captions {
     this.since = performance.now();
     this.speaker.textContent = line.speaker ?? '';
     this.speaker.hidden = !line.speaker;
-    this.text.textContent = line.text;
+    this.text.replaceChildren(...spoken(line.text));
     this.more.hidden = !waits;
     this.line.classList.toggle('waits', waits);
     this.line.classList.toggle('apart', line.apart === true);

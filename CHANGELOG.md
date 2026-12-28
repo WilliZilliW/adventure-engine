@@ -16,6 +16,7 @@ Figures that walk, talk and show what they feel. A game that does not use them h
 - New: `goals` in `Presentation` shows what the player is trying to do in the corner of the picture, and the whole list in the journal.
 - New: `marksTried` in the rules marks answers that have been given before. They are kept in `counts` of the save.
 - New: `settings` in `Presentation` chooses which settings the game offers. Without it there are all of them.
+- New: a word between _stars_ in a line, an answer, a hint or the journal is said with more weight and is shown in italics. A star without a partner stays as it is.
 - New: `missingIn` in `core/puppet.ts` finds moves and moods that use a part or a drawing that does not exist, for the tests of a game.
 - New: the test yard, `/tests/room/yard.html`, shows all of this.
 - Fixed: `tools/browser.mjs` works on Linux too, also without a graphics card. It closes the browser with all its helpers, and a folder that can not be removed no longer hides the results. `SLOW=5` makes it wait five times as long, for a slow computer, and `AT_ONCE=4` lets `tools/checks.mjs` do only so many checks at a time.

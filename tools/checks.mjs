@@ -409,6 +409,8 @@ const yardChecks = {
     await game.shot(`${folder}/yard-talk.png`);
     await game.say(1);
     assert.equal(await mood('walker'), '');
+    // What stands between stars is said with more weight, and nobody sees the stars.
+    assert.equal(await game.run(`document.querySelector('${line} .text').innerHTML`), '<em>Late</em>.');
     await game.spot('keeper');
     assert.deepEqual(await tried(), ['To know the time.']);
     await game.shot(`${folder}/yard-tried.png`);

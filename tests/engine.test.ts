@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { apart } from '../core/apart';
+import { emphasis } from '../core/emphasis';
 import { explore } from '../core/explore';
 import { hintEntries } from '../core/hints';
 import { hotspotsFor, newGame, perform, possibleActions, talkOptions, triedOptions } from '../core/rules';
@@ -336,5 +337,20 @@ describe('text that goes on by itself', () => {
     // Fifteen letters in a second is an ordinary speed for subtitles.
     for (const text of ['No.', 'x'.repeat(60), 'x'.repeat(200)])
       expect(readingTime(text)).toBeGreaterThan(1000 + (text.length / 15) * 960);
+  });
+});
+
+describe('emphasis', () => {
+  it('finds the words between stars, and leaves other stars alone', () => {
+    expect(emphasis('I *am* a tree.')).toEqual(['I ', 'am', ' a tree.']);
+    expect(emphasis('*Klaus.* You must *not at all* go.')).toEqual([
+      '',
+      'Klaus.',
+      ' You must ',
+      'not at all',
+      ' go.',
+    ]);
+    expect(emphasis('2 * 3 * 4, and 5*')).toEqual(['2 * 3 * 4, and 5*']);
+    expect(emphasis('Nothing here.')).toEqual(['Nothing here.']);
   });
 });

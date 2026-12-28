@@ -6,7 +6,7 @@ import type { Action, Effect, Flags, GameDef, GameState, HotspotDef, Line } from
 import { type Floor, onFloor, type Spot } from './core/walk';
 import { Captions, SAME_CLICK } from './view/captions';
 import { Cursor } from './view/cursor';
-import { el } from './view/dom';
+import { el, spoken } from './view/dom';
 import { type Cast, type DrawnPuppet, type Figures, type Glide, speakingTime } from './view/figures';
 import { boundsOf, HotspotLayer } from './view/hotspots';
 import { carriedItems, InventoryBar } from './view/inventory-bar';
@@ -784,7 +784,7 @@ class Player<F extends Flags> implements Running<F> {
 
   private openSettings(): void {
     if (this.panels.open) return;
-    const log = this.said.map((l) => el('p', {}, l.speaker ? `${l.speaker}: ${l.text}` : l.text));
+    const log = this.said.map((l) => el('p', {}, l.speaker && `${l.speaker}: `, ...spoken(l.text)));
     this.openPanel(
       'Settings',
       'settings-panel',
@@ -818,7 +818,7 @@ class Player<F extends Flags> implements Running<F> {
           { class: 'page' },
           el('h2', {}, page.title),
           ...this.goalList(),
-          ...page.paragraphs.map((p) => el('p', {}, p)),
+          ...page.paragraphs.map((p) => el('p', {}, ...spoken(p))),
           canAct &&
             el(
               'button',
@@ -839,7 +839,7 @@ class Player<F extends Flags> implements Running<F> {
           { class: 'margin', 'aria-label': this.show.hintsTitle },
           el('h3', {}, this.show.hintsTitle),
           el('p', { class: 'help' }, this.show.hintsIntro),
-          ...(page.margin ?? []).map((line) => el('p', { class: 'note' }, line)),
+          ...(page.margin ?? []).map((line) => el('p', { class: 'note' }, ...spoken(line))),
           ...hintEntries(this.def, this.state).map((entry) => this.hint(entry, draw)),
         ),
       );
@@ -885,7 +885,7 @@ class Player<F extends Flags> implements Running<F> {
       'div',
       { class: `hint${entry.solved ? ' solved' : ''}` },
       el('h4', {}, entry.title),
-      ...entry.shown.map((line) => el('p', {}, line)),
+      ...entry.shown.map((line) => el('p', {}, ...spoken(line))),
       entry.more &&
         el(
           'button',
