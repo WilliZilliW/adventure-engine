@@ -55,7 +55,7 @@ export const plan: ArtPlan = {
 Every position is painted as a whole picture of its own. That gives natural shoulders, folds and hands. But whoever paints a figure thirty times paints thirty people: a pocket goes, a button comes, the nose grows (V1). This is what holds them together:
 
 - **The drawing shows every detail.** Whatever is not drawn is invented anew each time. So the body in `figures` is not only a coat and a head: it has each button, each pocket with its flap, the collar, the cuffs, the ears, the parting of the hair and the patch on the knee, in clear colours with a dark line round them. Each hangs on its part, so it is in the right place in every position by itself. Give `dressed` a function of your own that draws what `plain` draws and the details over it.
-- **`details` of the film names them one by one**, with number, place and colour: `three brass buttons down the front of the jacket`. What must not be there belongs in it as well: `no pocket on the chest`.
+- **`details` of the film names them one by one**, with number, place and colour: `three brass buttons down the front of the jacket`. Only what is there belongs in it. `no pocket on the chest` brought a pocket on the chest, `plain smooth wool on the chest` says the same without naming one. `sources` tells when the words of a plan have such a trap in them.
 - **The first sheet decides how somebody looks**: from the side, from the front and from behind. Look at it for a long time, and paint it again until it is right. The figure from it stands on every further sheet, finished, beside the ones that are to be painted.
 - **Only a few figures come on a sheet**, as large as they go. What is only a few pixels large is painted as it comes.
 - **Every face is painted from the same finished head**, and the words ask for nothing but another expression. Of what comes back only the brows, the eyes, the mouth and the skin round them are taken. The hair, the nose, the ears and the outline are those of the calm one in every mood.
@@ -94,7 +94,7 @@ There are two rounds because a painter paints best what is beside something fini
 In this order, from the cheapest to the dearest:
 
 1. Another `seed`. The same words give another picture.
-2. Words. Say what it is, not what it is not. "an empty kennel, dark inside" works, "no dog" often brings a dog.
+2. Words. Say what it is, not what it is not: "an empty kennel, dark inside" works, "no dog" often brings a dog. And do not compare: "a head like that of a horse" gave a dragon a mane. Say how many paths there are and where they end, or one more comes.
 3. The drawing. What is drawn clearly is painted clearly. More contrast, more detail in one place, a missing shadow.
 4. The painting itself, with code or by hand: paint over a mistake in `paintings/` with the colours that are round it.
 

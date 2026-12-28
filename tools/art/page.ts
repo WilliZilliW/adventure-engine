@@ -1,6 +1,6 @@
 import { HEAD, headIn, poseOf, type Shot, shotsOf } from '../../core/film';
 import { type Laid, layOut } from '../../core/puppet';
-import { CLOSE, type Drawn, type FilmPlan, jobsOf } from '../../view/art-plan';
+import { CLOSE, type Drawn, type FilmPlan, jobsOf, wordsToThinkOf } from '../../view/art-plan';
 import type { DrawnPuppet } from '../../view/figures';
 import { stamp } from '../../view/plain';
 import { cutFilms, cutItems, cutPlaces, cutSheets, type Out, png } from './cutting';
@@ -29,7 +29,7 @@ import { type Box, canvasOf } from './paint-over';
 async function sources(): Promise<Record<string, string>> {
   const made: Record<string, string> = {};
   const names: Record<string, string[]> = {};
-  const notes: string[] = [];
+  const notes: string[] = wordsToThinkOf(plan);
   for (const [name, sheet] of Object.entries(plan.sheets ?? {})) {
     names[name] = [];
     for (const { name: one, picture, mask } of sheetsOf(name, sheet)) {

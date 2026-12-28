@@ -7,7 +7,7 @@ import type { Art, Presentation } from '../play';
 import { chance, colour, draftIcon } from './draft-icon';
 import type { Cast, DrawnPuppet } from './figures';
 import type { Icon } from './inventory-bar';
-import { type Paint, type Picture, plainLook } from './picture';
+import { type Paint, type Picture, plainLook } from './look';
 import { type Colours, dressed, plain, stamp } from './plain';
 import { shade } from './shade';
 import { STAGE_HEIGHT, STAGE_WIDTH } from './stage-size';

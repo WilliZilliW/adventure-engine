@@ -434,3 +434,14 @@ describe('emphasis', () => {
     expect(emphasis('Nothing here.')).toEqual(['Nothing here.']);
   });
 });
+
+describe('what a presentation is made of', () => {
+  it('can be loaded without a browser, so that the tests of a game can look at it', async () => {
+    const { painted } = await import('../view/painted');
+    const { plainLook } = await import('../view/look');
+    await import('../view/plain');
+    await import('../view/staged');
+    expect(painted).toBeTypeOf('function');
+    expect(plainLook().passes).toEqual(['picture']);
+  });
+});

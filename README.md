@@ -68,7 +68,7 @@ Object.assign(window, { running });
 The engine draws the lamp and the room itself, from the areas and the names, until the game has a picture of them. A picture of a place is painted on a canvas, and what is not painted yet is still drawn by the engine:
 
 ```ts
-import { plainLook } from './engine/view/picture';
+import { plainLook } from './engine/view/look';
 
 const arts = [
   {

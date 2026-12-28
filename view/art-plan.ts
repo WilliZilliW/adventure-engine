@@ -1,7 +1,7 @@
 import type { FilmOf, Shot } from '../core/film';
 import type { DrawnPuppet } from './figures';
 import type { Layer } from './layers';
-import type { Paint } from './picture';
+import type { Paint } from './look';
 
 /** What a painter gets of one place: a drawing to paint over, and words. */
 export interface PlacePlan {
@@ -164,6 +164,39 @@ const viewOf = ({ side, name }: Shot): string => {
   return 'from the side with the face turned a little towards us, so that both eyes are seen';
 };
 
+/**
+ * Words that a painter is known to take the wrong way. What is named is painted, also after `no`: `no pocket on the chest`
+ * brought a pocket on the chest. And a comparison is painted as it stands: `a head like that of a horse` brought a mane.
+ */
+export function wordsToThinkOf({
+  style,
+  places = {},
+  sheets = {},
+  items = {},
+  films = {},
+}: ArtPlan): string[] {
+  const all: [where: string, words: string][] = [
+    ['style', style],
+    ...Object.entries(places).flatMap(([name, { words, things = {} }]): [string, string][] => [
+      [name, words],
+      ...Object.entries(things).map(([id, thing]): [string, string] => [`${name}, ${id}`, thing.words]),
+    ]),
+    ...Object.entries({ ...sheets, ...items }).map(([name, { words }]): [string, string] => [name, words]),
+    ...Object.entries(films).flatMap(([name, { words, details = [] }]) =>
+      [words, ...details].map((some): [string, string] => [name, some]),
+    ),
+  ];
+  return all.flatMap(([where, words]) =>
+    words.split(/[.;,:]\s*/).flatMap((part) => {
+      if (/\b(no|not|never|without|nothing|nobody|none)\b/i.test(part))
+        return [`${where}: "${part}". What is named is painted. Say what is there instead`];
+      if (/\b(like (a|an|that|those|the)|as if)\b/i.test(part))
+        return [`${where}: "${part}". A comparison is painted as it stands. Describe the thing itself`];
+      return [];
+    }),
+  );
+}
+
 /** The words for a painter who paints over a drawing and must not move anything in it. */
 export function jobsOf(
   plan: ArtPlan,
@@ -202,7 +235,7 @@ export function jobsOf(
     jobs.push({
       out: `paintings/items-${i + 1}.webp`,
       images: [`sources/items-${i + 1}.png`],
-      prompt: `Repaint these separate things as ${plan.style}${even}. From left to right, row by row: ${words}. Keep every one exactly where it is, with the same outline, size and colour. The background stays plain empty paper of one colour, without any shadows or letters on it.`,
+      prompt: `Repaint these separate things as ${plan.style}${even}. From left to right, row by row: ${words}. Keep every one exactly where it is, with the same outline, size and colour. The background stays plain empty paper of one even colour.`,
       w,
       h,
       seed: 4,
@@ -213,13 +246,13 @@ export function jobsOf(
       jobs.push({
         out: `paintings/sheet-${one}.webp`,
         images: [`sources/sheet-${one}.png`, ...like],
-        prompt: `Repaint these loose pieces of paper puppets as ${plan.style}${even}. ${words}${manner(like)} Keep every single piece exactly where it is, with the same outline, size and colour. The background stays plain empty paper, without any shadows on it.`,
+        prompt: `Repaint these loose pieces of paper puppets as ${plan.style}${even}. ${words}${manner(like)} Keep every single piece exactly where it is, with the same outline, size and colour. The background stays plain empty paper of one even colour.`,
         w,
         h,
         seed,
       });
   const still =
-    'Keep every position, the direction in which each one looks, the size and the place exactly as they are. There are no more figures than in the drawing. The background stays one even colour, clean and empty: no ground, no shadow at their feet, no spots, no letters.';
+    'Keep every position, the direction in which each one looks, the size and the place exactly as they are. There are exactly as many figures as in the drawing. The background stays one flat even colour from edge to edge, clean and empty, also between the feet and right under the soles.';
   for (const [name, { words, details = [], seed = 4 }] of Object.entries(plan.films ?? {})) {
     const care =
       details.length > 0
@@ -242,7 +275,7 @@ export function jobsOf(
     for (const one of films[name] ?? [])
       film(
         one,
-        `One and the same figure is seen in several positions, like the pictures of a film. The first one is finished, and the others are only simple flat dolls. Paint every doll as well, as ${plan.style}${even}, with real anatomy, hands, folds of cloth and hair, so that it is exactly the same one as the finished one: the same face, hair, clothes, shoes and colours. Every pocket, button, collar and cuff that is drawn on a doll is painted there, in the same place and of the same size, and there are no others. ${words}${care}`,
+        `One and the same figure is seen in several positions, like the pictures of a film. The first one is finished, and the others are only simple flat dolls. Paint every doll as well, as ${plan.style}${even}, with real anatomy, hands, folds of cloth and hair, so that it is exactly the same one as the finished one: the same face, hair, clothes, shoes and colours. Every pocket, button, collar and cuff that is drawn on a doll is painted there, in the same place and of the same size, and the cloth between them is plain. ${words}${care}`,
       );
     for (const { name: one, face } of heads[name] ?? [])
       jobs.push({

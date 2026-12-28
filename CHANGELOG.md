@@ -186,6 +186,8 @@ What happens to carried things is seen in the inventory, and only things that ar
 
 ## v0.3.1 (28 December 2026)
 
+- Fixed: when some parts of a figure showed nothing, those that had come later in its list could stay in the wrong order, and a leg that is in front was drawn behind.
+- Fixed: `painted` loaded Phaser, so a test of a game that looked at its presentation failed without a browser. `plainLook` and the types of a look are in `view/look.ts`, and can still be had from `view/picture.ts`.
 - Fixed: answers that have just come do not listen for a third of a second. Before, somebody who hurried the text on with many clicks, or by pressing Enter again and again, could give the first answer without having seen it. A game has to change nothing. Tests that click by themselves have to wait for a moment before they give an answer, and `say` in `tools/browser.mjs` does.
 
 ## v0.3.0 (28 December 2026)
