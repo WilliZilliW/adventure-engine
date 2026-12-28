@@ -75,7 +75,7 @@ export function shotsOn(raw: HTMLCanvasElement, { film, mask: small }: DrawnFilm
           canvasOf(mask.width, mask.height, (ctx) => ctx.drawImage(mask, moved[0], moved[1])),
         ]
       : [box, mask];
-    const { canvas, painted, drawn, covered } = cutOut(raw, along, there);
+    const { canvas, painted, drawn, covered } = cutOut(raw, along, there, !film.heads);
     // It stands where its own feet are. Heads are compared with each other instead.
     const foot: [number, number] = [one.foot[0], one.foot[1] + (film.heads ? 0 : painted[1] - drawn[1]) / by];
     const tall = (painted[1] - painted[0]) / (drawn[1] - drawn[0]);

@@ -699,6 +699,16 @@ const paintOver = `(async (made) => {
         ctx.fillStyle = '#f0e020';
         ctx.fillRect(x + away - 11, y - 11, 22, 22);
       }
+    // A shadow on the paper beside the feet, although nobody wants one.
+    if (one === 'ann-1') {
+      const [middle, y] = (await pointsOn('ann', one, 'near-foot', 0, 0))[0].map(Math.round);
+      const [paper] = ctx.getImageData(3, 3, 1, 1).data;
+      let x = middle;
+      while (Math.abs(ctx.getImageData(x, y + 5, 1, 1).data[0] - paper) > 4) x++;
+      ctx.fillStyle = '#a09482';
+      ctx.fillRect(x - 1, y, 30, 9);
+      window.shadowAt = [x + 15, y + 5];
+    }
     if (one !== 'ann-face') given[kind + '-' + one] = canvas.toDataURL('image/webp', 0.95);
   }
   // Every face is painted from the same head. This painter also puts a white lock into the hair, and only sometimes.
@@ -815,6 +825,21 @@ const artChecks = {
       return [alpha(20), alpha(200)];
     })()`);
     assert.deepEqual(seen, [0, 255]);
+    const shadow = await game.run(`(async () => {
+      const at = async (from) => {
+        const image = new Image();
+        image.src = from;
+        await image.decode();
+        const canvas = document.createElement('canvas');
+        [canvas.width, canvas.height] = [image.width, image.height];
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(image, 0, 0);
+        return [...ctx.getImageData(...shadowAt, 1, 1).data];
+      };
+      return [await at(given['film-ann-1']), await at(made['out/film-ann-1.webp'])];
+    })()`);
+    assert.ok(shadow[0][0] < 175, `there is no shadow in the painting: ${shadow[0]}`);
+    assert.equal(shadow[1][3], 0, 'the shadow under the feet came along');
     // Whoever paints one of the positions without that detail, or with another one, is told about it.
     await game.run(`(async () => {
       const image = new Image();

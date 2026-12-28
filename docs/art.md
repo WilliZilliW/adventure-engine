@@ -100,7 +100,9 @@ In this order, from the cheapest to the dearest:
 1. Another `seed`. The same words give another picture. `npm run art -- again place-mill` puts the old one into `turned-down/`, to compare, and `paint.py` takes the next seed by itself.
 2. Words. Say what it is, not what it is not: "an empty kennel, dark inside" works, "no dog" often brings a dog. And do not compare: "a head like that of a horse" gave a dragon a mane. Say how many paths there are and where they end, or one more comes.
 3. The drawing. What is drawn clearly is painted clearly. More contrast, more detail in one place, a missing shadow.
-4. The painting itself, with code or by hand: paint over a mistake in `paintings/` with the colours that are round it.
+4. The painting itself, with code or by hand: paint over a mistake in `paintings/` with the colours that are round it. For the first sheet of somebody this is worth the most, because every other one is painted beside it. A painter put a pocket on the chest of a jacket whatever the words were: cloth from beside it, laid over the pocket with a soft edge, took it away in all of them.
+
+A painter also puts a grey shadow under feet. `cut` leaves it out, as long as the shoes have a darker outline, and finds somebody who was painted a little beside their place.
 
 What was turned down, and why, goes into `docs/style.md`, so that the next session does not try it again.
 

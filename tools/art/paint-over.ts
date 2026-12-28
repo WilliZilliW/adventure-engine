@@ -288,8 +288,16 @@ export function movedBy(
 /**
  * Cuts a whole figure out of its paper. Its outline is that of the painting and not that of the drawing: hair, folds and
  * coats go their own way. Whatever does not hang together with it, such as the hand of the next one, stays behind.
+ *
+ * `stands` is for somebody with feet. Painters like to put a grey shadow under them, whatever they are told, and in the game
+ * the figure has a shadow of its own.
  */
-export function cutOut(painting: HTMLCanvasElement, mask: HTMLCanvasElement, { x, y, w, h }: Box): CutOut {
+export function cutOut(
+  painting: HTMLCanvasElement,
+  mask: HTMLCanvasElement,
+  { x, y, w, h }: Box,
+  stands = false,
+): CutOut {
   const take = (from: HTMLCanvasElement) => (from.getContext('2d') as Ctx).getImageData(x, y, w, h).data;
   const [pixels, drawing] = [take(painting), take(mask)];
   const near = pixelsOf(
@@ -330,6 +338,21 @@ export function cutOut(painting: HTMLCanvasElement, mask: HTMLCanvasElement, { x
       hole.forEach((is, n) => {
         if (is) outside[n] = 1;
       });
+  }
+  if (stands) {
+    let [top, bottom] = [h, 0];
+    for (let i = 0; i < w * h; i++)
+      if ((drawing[i * 4 + 3] as number) > 128)
+        [top, bottom] = [Math.min(top, Math.floor(i / w)), Math.floor(i / w)];
+    const low = (bottom - (bottom - top) * 0.12) * w;
+    /** Pale and without a colour of its own, where nothing was drawn. The outline of a shoe is dark and stops it. */
+    const isShadow = (i: number) => {
+      if (i < low || (drawing[i * 4 + 3] as number) > 128) return false;
+      const [light, a, b] = labAt(pixels, i * 4);
+      return light > 42 && light < paper[0] && Math.hypot(a, b) < 18;
+    };
+    const around = Array.from({ length: w * h }, (_, i) => i).filter((i) => outside[i]);
+    outside.set(flood(w, h, around, (i) => outside[i] === 1 || isShadow(i)));
   }
   // Only what hangs together with something that was drawn.
   const drawnAt = Array.from({ length: w * h }, (_, i) => i).filter(
