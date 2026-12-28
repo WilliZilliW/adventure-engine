@@ -97,7 +97,7 @@ What a player of an older game can notice: a click on nothing is answered with a
 ### Puzzles
 
 - New: `puzzles` in the rules, and `turn.puzzle` opens one. There are eight kinds. `dials` are turned: numbers of a lock, levers, switches, also such that turn others with them. A `word` is written. `pieces` are carried or dragged to their `places`, and turned. `timing` stops something at the right moment. `gaps`, `keys` and `finds` are told of below. An `own` puzzle has the rules and the drawing of the game, in `puzzles` of the `Presentation`.
-- New: a puzzle that is left stands as it was when the player comes back, also after a save. `turn.solved` tells whether it has been solved.
+- New: a puzzle that is left stands as it was when the player comes back, also after a save. `turn.solved` tells whether it has been solved. One that has been solved can still be opened to look at it, and `turn.puzzle(id, true)` opens it as new, like a lock that somebody has shut again.
 - New: after three tries in vain or two minutes a button goes past a puzzle. `patience` changes the numbers, `pass` the words and `passed` what happens then.
 - New: everything in a puzzle can be done with clicks, a finger, the keyboard and a gamepad. A word can be put together from letters on the screen. Without a hurry, a thing that has to be stopped waits where it has to be stopped.
 - New: `puzzleFaults` in `core/puzzle.ts` finds puzzles that can not be solved or are solved from the start, and `puzzlesTooSmall` in `view/targets.ts` finds parts that are too small. `explore` solves and passes them.
