@@ -137,7 +137,13 @@ export async function openGame(url, { width = 1920, height = 1080, stored = {}, 
   const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
   const until = async (expression, ms = 20_000) => {
     const end = Date.now() + ms * SLOW;
-    while (!(await run(expression))) {
+    // A page that is just being loaded again can not answer. The next one can.
+    const now = () =>
+      run(expression).catch((error) => {
+        if (/navigated|context/i.test(error.message)) return false;
+        throw error;
+      });
+    while (!(await now())) {
       if (Date.now() > end) throw new Error(`Waited too long for: ${expression}`);
       await sleep(40);
     }

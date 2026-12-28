@@ -257,11 +257,11 @@ export const edgeChecks = () => ({
   },
   async 'a stick moves somebody step by step in a still picture'(game) {
     await padded(game);
-    await game.run(`window.seen = []; const begun = performance.now(); (function look() {
+    await game.run(`window.seen = []; window.enough = false; (function look() {
       const { at, box } = running.picture.figures.all.get('ada'); seen.push([Math.round(at.x), box.alpha]);
-      if (performance.now() - begun < 6000) requestAnimationFrame(look); })(); pad.axes[0] = 0.6; 1`);
+      if (!enough) requestAnimationFrame(look); })(); pad.axes[0] = 0.6; 1`);
     await game.until('new Set(seen.map(([x]) => x)).size > 3');
-    await game.run('pad.axes[0] = 0');
+    await game.run('pad.axes[0] = 0; enough = true');
     const steps = await game.run('JSON.stringify(seen)').then(JSON.parse);
     // Between two steps they are to be seen quite well.
     const places = [...new Set(steps.map(([x]) => x))].slice(0, 3);
