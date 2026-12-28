@@ -153,6 +153,7 @@ What a player of an older game can notice: a click on nothing is answered with a
 - New in the panel behind F2: `in grey` and `out of focus` show whether what matters stands out by light and shape, or only by its colour.
 - New: `situations` in the rules are places in the story by name. `?begin=` and the name in the address begin from there, `situation` does the same in a test, and the panel copies the one that is on the screen as code.
 - New in `tools/browser.mjs`: `type`.
+- Fixed: when a run of `tools/browser.mjs` is stopped or reaches a time limit, its browsers do not go on without it.
 - New: `over` in the rules tells where the story ends. `explore` uses it as the goal when it gets none.
 - New: `node src/engine/tools/review.mjs src/game/game.ts chart.md` reads a whole game by playing it in every order. It draws the puzzle chart, and tells what is never used, where nobody comes to the end, which texts are too long, said twice or missing, where there is no hint, and how many tries end in the same reply. `core/review.ts` and `core/chart.ts` do the same in a test.
 - New: `node src/engine/tools/playthrough.mjs src/game/game.ts screenshots` plays any game to its end on the screen, with a mouse. After everything it does it compares the screen with the rules, looks whether everything can be hit and read, and takes a picture of every place. A game no longer has to write its own.

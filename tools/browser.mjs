@@ -37,6 +37,18 @@ const SLOW = Math.max(Number(process.env.SLOW) || 1, 1);
 const KEYS = { Enter: 13, Escape: 27, Tab: 9, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40 };
 const codeOf = (key) => KEYS[key] ?? (key.length === 1 ? key.toUpperCase().charCodeAt(0) : 0);
 
+/** The browsers that are open. Whoever stops this program, or a time limit, stops them too. */
+const open = new Set();
+for (const [signal, number] of [
+  ['SIGINT', 2],
+  ['SIGTERM', 15],
+  ['SIGHUP', 1],
+])
+  process.once(signal, () => {
+    for (const chrome of open) chrome.kill();
+    process.exit(128 + number);
+  });
+
 export async function openGame(url, { width = 1920, height = 1080, stored = {}, touch = false, init } = {}) {
   const profile = mkdtempSync(join(tmpdir(), 'adventure-'));
   const chrome = spawn(
@@ -58,6 +70,8 @@ export async function openGame(url, { width = 1920, height = 1080, stored = {}, 
     ],
     { stdio: ['ignore', 'ignore', 'pipe'] },
   );
+  open.add(chrome);
+  chrome.once('exit', () => open.delete(chrome));
   const address = await new Promise((found, failed) => {
     let text = '';
     chrome.stderr.on('data', (data) => {
