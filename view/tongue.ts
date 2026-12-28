@@ -98,6 +98,11 @@ export class Tongue {
     this.id = id;
     this.texts = Object.assign({}, ...tables.map(said));
     this.words = Object.assign({}, WORDS, this.own, ...all.map(({ words }) => words));
+    // What the game says in its own way is said so in every language in which it has been translated.
+    for (const key of Object.keys(this.own) as (keyof Words)[]) {
+      const own = this.own[key];
+      if (own && this.texts[own]) this.words[key] = own;
+    }
   }
 
   /** The language, the one that it is a variant of, and so on. */

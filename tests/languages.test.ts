@@ -50,6 +50,23 @@ describe('a variant of a language', () => {
     ]);
   });
 
+  it('keeps the way in which the game says something, when that is translated', async () => {
+    const own = { firstHint: 'Ask the parrot', answer: 'Shake the parrot' };
+    const fi: Language = {
+      id: 'fi',
+      name: 'Suomi',
+      words: FI,
+      texts: { 'Ask the parrot': 'Kysy papukaijalta', 'Shake the parrot': '' },
+    };
+    const tongue = new Tongue(own, [{ id: 'en', name: 'English' }, fi]);
+    await tongue.use(fi);
+    expect([tongue.word('firstHint'), tongue.word('answer'), tongue.word('nextHint')]).toEqual([
+      'Kysy papukaijalta',
+      FI.answer,
+      FI.nextHint,
+    ]);
+  });
+
   it('is chosen by itself only for whoever reads that one', () => {
     const tongue = new Tongue({}, [
       { id: 'en', name: 'English' },
