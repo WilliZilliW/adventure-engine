@@ -78,12 +78,33 @@ What the interface of a point-and-click adventure should do, where that is said,
 
 | What | Said by | Here |
 |---|---|---|
-| With a finger, the first touch shows the name and the second does it. Nothing depends on hovering | D 9, J | ✗ 3 |
-| A long press is the right button. Safari on a phone does not tell about it, so the engine has to count the time | R 21 | ✗ 3 |
-| Everything with the keyboard alone, and with a gamepad alone | R 17 | ◐ the keyboard. A gamepad: 3 |
-| Arrow keys move to the nearest thing in that direction, and no way leads into a corner without a way out | R 17 | ✗ 3, with the gamepad |
+| With a finger, the first touch shows the name and the second does it. Nothing depends on hovering | D 9, J | ✓ and a finger that slides sees all names. Tried only in a browser that pretends to be a phone |
+| A long press is the right button. Safari on a phone does not tell about it, so the engine has to count the time | R 21 | ✓ half a second |
+| Everything with the keyboard alone, and with a gamepad alone | R 17 | ✓ tried with a pretended gamepad |
+| Arrow keys move to the nearest thing in that direction, and no way leads into a corner without a way out | R 17 | ✓ and two keys that go through everything from left to right |
 | The keys can be changed | R 5 | ✓ all but Enter, Tab, Esc, the arrows and the numbers |
 | A screen reader hears what is said, and the names of all things | R 22 | ◐ real buttons and spoken lines. Not tried with a real one: 3 |
+
+## What the best new games add
+
+Looked up on 28 December 2026: what players and testers praise and blame in games of the last years.
+
+| What | Where | Here |
+|---|---|---|
+| How hard it is, chosen before the game begins | Return to Monkey Island 23, the Indiana Jones game of 2024 24 | ✗ `levels`: 3 |
+| A book of hints that knows where one is | Return to Monkey Island 23 | ✓ |
+| Everything that was said can be scrolled back, also in the middle of a talk | Return to Monkey Island 23 | ✓ |
+| Earlier lines stay in sight above the new ones, in a narrow column at the edge. Loved by those who read much | Disco Elysium 25 | ✗ another `textAt`: 3 |
+| What one has found out is a list to ask from | The Drifter, Old Skies, Broken Sword | ✗ `notes`: 3 |
+| Windows that can be moved, with words in them. "A mess", say players | The Rise of the Golden Idol 26 | One page at a time, and nothing to arrange |
+| Letters in the style of the time or of large pixels, hard to read | Hob's Barrow 27, Pentiment, which has plain ones as a choice 28 | ✓ plain letters are a setting |
+| Text too small, and the largest size still small | Disco Elysium 29 | ✓ up to twice as large |
+| The chosen answer is not seen well, and moves when the list changes | Disco Elysium 29 | ✓ |
+| Words of the game's world that nobody explains | Disco Elysium 29 | Up to the game: a note can explain one |
+| The brightness of what is highlighted can be set | Indiana Jones 24 | ✓ frames of black and white, seen on any picture |
+| What can be done tells itself in the picture: light, lines, contrast, movement | 30, 31 | Up to the picture. A look at it in grey: 4 |
+| Hint text and pictures near what they are about and not at the edge | 32. Measured in a shooting game with twenty people, so only a hint for us | ✓ the name at the cursor |
+| Which letters are the fastest to read differs from one person to the next | 33, 34. Size and contrast matter more than any special kind | ✓ size, a dark background, plain letters |
 
 ## Where the sources disagree
 
@@ -120,3 +141,15 @@ The history of the adventure game interface by Clara Fernández-Vara and the sub
 20. https://gamedeveloper.com/design/how-and-why-to-write-low-spoiler-hints-for-adventure-games-
 21. https://github.com/mdn/browser-compat-data (no `contextmenu` on Safari for iOS)
 22. https://developer.mozilla.org/en-US/docs/Web/Accessibility/ARIA/Guides/Live_regions
+23. https://www.familygamingdatabase.com/accessibility/Return+to+Monkey+Island
+24. https://bethesda.net/en/article/7DI9BqNzgCUJOEXL9JqGLi/indiana-jones-and-the-great-circle-accessibility-guide
+25. https://80.lv/articles/disco-elysium-working-on-ui-design and https://kotaku.com/disco-elysiums-dialogue-system-is-as-addictive-as-any-s-1841046831
+26. https://adventuregamehotspot.com/review/3621/the-rise-of-the-golden-idol
+27. https://www.familygamingdatabase.com/accessibility/The+Excavation+of+Hobs+Barrow
+28. https://pcgamer.com/how-pentiments-hand-crafted-fonts-give-pen-and-ink-a-voice
+29. https://caniplaythat.com/2021/03/31/disco-elysium-the-final-cut-can-i-play-that-accessibility-review/
+30. https://gamedeveloper.com/design/6-elements-of-visual-guidance
+31. https://gamedeveloper.com/design/how-to-reduce-visual-confusion-in-your-game
+32. Peacocke and others, 2015: https://www.yorku.ca/mack/ieee_gem2015.html
+33. Wallace and others, 2022, only the summary read: https://doi.org/10.1145/3502222
+34. https://cla.umn.edu/psychology/news-events/story/umn-study-reveals-what-truly-matters-reading-accessibility
