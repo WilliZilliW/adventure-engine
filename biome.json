@@ -5,7 +5,12 @@
     "clientKind": "git",
     "useIgnoreFile": true
   },
-  "overrides": [{ "includes": ["docs/features.md"], "formatter": { "enabled": false } }],
+  "overrides": [
+    {
+      "includes": ["docs/features.md", "docs/interface.md", "docs/sources-to-check.md"],
+      "formatter": { "enabled": false }
+    }
+  ],
   "formatter": {
     "indentStyle": "space",
     "indentWidth": 2,

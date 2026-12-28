@@ -44,7 +44,7 @@ Tags in brackets point to the source list at the end. **[ours]** marks our own c
 
 **P13. Reward the intention.** If the player clearly means the right thing, let it happen. If another solution is just as sensible, consider adding it. [Gilbert] [Bäumer-flaws]
 
-**P14. Not in our games:**
+**P14. Avoided, unless the story asks for them:**
 
 - mazes
 - carrying limits, hunger, or lamps that run out
@@ -54,6 +54,8 @@ Tags in brackets point to the source list at the end. **[ours]** marks our own c
 - busywork that repeats a step already understood
 
 [Nelson] [Gilbert] [Bäumer-flaws] [Thimbleweed-playtest]
+
+These were forbidden until Vili changed it on 28 December 2026: some stories need them, and a rule for every book must not rule a book out. A game that uses one writes down what the story gains, and gives the player a way past it that costs nothing (A7). Dead ends stay forbidden in every game (S3).
 
 ## Structure
 
@@ -75,7 +77,7 @@ Tags in brackets point to the source list at the end. **[ours]** marks our own c
 
 **I1. Few actions, the same everywhere.** Anything the player can do once, they can do wherever it makes sense. Teach a new action in an easy place before a puzzle needs it. [Grip-puzzles]
 
-**I2. No pixel hunting.** The cursor changes and the name of the hotspot shows beside it on hover, without a frame on the picture. One key or button shows them all with frames. Nothing required is hidden by being small, dark or behind something without a visible reason to look. [Bäumer-flaws]
+**I2. No pixel hunting.** The cursor changes and the name of the hotspot shows beside it on hover, without a frame on the picture. A game without words, or with a style of its own, shows it in another way, but it shows it. One key or button shows them all with frames. Nothing required is hidden by being small, dark or behind something without a visible reason to look. [Bäumer-flaws]
 
 **I3. Big targets.** Aim for at least 44 × 44 CSS pixels, never below 24 × 24, measured in the smallest supported window. Hotspots do not overlap. [WCAG-target]; no overlap is [ours]
 
@@ -86,6 +88,14 @@ Tags in brackets point to the source list at the end. **[ours]** marks our own c
 **I6. Closing the tab costs nothing.** Save automatically after every change of state. Give the save format a version number from the first build, because hints and later chapters will need state that old saves lack. [GAG] [Thimbleweed-hints]
 
 **I7. Start with a click.** Browsers block sound until the player has clicked or pressed a key. The opening screen with warnings and settings collects that click. [MDN-autoplay]; the use of the opening screen is [ours]
+
+**I8. Every click is answered at once.** Something is seen within a tenth of a second, also after a click that does nothing. [Nielsen-time] [NNG-games]
+
+**I9. Nothing is only behind one kind of hand.** What the right button, hovering, dragging or holding down does, can be done in another way too, and the game tells about it when it is first of use. Players forget the right button, and a finger does not hover. [Bäumer-touch] [GAG]
+
+**I10. The same thing in the same way.** A button does the same everywhere, the way back is always in the same place, and only what can not be undone is asked about twice. [NNG-games] [XAG-112]
+
+**I11. The interface is chosen before the puzzles.** One click, two buttons or verbs: the puzzles are made of what the player can do. [Bäumer-touch]
 
 ## Responses and text
 
@@ -99,7 +109,7 @@ Tags in brackets point to the source list at the end. **[ours]** marks our own c
 
 **R5. Do it, then show it, then tell it.** Let the player act out a story point if possible, show it if not, and explain it in text only as a last resort. [Nicholson]
 
-**R6. What happens does not look like a reply.** Replies to clicks come in the dark box, and players learn to skim them. An event stands on the picture itself, at the top, away from the box: larger leaning letters, a soft shadow behind them, no box. An event is something that happens to the place or to the character, such as a sound, a movement or a change of time. What a click tells about a thing stays in the box, also when there is a clue in it.
+**R6. What happens does not look like a reply.** This is what a game gets if it says nothing. A game may have another way, such as words over the head of the speaker, but the difference between the two has to be seen in it as well. Replies to clicks come in the dark box, and players learn to skim them. An event stands on the picture itself, at the top, away from the box: larger leaning letters, a soft shadow behind them, no box. An event is something that happens to the place or to the character, such as a sound, a movement or a change of time. What a click tells about a thing stays in the box, also when there is a clue in it.
 
 - an event text takes two rows at most, so that it covers little. A longer one is split
 - it can not be clicked away before it has been seen
@@ -136,14 +146,18 @@ Tags in brackets point to the source list at the end. **[ours]** marks our own c
 
 **A6. Remind.** Current goals and a summary of the story so far are one click away, for players who return after a week. [GAG]
 
+**A7. A way past.** Whatever asks for speed, a steady hand, good ears or a kind of thinking that has nothing to do with the story can be passed without it, and nobody is told off for that. [GAG] [AGS-rights]
+
 ## Where the sources disagree
 
-| Question                          | Views                                                      | Our choice                              |
-| --------------------------------- | ---------------------------------------------------------- | --------------------------------------- |
-| Showing all hotspots              | Some players feel it spoils the search                     | Include it. Searching is not our puzzle |
-| Hints                             | Grip admits overusing them himself, Gilbert made them free | Free, but in small steps                |
-| False leads                       | Nelson uses some, Nicholson advises against them           | Few, and explained                      |
-| Many open puzzles or short chains | Falstein wants many, Grip wants short                      | Two or three short ones at a time       |
+| Question                          | Views                                                                                    | Our choice                                                       |
+| --------------------------------- | ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| Showing all hotspots              | Some players feel it spoils the search                                                   | Include it. Searching is not our puzzle                          |
+| Hints                             | Grip admits overusing them himself, Gilbert made them free                               | Free, but in small steps                                         |
+| False leads                       | Nelson uses some, Nicholson advises against them                                         | Few, and explained                                               |
+| A second click on an exit         | Players praise leaving at once, Gilbert objects to jumping without a reason in the story | There at once                                                    |
+| The right button skips text       | Players ask for it. Gilbert: it already does something else                              | Any click moves text on, the right button puts back what is held |
+| Many open puzzles or short chains | Falstein wants many, Grip wants short                                                    | Two or three short ones at a time                                |
 
 ## Sources
 
@@ -167,6 +181,11 @@ Read in December 2026, some through summaries. Check the original before quoting
 | Thimbleweed-playtest | https://blog.thimbleweedpark.com/playtest.html                                                                                                                                                                                                                                                               |
 | Rusty Lake           | Interview with Robin Ras, 2026: https://80.lv/articles/puzzles-lore-inspiration-get-glimpse-of-rusty-lake-development                                                                                                                                                                                        |
 | Silent Age           | Reviews: https://www.pocketgamer.com/the-silent-age/the-silent-age-episode-two-review/ and https://www.cubed3.com/games/reviews/pc/the-silent-age                                                                                                                                                            |
+| AGS-rights           | "Bill of Adventure Gamers' Rights", a wiki of players and makers: https://www.adventuregamestudio.co.uk/wiki/Bill_of_Adventure_Gamers'_Rights                                                                                                                                                                |
+| Bäumer-touch         | Marcus Bäumer on clicking and touching: https://gamedeveloper.com/design/pointing-clicking-in-the-age-of-touching-thoughts-on-interface-design-for-modern-adventure-games                                                                                                                                    |
+| Nielsen-time         | Jakob Nielsen, "Response Times": https://www.nngroup.com/articles/response-times-3-important-limits/                                                                                                                                                                                                         |
+| NNG-games            | Nielsen's rules for interfaces applied to games: https://www.nngroup.com/articles/usability-heuristics-applied-video-games/                                                                                                                                                                                  |
+| XAG-112              | Xbox guideline on moving about in an interface: https://learn.microsoft.com/en-us/gaming/accessibility/xbox-accessibility-guidelines/112                                                                                                                                                                     |
 | SH4-postmortem       | Yamaoka and Imamura, 2005: https://www.gamedeveloper.com/audio/classic-postmortem-i-silent-hill-4-the-room-i-                                                                                                                                                                                                |
 | Liu-attention        | Yongcheng Liu on tutorials and selective attention, 2023 (read through a summary): https://www.gamedeveloper.com/design/why-do-players-turn-a-blind-eye-tutorial-design-and-selective-attention-                                                                                                             |
 | GAG                  | Game Accessibility Guidelines: https://gameaccessibilityguidelines.com/full-list/                                                                                                                                                                                                                            |

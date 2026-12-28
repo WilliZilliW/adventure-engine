@@ -33,6 +33,7 @@ The games wait until step 4 is done.
 - [ ] Somebody follows, steps aside or stands in the way
 - [ ] The hero walks while the button is held down, and looks again on arrival whether it is still so
 - [ ] Clocks that stand still while the game does
+- [ ] From [interface.md](interface.md): a click on nothing is answered, the name tells about the right button the first times, exits show their direction, slow loading tells how far it has come
 - [ ] Background life: small movements by chance, people who do their own things, somebody who mutters
 - [ ] People seen from the front and the back
 - [ ] Light that colours people by where they stand
@@ -40,15 +41,22 @@ The games wait until step 4 is done.
 
 ## 3. Talk, scenes, saves, sound, words, devices
 
-- [ ] Answers for once and for good, back to the last question, texts that depend on the state, choices without a conversation, answers that wait only for a while, an only answer that is given by itself
-- [ ] Words over the head, portraits
-- [ ] Voices, music, steps, and a volume for each
+The first four are basic in every game and still missing, so they come first.
+
 - [ ] Skip a whole scene, with everything still happening
-- [ ] Menu, start over, places to save in with pictures, a save as a file
+- [ ] Voices, music, steps, and a volume for each
+- [ ] Every word in one table, other languages, names in the form that a sentence needs, and a pretended language that shows where text does not fit
+- [ ] A finger instead of a mouse: the first touch shows the name, a long press is the right button
+- [ ] Where text stands is a choice of the game: the box, words over the head, a line at the bottom, or no words at all
+- [ ] Slower steps for text that goes on by itself, a background behind what happens, larger letters
+- [ ] A save as a file, and a word when saving does not work
+- [ ] Answers for once and for good, back to the last question, texts that depend on the state, choices without a conversation, answers that wait only for a while, an only answer that is given by itself
+- [ ] Portraits
+- [ ] Menu, start over, places to save in with pictures
 - [ ] Papers and books with pages
 - [ ] Rewards, and what happened before for somebody who comes back
-- [ ] Every word in one table, other languages
-- [ ] Touch, gamepad, full screen
+- [ ] Gamepad, arrow keys to the nearest thing, keys that can be changed, full screen
+- [ ] Tried with a real screen reader and on a real phone. That needs Vili's hands
 - [ ] Pieces to drag and turn, dials and locks, writing a word or what to do, quick reactions, and a way past every such puzzle
 - [ ] A panel for whoever makes the game: go, take, set, show, begin from a named situation
 
@@ -56,9 +64,10 @@ The games wait until step 4 is done.
 
 - [ ] A guide for Claude, step by step: rights to the book, reading, what is kept and what is changed, people and places, which features of the engine suit this story and which are left out, the puzzle chart, a plan that is shown before anything is built, texts, style, pictures, sound, testing, publishing
 - [ ] A starter that is copied to begin a new game, playable at once
+- [ ] A small finished game in `examples/`, made for this repository, which shows what a good one looks like
 - [ ] Grey pictures made from the description of the game by itself, so that every game can be played before it has any art, and a list of what is still grey
 - [ ] Skeletons and movements for the usual bodies: a person from the side, the front and the back, somebody in a long gown, an animal on four legs, a bird. A new person is then only drawings
 - [ ] Art tools for any style: sheets of parts out, a style over them, parts cut out again, and checks that a person looks the same in every picture
 - [ ] A machine that plays any game through on the screen, from what `explore` finds
-- [ ] A machine that reads every text: banned phrases, too long, said twice, missing replies
+- [ ] A machine that reads every text: banned phrases, too long, said twice, missing replies, and how many tries end in the same reply
 - [ ] **The proof:** a new session that knows nothing but this repository gets a short story whose rights have run out, and a style. It makes a small game that can be played from start to finish. What goes wrong is mended here, and it is tried again with another story and another style

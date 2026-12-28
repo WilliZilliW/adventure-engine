@@ -6,6 +6,68 @@ Everything that the established engines for point-and-click adventures can do wh
 
 Letters: **A** Adventure Game Studio, **V** Visionaire Studio, **C** Adventure Creator, **P** PowerQuest, **O** Popochiu, **E** Escoria, **S** SCUMM, **T** Thimbleweed Park, **W** Wintermute, **R** Return to Monkey Island. The pages are listed at the end.
 
+## What is basic, and what a game chooses
+
+Three groups, decided on 28 December 2026. Nobody has published such a division. It was made from three things: what is written about the genre, which functions sixteen well-known games really have, and what the engines have built in. **In 16** tells in how many of those games it was found, out of those where a page could be found that says it. The pages often tell what a game has and seldom what it lacks, so the numbers lean towards yes.
+
+**1. Always there.** Without these it is not a good adventure of this kind. A game writes nothing for them, and can only change how they look.
+
+| What | Why it belongs here | In 16 |
+|---|---|---|
+| Places with things to click, one click that does the sensible thing, and ways from place to place | Every definition of the genre [WP] [AG] | |
+| The name of a thing before it is clicked. A game without words may leave it out | [AGS] [SH]. Machinarium and Lost in Play have no words at all | 2 of 4 |
+| Something to show all things at once | "Standard nowadays" [FL] | 2 of 3 |
+| An answer to every try | [WP] and every designer read | |
+| No dead ends, and no loss that can not be undone at once | [RG] [GN] [AGS] | 0 of 4 can end in death |
+| Text at the player's own pace, to be read again, and large enough | [GA] basic level, [AGS] "the first right" | |
+| Skipping: a line, a show, a whole scene | [AGS] [GA] | 1 of 1 |
+| Saved by itself, and going on from there | Our own conclusion: a page can be closed at any time. [GA] puts it on its second level | 2 of 3 |
+| Settings for text and for a still picture, remembered. Everything with the keyboard alone. Nothing by colour or by sound alone | [GA] basic level | |
+
+**2. There as soon as the game has something for it.** Most games have them, and good ones exist without each. No switch is needed: with nothing to carry there is no bar.
+
+| What | Good games without it | In 16 |
+|---|---|---|
+| Things to carry, and using them on places | Myst, Phoenix Springs | 13 of 13 |
+| Talking, with answers to choose from | Machinarium, Samorost 3, Lost in Play | 5 of 8 |
+| Somebody who walks | Myst and others seen through one's own eyes | 9 of 9 |
+| Hints | Day of the Tentacle and Grim Fandango, and reviewers complained | 9 of 11 |
+| What one is trying to do | The goal has to be clear in every game [RG]. A list of goals is one way | 2 of 2 have a journal |
+| Music and sounds, with a volume for each kind | | 16 of 16 |
+| Words for what is heard | Every game with voices has them | 10 of 13 |
+| More than one language | Hob's Barrow, Unavowed | 14 of 16 |
+
+**3. Chosen for the story.** Off until a game asks for them, and nobody misses them where they are not. The question is always what the story gains.
+
+| What | It suits | In 16 |
+|---|---|---|
+| Things put together | Stories about making and mending. Not needed in all: The Wolf Among Us | 3 of 4 |
+| A separate look with the right button, a menu of verbs, a bar of verbs, writing what to do | Comedies, where every try is a joke. The way of clicking differs in every game: at least four are in use | |
+| Amounts, containers, limits to what is carried | Trade, survival, a house to search | |
+| Several heroes | Stories told by many | 3 of 4 |
+| Somebody who follows, people with things of their own to do | Living towns, companions | |
+| A map | Many places far from each other | 3 of 3 |
+| Wide places with a camera | Streets, landscapes | |
+| Small games inside the game, things to drag and turn, locks | Machines, riddles. Always with a way past | 5 of 5 |
+| Answers that wait only for a while, quick reactions, death | Thrillers. Always with a way past, and nothing is lost | 0 of 4 |
+| Voices, portraits, words over the head | A question of style and money | 11 of 15 have voices |
+| Places to save in by hand | Long games | 3 of 3 |
+| Rewards | A question of where it is published | 15 of 16 |
+| Touch and gamepad | A question of where it is published | 13 of 13, 6 of 7 |
+
+**What is basic and still missing here:** skipping a whole scene, music with a volume of its own, other languages, and a finger instead of a mouse. They are the first things in step 3.
+
+**How far to trust this.** The hints and the key that shows everything rest mostly on one article [FL]. The sixteen games: The Secret of Monkey Island SE, Day of the Tentacle Remastered, Broken Sword Reforged, Grim Fandango Remastered, Machinarium, Samorost 3, Deponia, Thimbleweed Park, Return to Monkey Island, The Excavation of Hob's Barrow, Unavowed, Kathy Rain, The Procession to Calvary, Lost in Play, Rusty Lake Hotel and Primordia, from their pages at Steam and Wikipedia and from reviews. About half of the cells of that table could not be filled.
+
+[WP] https://en.wikipedia.org/wiki/Adventure_game ·
+[AG] https://adventuregamers.com/article/what_are_adventure_games ·
+[RG] https://grumpygamer.com/why_adventure_games_suck/ ·
+[GN] https://ifarchive.org/if-archive/info/Craft.Of.Adventure.txt ·
+[AGS] https://www.adventuregamestudio.co.uk/wiki/Bill_of_Adventure_Gamers'_Rights ·
+[SH] https://strangehorizons.com/non-fiction/articles/searching-under-the-rug-interfaces-puzzles-and-the-evolution-of-adventure-games/ ·
+[FL] https://www.gamedeveloper.com/design/flaws-of-an-undead-genre---what-s-wrong-with-point-click-adventures- ·
+[GA] https://gameaccessibilityguidelines.com/basic/
+
 ## Carried things
 
 | What | How the others do it | Here | Plan |

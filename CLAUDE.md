@@ -15,7 +15,8 @@ The shared base of our point-and-click adventures, made for `a-hundred-years-of-
 
 ## No game in the engine
 
-- Nothing here knows which game is running: no story, no names, no texts of a game, not even as an example or a default. A text that a game would want to word itself is a setting of the game.
+- Nothing in `core/`, `view/` and `play.ts` knows which game is running: no story, no names, no texts of a game, also not as a default. A text that a game would want to word itself is a setting of the game.
+- A whole small game may be in `examples/`, to show what a good one looks like and how it is built. It is made for that, belongs to none of the real games, and the engine works without it. Decided by Vili on 28 December 2026.
 - The engine imports nothing but Phaser and its own files. A test checks it.
 - Everything the engine can do can be seen in the test room, `tests/room/`, with content that belongs to no game. Something new gets a place there and a check.
 - A feature is built when it is part of what adventure games do, even if neither of our games needs it yet. Look first at how the established engines do it, and write down where ours differs and why.
@@ -54,12 +55,19 @@ A tag is never moved or deleted once it has been pushed. A mistake gets a new ve
 
 `docs/game-design.md` holds the rules for puzzles, structure, interface, texts, hints and access that every game follows. Read it before changing how anything looks or behaves. The games refer to the rules by number, so a number is never given to another rule.
 
-What the engine itself must keep:
+What the engine keeps in every game:
 
-- No hotspot frames on hover, only the name beside the cursor. One key shows them all (I2).
 - Every target is at least 44 pixels in the smallest window, 1024 × 576 (I3).
-- What happens stands at the top of the picture without a box. Replies come in the dark box (R6).
-- Text goes on by itself after ample time, a click is faster, and a hurried click skips nothing (A4).
+- Every click gets an answer that is seen at once (I8).
+- The player sets the pace of the text, and a hurried click skips nothing (A4).
 - Hints come one at a time, are free, and the last one is marked as the answer (H1, H3).
 - Closing the page costs nothing: the game is saved after every action (I6). A save that can not be read is kept, never deleted.
 - Everything works with a keyboard alone, and with every sound off (A3).
+
+What a game changes if its style asks for it, and what it gets if it says nothing. No look is forced on a game. Decided by Vili on 28 December 2026:
+
+- The name of a hotspot stands beside the cursor, without a frame on the picture. One key shows them all (I2).
+- Replies come in the dark box. What happens stands at the top of the picture without a box (R6).
+- Text goes on by itself after ample time.
+
+[docs/interface.md](docs/interface.md) lists what a good interface does, point by point with sources, and how it is here. Go through it whenever something on the screen changes.
