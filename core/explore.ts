@@ -86,6 +86,7 @@ export function explore<F extends Flags>(
       ? levels.map((level) => newGame(def, level))
       : [newGame(def)];
   const visits = new Map<string, Visit<F>>();
+  const ignored = new Set(aside);
   const queue: string[] = [];
   const spoken = new Set<string>();
   const events = new Set<string>();
@@ -111,7 +112,7 @@ export function explore<F extends Flags>(
   };
   const add = (state: GameState<F>, from?: Visit<F>['from']) => {
     for (const id of rewardsIn(def, state)) rewards.add(id);
-    const key = keyOf(state, new Set(aside));
+    const key = keyOf(state, ignored);
     if (!visits.has(key)) {
       if (visits.size >= limit)
         throw new Error(
@@ -139,14 +140,16 @@ export function explore<F extends Flags>(
     for (const action of possibleActions(def, visit.state)) {
       if (leave?.(action)) continue;
       let { state } = visit;
+      let at = key;
       for (let times = 1; times <= AGAIN; times++) {
         actions++;
         const before = state;
         const result = perform(def, before, action);
-        if (isSilent(before, result)) silent.push({ state: before, action });
         note(result);
         each?.(before, action, result.effects, result.state, result.others ?? []);
         const to = add(result.state, { key, action, times });
+        if (to === at && isSilent(before, result)) silent.push({ state: before, action });
+        at = to;
         if (!visit.next.has(to)) visit.next.set(to, action);
         state = result.state;
         // The reply can depend on how often a puzzle has been tried in vain. That makes no other state, so it is heard here.
@@ -285,6 +288,12 @@ const sorted = (value: unknown): string =>
         : inside,
   );
 
+const NONE: string[] = [];
+const idsOf = (all: object): string[] => {
+  for (const _ in all) return Object.keys(all).sort();
+  return NONE;
+};
+
 /** All that makes a difference in a state, in one line. What is in the same line is the same state. */
 export function keyOf<F extends Flags>(
   state: Readonly<GameState<F>>,
@@ -293,28 +302,29 @@ export function keyOf<F extends Flags>(
   const { view, variant, items, amounts, had, boxes, box, talk, flags } = state;
   // Turns copy the flags in one piece, so they are always in the same order.
   const parts: unknown[] = [view, variant, items.length > 1 ? [...items].sort() : items[0]];
-  for (const item of Object.keys(amounts).sort()) parts.push(item, amounts[item]);
-  parts.push('had', ...had.filter((item) => !items.includes(item)).sort(), 'box', box);
-  for (const inside of Object.values(boxes))
-    parts.push(
-      'in',
-      ...Object.keys(inside)
-        .sort()
-        .flatMap((item) => [item, inside[item]]),
-    );
+  // Millions of states are asked for their key, and most of them have hardly anything of all this.
+  for (const item of idsOf(amounts)) parts.push(item, amounts[item]);
+  const lost = had.length > 0 ? had.filter((item) => !items.includes(item)) : NONE;
+  parts.push('had', ...(lost.length > 1 ? lost.sort() : lost), 'box', box);
+  for (const id in boxes) {
+    parts.push('in');
+    for (const item of idsOf(boxes[id] ?? {})) parts.push(item, boxes[id]?.[item]);
+  }
   if (state.seen.length > 0) parts.push('seen', ...[...state.seen].sort());
   if (state.hero !== null) parts.push('hero', state.hero, sorted(state.others));
   parts.push(talk?.id, talk?.node);
   if (talk?.given || talk?.back) parts.push(sorted(talk.given), sorted(talk.back));
   // How a puzzle stands in the middle of it makes no difference to anything else.
-  const done = Object.keys(state.puzzles).filter((id) => state.puzzles[id]?.done);
-  if (state.puzzle !== null || done.length > 0) parts.push('puzzle', state.puzzle, ...done.sort());
+  const done = idsOf(state.puzzles).filter((id) => state.puzzles[id]?.done);
+  if (state.puzzle !== null || done.length > 0) parts.push('puzzle', state.puzzle, ...done);
   if (state.given.length > 0) parts.push('given', ...[...state.given].sort());
-  const notes = state.notes.filter((id) => !aside.has(id));
-  if (notes.length > 0) parts.push('notes', ...notes.sort());
+  if (state.notes.length > 0) {
+    const notes = state.notes.filter((id) => !aside.has(id));
+    if (notes.length > 0) parts.push('notes', ...notes.sort());
+  }
   if (state.level !== null) parts.push('level', state.level);
   if (state.mark) parts.push('mark', sorted(state.mark));
-  const signs = Object.keys(state.signs).sort();
+  const signs = idsOf(state.signs);
   if (signs.length > 0) parts.push('signs', ...signs.map((id) => id + (state.signs[id]?.known ? '!' : '')));
   for (const name in flags) if (!aside.has(name)) parts.push(flags[name]);
   return parts.join('|');
