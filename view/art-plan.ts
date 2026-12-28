@@ -1,4 +1,4 @@
-import type { FilmOf } from '../core/film';
+import type { FilmOf, Shot } from '../core/film';
 import type { DrawnPuppet } from './figures';
 import type { Layer } from './layers';
 import type { Paint } from './picture';
@@ -111,14 +111,35 @@ export interface Drawn {
   sheets?: Record<string, string[]>;
   /** Their sheets, once there is a painting of the figure from all sides that goes into them. */
   films?: Record<string, string[]>;
+  /** The sheets with their faces, and which face comes after which. */
+  heads?: Record<string, { name: string; faces: Shot[] }[]>;
   /** For every place, the things on each of its further pictures. Only when the place itself has been painted. */
   things?: Record<string, string[][]>;
   /** The things on each sheet of carried ones. */
   items?: string[][];
 }
 
+/** One face in words. */
+function faceIn({ mood, mouth, shut }: Shot, i: number): string {
+  const mouths: Record<string, string> = {
+    a: 'the mouth wide open, speaking',
+    o: 'the mouth round and open, speaking',
+    e: 'the mouth half open with the teeth seen, speaking',
+  };
+  const what = [
+    ...(i === 0 ? ['the finished one'] : []),
+    mood ?? (i === 0 ? '' : 'calm'),
+    shut ? 'both eyes shut' : '',
+    mouth === undefined ? '' : (mouths[mouth] ?? `the mouth as in ${mouth}, speaking`),
+  ];
+  return `${i + 1}. ${what.filter(Boolean).join(', ')}`;
+}
+
 /** The words for a painter who paints over a drawing and must not move anything in it. */
-export function jobsOf(plan: ArtPlan, { sheets = {}, films = {}, things = {}, items = [] }: Drawn): Job[] {
+export function jobsOf(
+  plan: ArtPlan,
+  { sheets = {}, films = {}, heads = {}, things = {}, items = [] }: Drawn,
+): Job[] {
   const [w, h] = plan.size ?? [1344, 752];
   const jobs: Job[] = [];
   const manner = (like: string[]) =>
@@ -189,6 +210,15 @@ export function jobsOf(plan: ArtPlan, { sheets = {}, films = {}, things = {}, it
         one,
         `One and the same figure is seen in several positions, like the pictures of a film. Some of them are finished, and the others are only simple flat dolls. Paint every doll as well, as ${plan.style}${even}, so that it is exactly the same one as the finished ones, with the same face, hair, clothes and colours. The finished ones stay as they are. ${words}`,
       );
+    for (const { name: one, faces } of heads[name] ?? [])
+      jobs.push({
+        out: `paintings/film-${one}.webp`,
+        images: [`sources/film-${one}.png`],
+        prompt: `The head of one and the same figure is seen ${faces.length} times, each time with another face. The first one is finished, and the others are only simple flat dolls. Paint every doll as well, as ${plan.style}${even}, so that it is exactly the same one as the finished one, with the same hair, nose, skin and colours. Only the face is different: keep the brows, the eyes and the mouth of every doll as they are drawn, and make every feeling so clear that it is seen from far away. From left to right, row by row, they are: ${faces.map(faceIn).join('; ')}. Only heads and necks, without shoulders. Keep the direction in which each one looks, the size and the place exactly as they are. There are no more heads than in the drawing. The background stays plain empty paper of one colour, without letters. ${words}`,
+        w,
+        h,
+        seed,
+      });
   }
   return jobs;
 }

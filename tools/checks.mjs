@@ -704,13 +704,15 @@ const artChecks = {
     assert.doesNotMatch(said, /colour of the paper/);
     assert.deepEqual(
       (await round()).filter((name) => !first.includes(name)),
-      ['things-hall-1', 'things-hall-2', 'film-ann-1'],
+      ['things-hall-1', 'things-hall-2', 'film-ann-1', 'film-ann-heads-1'],
     );
     await game.run('cut().then((made) => { window.made = made; })');
     const names = await game.run('Object.keys(made)');
     for (const name of [
       'out/sheet-ann.webp',
       'out/film-ann-1.webp',
+      'out/film-ann-heads-1.webp',
+      'look/faces-ann.png',
       'out/place-hall.webp',
       'out/layer-hall-table.webp',
     ])
@@ -731,10 +733,24 @@ const artChecks = {
       'walk-2',
       'walk-3',
       'walk-4',
+      'rest',
       'rest~a',
+      'rest~blink',
       'rest~cross',
       'rest~cross~a',
+      'rest~cross~blink',
     ]);
+    // Every body from the side knows where its head goes, and in a painting that is the drawing it is where it was drawn.
+    const held = cut.films.ann[0].film.shots.map(({ head }) => head);
+    const drawnAt = await game.run('headsOf("ann")');
+    assert.equal(held.length, drawnAt.length);
+    held.forEach((head, i) => {
+      const off = Math.hypot(head.at[0] - drawnAt[i].at[0], head.at[1] - drawnAt[i].at[1]);
+      assert.ok(
+        off < 1.5 && Math.abs(head.turn - drawnAt[i].turn) < 0.1,
+        `head ${i} is ${off} from its place`,
+      );
+    });
     // Nothing is wrong with the outlines, so there is nothing to say.
     assert.deepEqual(JSON.parse(await game.run('made.notes')), []);
     // Between the legs of somebody who walks one sees through, and the coat is whole.
@@ -752,7 +768,7 @@ const artChecks = {
       return [alpha(20), alpha(200)];
     })()`);
     assert.deepEqual(seen, [0, 255]);
-    await game.run(`(() => { document.body.replaceChildren(...['look/film-ann.png', 'look/things-hall-1.png', 'out/item-key.webp'].map((name) => {
+    await game.run(`(() => { document.body.replaceChildren(...['look/film-ann.png', 'look/faces-ann.png', 'look/things-hall-1.png', 'out/item-key.webp'].map((name) => {
       const image = new Image(); image.src = made[name]; image.style = 'display: block; width: 100%'; return image; })); })()`);
     await game.shot(`${folder}/art.png`);
   },

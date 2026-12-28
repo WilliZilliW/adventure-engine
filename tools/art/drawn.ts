@@ -1,11 +1,12 @@
 import { apartFrom, toLab } from '../../core/colour';
-import { type Shot, shotsOf } from '../../core/film';
+import { facesOf, headOf, type Shot, shotsOf } from '../../core/film';
 import type { ArtPlan, FilmPlan, SheetPlan } from '../../view/art-plan';
 import type { DrawnPuppet } from '../../view/figures';
-import { type DrawnFilm, drawFilm, type Finished, keyOf, SPARE } from '../../view/films';
+import { type DrawnFilm, drawFilm, type FilmShot, type Finished, keyOf, SPARE } from '../../view/films';
 import { loadImage } from '../../view/painted';
 import { drawSheets, FACE } from '../../view/sheets';
-import { type Box, type Ctx, canvasOf, cutOut, inSize, pixelsOf, recoloured } from './paint-over';
+import { inTwo, type Piece } from './heads';
+import { type Box, boundsOf, type Ctx, canvasOf, cutOut, inSize, pixelsOf, recoloured } from './paint-over';
 
 /** Everything in the plan, drawn for whoever paints. The address says which plan: `?plan=/art/plan.ts`. */
 export const plan = (await import(/* @vite-ignore */ new URLSearchParams(location.search).get('plan') ?? ''))
@@ -45,51 +46,86 @@ export function shotsOn(raw: HTMLCanvasElement, { film, mask: small }: DrawnFilm
       h: Math.round((one.size[1] + 2 * SPARE) * by),
     };
     const { canvas, painted, drawn, covered } = cutOut(raw, mask, box);
-    // It stands where its own feet are.
-    const foot: [number, number] = [one.foot[0], one.foot[1] + (painted[1] - drawn[1]) / by];
+    // It stands where its own feet are. Heads are compared with each other instead.
+    const foot: [number, number] = [one.foot[0], one.foot[1] + (film.heads ? 0 : painted[1] - drawn[1]) / by];
     const tall = (painted[1] - painted[0]) / (drawn[1] - drawn[0]);
     return { one: { ...one, foot }, box, canvas, tall, covered };
   });
 }
 
+interface Named {
+  name: string;
+  drawn: DrawnFilm;
+}
+
+/** What has been cut out of a painted sheet, with its joint. */
+export const jointed = (
+  { one, canvas }: { one: FilmShot; canvas: HTMLCanvasElement },
+  { film }: DrawnFilm,
+  by: number,
+) => ({
+  source: canvas,
+  joint: [(one.foot[0] + SPARE) * by, (one.foot[1] + SPARE) * by] as [number, number],
+  density: film.scale * by,
+});
+
 /**
  * What is painted of somebody who is drawn whole in every position: first one sheet with them from all sides. When there
- * is a painting of that, also the sheets with their positions, in which those from all sides are finished already.
+ * is a painting of that, also the sheets with their positions and those with their faces, in which what is known from the
+ * first one is finished already.
  */
 export async function filmsOf(
   name: string,
   { sheets, ...of }: FilmPlan,
-): Promise<{ look: { name: string; drawn: DrawnFilm }; films: { name: string; drawn: DrawnFilm }[] }> {
+): Promise<{ look: Named; films: Named[]; heads: Named[] }> {
   const puppet = plan.figures?.[name];
   if (!puppet) throw new Error(`No figure ${name}`);
   const size = { w: W, h: H };
   const { front, back } = puppet.sides ?? {};
+  const still: Shot = { name: 'rest', move: 'rest', at: 0 };
   const all: Shot[] = [
-    { name: 'rest', move: 'rest', at: 0 },
-    ...(front ? [{ name: 'rest', move: 'rest', at: 0, side: 'front' } as const] : []),
-    ...(back ? [{ name: 'rest', move: 'rest', at: 0, side: 'back' } as const] : []),
+    still,
+    ...(front ? [{ ...still, side: 'front' } as const] : []),
+    ...(back ? [{ ...still, side: 'back' } as const] : []),
   ];
   const look = { name: `${name}-look`, drawn: drawFilm(puppet, all, size, { paper })[0] as DrawnFilm };
   const raw = await painting(`film-${look.name}`);
-  if (!raw) return { look, films: [] };
+  if (!raw) return { look, films: [], heads: [] };
   const by = raw.width / W;
   const finished = new Map(
-    shotsOn(raw, look.drawn).map(({ one, canvas }): [string, Finished] => [
-      keyOf(one.shot),
-      {
-        source: canvas,
-        joint: [(one.foot[0] + SPARE) * by, (one.foot[1] + SPARE) * by],
-        density: look.drawn.film.scale * by,
-      },
+    shotsOn(raw, look.drawn).map((shot): [string, Finished] => [
+      keyOf(shot.one.shot),
+      jointed(shot, look.drawn, by),
     ]),
   );
+  /** As few sheets as it takes to have `least` pixels for a unit. On the stage one unit is one pixel, or more in a large window. */
+  const sharp = (least: number, draw: (sheets: number) => DrawnFilm[]): DrawnFilm[] => {
+    for (let n = 1; ; n++) {
+      const drawn = draw(n);
+      if (n === 8 || (drawn[0] as DrawnFilm).film.scale >= least) return drawn;
+    }
+  };
   const shots = shotsOf(puppet, of);
-  let films = drawFilm(puppet, shots, size, { sheets: sheets ?? 1, paper, finished });
-  // On the stage one unit is one pixel, or more in a large window.
-  if (sheets === undefined)
-    for (let n = 2; n < 9 && (films[0] as DrawnFilm).film.scale < 0.95; n++)
-      films = drawFilm(puppet, shots, size, { sheets: n, paper, finished });
-  return { look, films: films.map((drawn, i) => ({ name: `${name}-${i + 1}`, drawn })) };
+  const drawBodies = (n: number) => drawFilm(puppet, shots, size, { sheets: n, paper, finished });
+  const films = sheets ? drawBodies(sheets) : sharp(0.95, drawBodies);
+  const faces = facesOf(puppet, of);
+  const head = faces.length > 0 && inTwo(puppet, still, finished.get(keyOf(still)) as Piece)?.head;
+  const heads = head
+    ? sharp(1.6, (n) =>
+        drawFilm(headOf(puppet), faces, size, {
+          sheets: n,
+          paper,
+          finished: new Map([[keyOf(still), head]]),
+          most: 3,
+        }),
+      )
+    : [];
+  for (const { film } of heads) film.heads = true;
+  return {
+    look,
+    films: films.map((drawn, i) => ({ name: `${name}-${i + 1}`, drawn })),
+    heads: heads.map((drawn, i) => ({ name: `${name}-heads-${i + 1}`, drawn })),
+  };
 }
 
 export const placeOf = (name: string) => {
@@ -127,22 +163,6 @@ export function likePaper(mask: HTMLCanvasElement): number {
       same++;
   }
   return same / Math.max(all, 1);
-}
-
-/** The smallest box round everything that is drawn. */
-export function boundsOf(canvas: HTMLCanvasElement): [number, number, number, number] | undefined {
-  const pixels = pixelsOf(canvas);
-  const { width, height } = canvas;
-  let [left, top, right, bottom] = [width, height, -1, -1];
-  for (let y = 0; y < height; y++)
-    for (let x = 0; x < width; x++)
-      if ((pixels[(y * width + x) * 4 + 3] as number) > 5) {
-        left = Math.min(left, x);
-        right = Math.max(right, x);
-        top = Math.min(top, y);
-        bottom = y;
-      }
-  return right < 0 ? undefined : [left, top, right - left + 1, bottom - top + 1];
 }
 
 /**

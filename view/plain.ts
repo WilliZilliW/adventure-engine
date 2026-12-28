@@ -57,7 +57,10 @@ export function dressed(body: Body, draw: DrawBone, density = 2, view: View = 's
   };
 }
 
-/** Draws a figure in one position onto any canvas: for a portrait, a sheet or a film strip. */
+/**
+ * Draws a figure in one position onto any canvas: for a portrait, a sheet or a film strip. `how` tells how a part goes onto
+ * what is there already: `destination-out` takes away what the part covers.
+ */
 export function stamp(
   ctx: CanvasRenderingContext2D,
   puppet: DrawnPuppet,
@@ -65,12 +68,14 @@ export function stamp(
   x: number,
   y: number,
   scale = 1,
+  how?: (part: string) => GlobalCompositeOperation,
 ) {
   for (const laid of layOut(puppet, pose)) {
     const drawing = puppet.parts.find(({ id }) => id === laid.id)?.drawings[laid.shows];
     if (!drawing) continue;
     const { source, joint, density = 1 } = drawing;
     ctx.save();
+    if (how) ctx.globalCompositeOperation = how(laid.id);
     ctx.translate(x + laid.x * scale, y + laid.y * scale);
     ctx.rotate((laid.turn * Math.PI) / 180);
     ctx.scale((laid.wide * scale) / density, (laid.tall * scale) / density);
