@@ -45,13 +45,13 @@ for (const file of readdirSync(to, { recursive: true })) {
   writeFileSync(path, path.endsWith('.ts') ? text.replace(/(')(\.\.?\/[^'\n]+)'/g, moved) : text);
 }
 
+if (!existsSync(join(to, '.git'))) git(to, 'init', '-q', '-b', 'main');
 if (more.includes('--copy')) {
   const left = /^(node_modules|dist|screenshots|\.git|starter|examples)$/;
   for (const name of readdirSync(engine))
     if (!left.test(name)) cpSync(join(engine, name), join(to, 'src/engine', name), { recursive: true });
   console.log(`${to} has a copy of the engine as it is now. Make it a submodule before the game is pushed.`);
 } else {
-  if (!existsSync(join(to, '.git'))) git(to, 'init', '-q', '-b', 'main');
   const [version] = git(engine, 'tag', '--list', 'v*', '--sort=-v:refname').split('\n');
   if (!version) throw new Error('The engine has no version yet. Fetch its tags with `git fetch --tags`');
   git(to, 'submodule', 'add', '-q', git(engine, 'remote', 'get-url', 'origin'), 'src/engine');

@@ -23,6 +23,7 @@ it('begins a new game with its own name in every file', () => {
   expect(read('src/game/game.ts')).toContain("id: 'the-small-tale'");
   expect(read('src/show/presentation.ts')).toContain("title: 'The Small Tale'");
   for (const file of [
+    '.git',
     '.gitignore',
     'biome.json',
     'CLAUDE.md',

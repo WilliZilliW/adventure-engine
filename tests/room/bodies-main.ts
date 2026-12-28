@@ -132,4 +132,6 @@ function film(now: number): void {
 
 if (asked.has('strip') || asked.has('moods')) strips();
 else requestAnimationFrame(film);
+// For the browser check.
+Object.assign(window, { puppets, poseAt, stamp });
 document.body.dataset.ready = 'yes';
