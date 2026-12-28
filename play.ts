@@ -146,9 +146,27 @@ export interface Saves<F extends Flags> {
   title?: (state: Readonly<GameState<F>>) => string;
 }
 
+/** What is behind the words on the opening screen. */
+export interface Cover<F extends Flags> {
+  /** The address of a picture. */
+  picture?: string;
+  /** Or a place of the game with whoever is in it, as alive as in the game. */
+  view?: string;
+  variant?: string;
+  /** What is different there from the beginning of the game. */
+  flags?: Partial<F>;
+  /** Where the words stand, so that they leave free what is worth seeing. On the left if nothing is said. */
+  words?: 'left' | 'right';
+}
+
 export interface Presentation<F extends Flags> {
   title: string;
   tagline?: string;
+  /**
+   * A picture for the opening screen, large behind the title and a few things to choose from. The settings are then one
+   * click away. Without it the words stand in a box in the dark, and the settings are open.
+   */
+  cover?: Cover<F>;
   warnings?: string[];
   startLabel?: string;
   continueLabel?: string;
@@ -2281,9 +2299,10 @@ class Player<F extends Flags> implements Running<F> {
     else document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
   }
 
-  private settingsList(short: boolean): HTMLElement {
+  private settingsList(short: boolean, folded = false): HTMLElement {
     return settingsForm({
       short,
+      folded,
       settings: this.settings,
       change: (changes) => this.changeSettings(changes),
       only: this.offered,
@@ -2349,6 +2368,7 @@ class Player<F extends Flags> implements Running<F> {
   private openTitle(): void {
     const { show } = this;
     const { say, word } = this.tongue;
+    const { cover } = show;
     const saved = this.shelf.auto.read();
     const away = Date.now() - (this.shelf.auto.savedAt()?.getTime() ?? Date.now());
     /** The pictures are here, are on their way, or can not be had. */
@@ -2402,6 +2422,8 @@ class Player<F extends Flags> implements Running<F> {
       });
       resume.addEventListener('click', () => begin(saved, away));
       tell();
+      const begins = el('div', { class: 'start' }, saved && resume, start, status);
+      const settings = this.settingsList(true, cover !== undefined);
       return el(
         'div',
         { class: 'sheet' },
@@ -2411,9 +2433,10 @@ class Player<F extends Flags> implements Running<F> {
           el('div', { class: 'warnings' }, ...show.warnings.map((w) => el('p', {}, say(w)))),
         this.record && el('p', { class: 'record-told' }, word('recordTold')),
         this.levelList(),
-        this.settingsList(true),
+        // Over a picture what one came for is first, and nothing has to stay in sight at the bottom of a long list.
+        cover ? begins : settings,
         this.savedGames(undefined, (state) => begin(state), ready),
-        el('div', { class: 'start' }, saved && resume, start, status),
+        cover ? settings : begins,
         show.credits?.length &&
           el('details', { class: 'who-made-it' }, el('summary', {}, word('credits')), this.creditList()),
       );
@@ -2421,9 +2444,12 @@ class Player<F extends Flags> implements Running<F> {
     let sheet = draw();
     this.redraw = () => {
       const { scrollTop } = sheet;
+      const open = [...sheet.querySelectorAll('details[open]')].map(({ className }) => className);
       const at = document.activeElement;
       const [name, value] = [at?.getAttribute('name'), at?.getAttribute('value')];
       const next = draw();
+      for (const details of next.querySelectorAll('details'))
+        if (open.includes(details.className)) details.open = true;
       sheet.replaceWith(next);
       sheet = next;
       sheet.scrollTop = scrollTop;
@@ -2434,15 +2460,19 @@ class Player<F extends Flags> implements Running<F> {
     };
     const title = this.panels.show({
       label: say(show.title),
-      className: 'title-screen',
+      className: `title-screen${cover ? ` covered words-${cover.words ?? 'left'}` : ''}`,
       closable: false,
-      body: sheet,
+      body: cover?.picture
+        ? el('div', {}, el('img', { class: 'cover', src: cover.picture, alt: '' }), sheet)
+        : sheet,
     });
     this.useArt(this.art, saved ?? this.state, progress).then(
       () => {
         ready = true;
         this.redraw?.();
         sheet.querySelector<HTMLElement>('.start .main')?.focus({ preventScroll: true });
+        if (cover?.view !== undefined)
+          this.showCover(cover).catch((error) => console.warn('The cover could not be shown', error));
       },
       (error) => {
         console.error(error);
@@ -2450,6 +2480,22 @@ class Player<F extends Flags> implements Running<F> {
         tell();
       },
     );
+  }
+
+  /** Shows a place of the game behind the opening screen. Whoever is faster than it begins without it. */
+  private async showCover({ view = '', variant, flags }: Cover<F>): Promise<void> {
+    const { state } = newGame(this.def, this.level);
+    const there: GameState<F> = {
+      ...state,
+      view,
+      variant: variant ?? state.variant,
+      flags: { ...state.flags, ...flags },
+    };
+    await this.art.load(there, () => {});
+    if (this.started) return;
+    this.shown = there;
+    this.arrange(there, 0, true);
+    await this.picture.show(this.paint(there), 0);
   }
 
   /** How hard a new game is to be, if the player can choose. */

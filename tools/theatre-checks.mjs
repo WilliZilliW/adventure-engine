@@ -54,6 +54,8 @@ export const theatrePages = {
   'music changes at a bar, and goes on on other instruments': '?bars',
   'the story ends with a last page': '?ending',
   'one can stay for a while after the end': '?ending=stays',
+  'a place of the game is seen behind the opening screen': '?cover=place&ending',
+  'a picture is seen behind the opening screen': '?cover=picture',
 };
 
 export const theatreWindows = {
@@ -432,6 +434,44 @@ export const theatreChecks = (folder) => ({
     await begins(game);
     await game.sleep(300);
     assert.equal(await game.run('!!document.querySelector(".recap-panel")'), false);
+  },
+  async 'a place of the game is seen behind the opening screen'(game) {
+    await game.reload();
+    await game.until('!!document.querySelector(".title-screen .main:not(:disabled)")');
+    await game.until('!!running.picture.figures.placeOf("ada")');
+    await game.sleep(400);
+    await game.shot(`${folder}/theatre-cover.png`);
+    assert.equal(await game.run('running.picture.figures.placeOf("ada").x'), 1200);
+    // What one came for is first, and the settings are one click away.
+    const above = `(a, b) => document.querySelector(a).getBoundingClientRect().top < document.querySelector(b).getBoundingClientRect().top`;
+    assert.equal(await game.run(`(${above})(".start .main", ".more-settings")`), true);
+    assert.equal(await game.run('document.activeElement === document.querySelector(".start .main")'), true);
+    assert.equal(await game.run('document.querySelector(".more-settings").open'), false);
+    await game.tap('.more-settings > summary');
+    await game.until('document.querySelector(".more-settings").open');
+    // What has been opened stays open in another language.
+    await game.run(`document.querySelector('.title-screen [name="language"][value="fi"]').click()`);
+    await game.until('document.querySelector(".more-settings > summary").textContent === "Asetukset"');
+    assert.equal(await game.run('document.querySelector(".more-settings").open'), true);
+    await game.shot(`${folder}/theatre-cover-settings.png`);
+    await game.tap('.more-settings > summary');
+    // Whatever was seen on the cover has nothing to do with the game that begins.
+    await begins(game);
+    await game.until('!running.busy');
+    assert.equal((await game.state()).view, 'stage');
+    assert.equal(await game.run('running.picture.figures.placeOf("ada").x'), 420);
+  },
+  async 'a picture is seen behind the opening screen'(game) {
+    await game.reload();
+    await game.until('!!document.querySelector(".title-screen .main:not(:disabled)")');
+    await game.until('document.querySelector(".cover").naturalWidth > 0');
+    await game.shot(`${folder}/theatre-cover-picture.png`);
+    const { left, width } = await game.run(
+      '(({ left, width }) => ({ left, width }))(document.querySelector(".title-screen .sheet").getBoundingClientRect())',
+    );
+    assert.ok(left > (await game.run('innerWidth')) * 0.4, `The words begin at ${left}, ${width} wide`);
+    await begins(game);
+    assert.equal(await game.run('document.querySelector(".cover")'), null);
   },
   async 'the story ends with a last page'(game) {
     await game.tap(spot('curtain'));

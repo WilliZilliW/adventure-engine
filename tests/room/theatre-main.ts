@@ -23,6 +23,9 @@ const portrait = (coat: string, mouth: string) =>
 const MOUTHS: Record<string, string> = { glad: 'M15 18q5 5 10 0', cross: 'M15 21q5-5 10 0' };
 
 const query = new URLSearchParams(location.search);
+const COVER = `data:image/svg+xml,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 9"><rect width="16" height="9" fill="#ffe9a8"/><circle cx="4" cy="5" r="3" fill="#d0503a"/></svg>',
+)}`;
 const puppets = {
   ada: turning('#a04a3a', '#e8c39a'),
   teller: turning('#3b5a86', '#d9b48c'),
@@ -122,6 +125,13 @@ const running = await play(
         : [{ id: 'ada', x: 1200, y: 960, scale: 1 }],
     saves: { slots: 3, title: ({ view }) => (view === 'stage' ? 'On the stage' : 'In the loft') },
     recap: ({ flags }) => ['You came to see a play.', ...(flags.shown ? ['You have seen it.'] : [])],
+    ...(query.has('cover') && {
+      tagline: 'Somebody can not sleep',
+      cover:
+        query.get('cover') === 'place'
+          ? { view: 'loft', variant: 'evening' }
+          : { picture: COVER, words: 'right' as const },
+    }),
     ...(query.has('ending') && {
       ending: ({ flags }) => ({
         text: [
