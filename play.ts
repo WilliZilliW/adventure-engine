@@ -229,6 +229,11 @@ export interface Presentation<F extends Flags> {
   hero?: Text<F>;
   /** Where lines are written. In a box without this. */
   textAt?: TextPlace | ((line: Line, state: Readonly<GameState<F>>) => TextPlace);
+  /**
+   * From three answers on they stand in two columns, so that a long list does not reach up to the faces of those who talk.
+   * Without this each stands below the one before.
+   */
+  answersBeside?: boolean;
   /** Colours and portraits of those who speak, by the names in the lines. That of the hero is ''. */
   speakers?: Record<string, Speaker>;
   /** With `false` no name stands beside the cursor, as in a game without words. Whoever can not see hears them still. */
@@ -2107,6 +2112,7 @@ class Player<F extends Flags> implements Running<F> {
     // Text stands above the carried things as soon as they reach it, and above the verbs.
     this.captions.root.classList.toggle('lifted', carried.length > 3);
     this.captions.root.classList.toggle('over-verbs', this.verbBar !== undefined);
+    this.captions.root.classList.toggle('beside', this.show.answersBeside === true);
     this.backButton.hidden = !possibleActions(this.def, state).some(
       (a) => a.type === 'do' && a.name === BACK,
     );

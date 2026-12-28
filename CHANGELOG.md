@@ -61,6 +61,7 @@ What a player of an older game can notice: a click on nothing is answered with a
 - New: a question of a conversation needs no lines. `turn.talk` then gives the player a choice in the middle of anything.
 - New: `saysAnswers` lets the hero say aloud what was chosen, and `givesOnlyAnswer` gives the only answer that is left by itself.
 - New: a whole scene can be skipped. Everything in it still happens, and it can be read afterwards.
+- New: `answersBeside` in `Presentation` puts three answers and more into two columns, so that they cover no faces.
 - New: `textAt` in `Presentation` puts the lines into a box, over the head of whoever speaks, at the bottom, or shows only pictures. `speakers` gives colours and portraits, also for every mood.
 
 ### Things to read and to earn

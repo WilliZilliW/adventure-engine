@@ -169,6 +169,7 @@ The test theatre, `tests/room/theatre.ts` and `theatre-main.ts`, has a small exa
 | Answers that are there once, or lead back                     | `once`, `stay` and `into` of an answer                                                             |
 | An answer has to come in time                                 | `silence` of a question                                                                            |
 | Words over the head, a portrait, colours, or no words at all  | `textAt` and `speakers` in `Presentation`                                                          |
+| Many answers in two columns, below the faces                  | `answersBeside` in `Presentation`                                                                  |
 | Something to read, with pages                                 | `papers` of the game, and `turn.read`                                                              |
 | Rewards                                                       | `rewards` of the game                                                                              |
 | Music, voices and steps                                       | `music`, `voices` and `steps` in `Presentation`                                                    |
