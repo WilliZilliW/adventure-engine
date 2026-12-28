@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
 import { atticChecks, atticPages, atticWindows } from './attic-checks.mjs';
 import { openGame } from './browser.mjs';
+import { edgeChecks, edgePages, edgeWindows } from './edge-checks.mjs';
 import { handsChecks, handsWindows } from './hands-checks.mjs';
 import { harbourChecks, harbourPages, harbourWindows } from './harbour-checks.mjs';
 import { theatreChecks, theatrePages, theatreWindows } from './theatre-checks.mjs';
@@ -1018,6 +1019,7 @@ const places = worldChecks(folder);
 const stage = { ...theatreChecks(folder), ...handsChecks(folder) };
 const attic = atticChecks(folder);
 const harbour = harbourChecks(folder);
+const edges = edgeChecks();
 Object.assign(
   checks,
   yardChecks,
@@ -1026,6 +1028,7 @@ Object.assign(
   stage,
   attic,
   harbour,
+  edges,
   recordChecks,
   artChecks,
   bareChecks,
@@ -1052,6 +1055,7 @@ const paid = {
 };
 const windows = {
   ...atticWindows,
+  ...edgeWindows,
   ...harbourWindows,
   ...theatreWindows,
   ...handsWindows,
@@ -1079,6 +1083,7 @@ const server = process.argv[3]
 await server?.listen();
 const url = process.argv[3] ?? new URL('tests/room/index.html', server.resolvedUrls.local[0]).href;
 const pageOf = (name) => {
+  if (name in edges) return new URL(edgePages[name] ?? 'theatre.html', url).href;
   if (name in things) return new URL(`workshop.html${workshopPages[name] ?? ''}`, url).href;
   if (name in stage) return new URL(`theatre.html${theatrePages[name] ?? ''}`, url).href;
   if (name in places) return new URL(`world.html${worldPages[name] ?? ''}`, url).href;

@@ -42,6 +42,8 @@ interface Loop {
 const VOICES = 40;
 /** Milliseconds that a line waits for its voice. */
 const PATIENCE = 1200;
+/** Milliseconds that the game waits for the browser to allow sound. It may want another click for that. */
+const ALLOWED = 300;
 
 /** Loads and plays sounds. The game works without any of them. */
 export class SoundDesk {
@@ -65,6 +67,13 @@ export class SoundDesk {
     /** Tells in words what is heard. */
     private readonly describe: (words: string) => void = () => {},
   ) {
+    // A button of a gamepad may not be enough for the browser. Then the next click or key is.
+    for (const type of ['pointerup', 'keydown'])
+      window.addEventListener(type, () => {
+        if (this.context?.state !== 'suspended' || document.hidden) return;
+        this.music?.unlock();
+        void this.context.resume();
+      });
     // Nobody wants to hear a game that is not in sight.
     document.addEventListener('visibilitychange', () => {
       if (!this.context) return;
@@ -96,13 +105,17 @@ export class SoundDesk {
       effects.connect(soften).connect(master);
       master.connect(limiter).connect(context.destination);
       this.context = context;
+      // What was wished for while nothing could be heard.
+      context.addEventListener('statechange', () => {
+        if (context.state === 'running') this.setMusic(this.wantedMusic);
+      });
       this.buses = { master, ambience, effects, music, speech, under, soften };
       if (Object.values(this.files).some(({ bus }) => bus === 'music'))
         this.music = new MusicDesk(context, music, (name) => this.files[name]);
       this.apply(this.settings);
     }
     this.music?.unlock();
-    await this.context.resume();
+    await Promise.race([this.context.resume(), new Promise((late) => window.setTimeout(late, ALLOWED))]);
     this.setMusic(this.wantedMusic);
   }
 

@@ -442,6 +442,9 @@ export const theatreChecks = (folder) => ({
     await game.sleep(400);
     await game.shot(`${folder}/theatre-cover.png`);
     assert.equal(await game.run('running.picture.figures.placeOf("ada").x'), 1200);
+    // Whoever talks to themselves in the game is silent here.
+    await game.run('running.picture.figures.mutter("ada", "Nobody hears this.")');
+    assert.equal(await game.run('document.querySelectorAll(".mutter").length'), 0);
     // What one came for is first, and the settings are one click away.
     const above = `(a, b) => document.querySelector(a).getBoundingClientRect().top < document.querySelector(b).getBoundingClientRect().top`;
     assert.equal(await game.run(`(${above})(".start .main", ".more-settings")`), true);

@@ -150,9 +150,14 @@ export class MusicDesk {
       this.change();
       return;
     }
+    const { wanted } = this;
     const deck = this.decks[this.at] as Deck;
-    if (this.wanted && deck.now === this.wanted.name && !deck.element.ended)
-      deck.element.play().catch(() => {});
+    if (!wanted || deck.now !== wanted.name || deck.element.ended) return;
+    // It may have been stopped before it was heard at all.
+    deck.element.play().then(
+      () => this.wanted === wanted && this.fade(deck, this.level(wanted), 0.4),
+      () => {},
+    );
   }
 
   private level({ name, gain = 1 }: Music): number {
@@ -176,9 +181,14 @@ export class MusicDesk {
     element.src = url;
     const from = () => beside?.currentTime ?? (music.goesOn ? this.places.get(music.name) : undefined) ?? 0;
     if (from() > 0)
-      element.addEventListener('loadedmetadata', () => (element.currentTime = from() % element.duration), {
-        once: true,
-      });
+      element.addEventListener(
+        'loadedmetadata',
+        () => {
+          // The next piece in the same place begins at its own beginning.
+          if (still()) element.currentTime = from() % element.duration;
+        },
+        { once: true },
+      );
     element
       .play()
       .then(() => still() && this.fade(deck, this.level(music), seconds))

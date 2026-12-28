@@ -175,6 +175,7 @@ The test theatre, `tests/room/theatre.ts` and `theatre-main.ts`, has a small exa
 | Other languages                                              | `languages` in `Presentation`. `phrase` in `core/phrase.ts` puts names and numbers into a sentence |
 | Places to save in                                            | `saves` in `Presentation`                                                                          |
 | What has happened, for somebody who comes back               | `recap` in `Presentation`                                                                          |
+| A picture or a place of the game behind the opening screen   | `cover` in `Presentation`                                                                          |
 | The last page, and who has made the game                     | `ending` and `credits` in `Presentation`. The page comes when the story is `over`                  |
 
 ### Puzzles

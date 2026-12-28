@@ -227,9 +227,10 @@ Read the chapters Responses, Talk, Hints and Teaching in [game-design.md](game-d
 2. Replies for wrong tries, from the nearest to the farthest: what almost works, then what is sensible, then what is only funny, then the general ones. `useAny` of the item, `useAny` of the place, and `useAnything` of the game catch the rest, each with several.
 3. Every text again after the world has changed (R3).
 4. Three to five hints for each problem, written together with it (H3, H6).
-5. The last page, `ending`: what became of everybody, in two or three sentences, and `credits`.
-6. Read it all aloud, in your head at least, from `texts.ts`. Cut a third of what everybody hears on the way. What only somebody who tries things hears is beside it, and there more is better.
-7. `npm run review` again. It lists what is never used, said twice, too long, or heard all too often. Aim for few tries that end in a general reply where the player is likely to try something. In our own opening scene it is 3 of a hundred. The story in the starter has 68: it shows how a game is laid out, and not how much there is to say in a good one. No number is known for the best games. The review lists where the shared replies are: ten in one place where nobody would try anything are fine, and so are the many parts of one beast that answer alike on purpose.
+5. The opening screen: `title`, `tagline` and `cover`, a picture or a place of the game that promises what the story is about. With a place, `variant` and `flags` tell when it is, and nothing in it may give away what happens later.
+6. The last page, `ending`: what became of everybody, in two or three sentences, and `credits`.
+7. Read it all aloud, in your head at least, from `texts.ts`. Cut a third of what everybody hears on the way. What only somebody who tries things hears is beside it, and there more is better.
+8. `npm run review` again. It lists what is never used, said twice, too long, or heard all too often. Aim for few tries that end in a general reply where the player is likely to try something. In our own opening scene it is 3 of a hundred. The story in the starter has 68: it shows how a game is laid out, and not how much there is to say in a good one. No number is known for the best games. The review lists where the shared replies are: ten in one place where nobody would try anything are fine, and so are the many parts of one beast that answer alike on purpose.
 
 Things to watch in your own writing, because they come by themselves:
 

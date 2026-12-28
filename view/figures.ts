@@ -148,6 +148,8 @@ class Figure {
   waits = false;
   /** On the way in a still picture: gone here, and not yet there. */
   jumps = false;
+  /** How often that has been. */
+  jumped = 0;
   /** Where it is in what it does by itself. */
   private doing = -1;
   private pausing = 0;
@@ -656,6 +658,11 @@ export class Figures {
     if (waits) figure.endWalk(false);
   }
 
+  /** In a still picture somebody who goes somewhere is on the way out of sight or back. */
+  jumping(id: string): boolean {
+    return this.all.get(id)?.jumps === true;
+  }
+
   /** Milliseconds until the hand is there. */
   touch(id: string, move: string): number {
     return this.all.get(id)?.touch(move) ?? 0;
@@ -723,10 +730,14 @@ export class Figures {
       return true;
     }
     if (this.calm()) {
+      const jump = ++figure.jumped;
       figure.jumps = true;
       await this.fade(figure, 0, 110);
+      // Somebody who has been sent somewhere else meanwhile goes only there.
+      if (jump !== figure.jumped) return false;
       this.place(id, path.at(-1) ?? to, faces);
       await this.fade(figure, 1, 110);
+      if (jump !== figure.jumped) return false;
       figure.jumps = false;
       return true;
     }

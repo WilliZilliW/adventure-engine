@@ -8,7 +8,8 @@ import { join } from 'node:path';
  * already installed, with an empty profile of its own that is removed afterwards.
  *
  * The page has to put what `play` returns into `window.running`. `stored` is written into the storage of the page
- * before the game starts, so that a test can begin with settings or in the middle of a game.
+ * before the game starts, so that a test can begin with settings or in the middle of a game. `init` is a script that runs
+ * before those of the page, for a browser that does not do what one would expect of it.
  */
 const PLACES = {
   darwin: ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'],
@@ -36,7 +37,7 @@ const SLOW = Math.max(Number(process.env.SLOW) || 1, 1);
 const KEYS = { Enter: 13, Escape: 27, Tab: 9, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40 };
 const codeOf = (key) => KEYS[key] ?? (key.length === 1 ? key.toUpperCase().charCodeAt(0) : 0);
 
-export async function openGame(url, { width = 1920, height = 1080, stored = {}, touch = false } = {}) {
+export async function openGame(url, { width = 1920, height = 1080, stored = {}, touch = false, init } = {}) {
   const profile = mkdtempSync(join(tmpdir(), 'adventure-'));
   const chrome = spawn(
     CHROME,
@@ -198,6 +199,8 @@ export async function openGame(url, { width = 1920, height = 1080, stored = {}, 
   };
 
   const game = {
+    /** Straight to the browser, for what is not here. */
+    send,
     run,
     sleep,
     until,
@@ -389,6 +392,7 @@ export async function openGame(url, { width = 1920, height = 1080, stored = {}, 
     },
   };
 
+  if (init) await send('Page.addScriptToEvaluateOnNewDocument', { source: init });
   await send('Page.navigate', { url });
   await sleep(300);
   if (Object.keys(stored).length > 0) {
