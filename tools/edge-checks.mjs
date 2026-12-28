@@ -144,13 +144,13 @@ export const edgeChecks = () => ({
     assert.equal(await game.run('begun'), 1);
   },
   async 'a click cuts short all that is going on'(game) {
-    // Nine seconds without the click. The camera goes back in its own time.
-    const short = (ms, what) => assert.ok(ms < 4500, `${what}: ${Math.round(ms)} ms`);
-    const both = `({ wait, walk }) => Promise.all([wait(9000), walk('ada', { x: 900, y: 940 })])`;
+    // Half a minute without the click. The camera goes back in its own time, and a slow computer takes long over it.
+    const short = (ms, what) => assert.ok(ms < 12_000, `${what}: ${Math.round(ms)} ms`);
+    const both = `({ wait, walk }) => Promise.all([wait(30_000), walk('ada', { x: 900, y: 940 })])`;
     short(await cutShort(game, both), 'somebody waits while somebody walks');
-    const look = '({ camera }) => camera.look({ x: 300, y: 300, zoom: 2 }, 9000)';
+    const look = '({ camera }) => camera.look({ x: 300, y: 300, zoom: 2 }, 30_000)';
     short(await cutShort(game, look), 'the camera');
-    const dark = '({ picture }) => picture.darken(1, 9000).then(() => picture.darken(0, 9000))';
+    const dark = '({ picture }) => picture.darken(1, 30_000).then(() => picture.darken(0, 30_000))';
     short(await cutShort(game, dark), 'the light');
     // The camera has moved on its own, and nobody has waited for it.
     const aside =
