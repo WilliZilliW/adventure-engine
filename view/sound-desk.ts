@@ -54,6 +54,8 @@ export class SoundDesk {
   private readonly buffers = new Map<string, AudioBuffer>();
   private readonly loops = new Map<string, Loop>();
   private wantedLoops: Record<string, number> = {};
+  /** Whether a sound is left out now, because the player has skipped what it belongs to. */
+  passedOver?: () => boolean;
 
   constructor(
     private readonly files: Record<string, SoundFile>,
@@ -130,6 +132,7 @@ export class SoundDesk {
 
   /** Length in seconds, 0 if the sound is not there. */
   play(name: string, options: PlayOptions = {}): number {
+    if (this.passedOver?.()) return 0;
     const { words } = this.files[name] ?? {};
     if (words) this.describe(words);
     const buffer = this.buffers.get(name);

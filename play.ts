@@ -1392,7 +1392,10 @@ class Player<F extends Flags> implements Running<F> {
       await there;
       this.skip = undefined;
     };
-    await cue({
+    // All that was still to come would be heard at once. Of what a click has cut short the first sound is enough.
+    let after = 0;
+    this.sound.passedOver = () => this.skipsAll || (this.skipped && after++ > 0);
+    const shown = cue({
       picture: this.picture,
       figures,
       camera: this.picture.camera,
@@ -1411,6 +1414,11 @@ class Player<F extends Flags> implements Running<F> {
         return player.skipped;
       },
     });
+    try {
+      await shown;
+    } finally {
+      this.sound.passedOver = undefined;
+    }
   }
 
   private wait(ms: number): Promise<void> {

@@ -65,6 +65,8 @@ export const theatreWindows = {
 
 export const theatreChecks = (folder) => ({
   async 'a whole scene is skipped, and everything in it still happens'(game) {
+    await game.run(`window.played = []; { const { sound } = running; const play = sound.play.bind(sound);
+      sound.play = (name, options) => { const ms = play(name, options); played.push([name, ms > 0]); return ms; }; }`);
     await game.tap(spot('curtain'));
     await says(game, 'The curtain');
     await game.until('getComputedStyle(document.querySelector(".skip")).opacity > 0.9');
@@ -75,6 +77,12 @@ export const theatreChecks = (folder) => ({
     assert.ok(Date.now() - begun < 12_000);
     const { flags, view } = await game.state();
     assert.deepEqual([flags.shown, view], [true, 'stage']);
+    // Otherwise all the thunder of the scene would be heard at once.
+    const thunder = (await game.run('played')).filter(([name]) => name === 'thunder');
+    assert.deepEqual(
+      thunder.map(([, heard]) => heard),
+      [false, false],
+    );
     // The end of it is seen, and the rest can be read.
     assert.equal(await game.run(text), 'Is that all?');
     assert.equal(await game.run('document.querySelector(".stage").classList.contains("skipping")'), false);

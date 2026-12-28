@@ -72,6 +72,7 @@ What a player of an older game can notice: a click on nothing is answered with a
 
 - New: `music` in `Presentation` tells what is played in each state. It is streamed, changes softly, goes on where it was or begins anew, and has a volume of its own.
 - New: `bar` of a sound with music tells where it may go over into another: it waits for the end of the bar. `along` goes on from the same place in the tune, for the same music on other instruments.
+- Fixed: the sounds of a scene that is skipped were all heard at once. Now none of them is, and when a click cuts a cue short, only the first one after it.
 - Fixed: on a busy computer music could change beside the bar. It looks again where the tune is when the time is up.
 - New: `voices` for lines. The mouth follows the voice, the text stays as long as it lasts, and everything else is quieter meanwhile. Whoever wants to can put away the text of what is heard.
 - New: `steps` tells what the feet sound like on each ground. `lands` of a puppet tells when a foot comes down.
