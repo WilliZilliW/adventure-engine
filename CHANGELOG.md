@@ -4,7 +4,7 @@ What each version means for a game that uses the engine. Newest first.
 
 ## Not yet a version
 
-The first two steps of [docs/roadmap.md](docs/roadmap.md) and most of the third: things and what one does with them, places and people, talk, words, sounds and saves. A game that uses none of it has to change nothing but the calls of `canCombine`, and its own tests if they read the texts of answers: those can now be functions.
+Nearly all of [docs/roadmap.md](docs/roadmap.md): what players know from other adventures, and the way from a book to a game with its tools. A game that uses none of it has to change nothing but the calls of `canCombine`, and its own tests if they read the texts of answers: those can now be functions.
 
 What a player of an older game can notice: a click on nothing is answered with a small ring, a hero who is told to go somewhere else on the way does not stop first, and the name beside the cursor tells about the right button in a game that has `look`. The settings have more rows and stand in groups, the keys can be changed, a scene of more than three lines has a button that skips all of it, and Escape pressed twice does the same.
 
@@ -43,6 +43,7 @@ What a player of an older game can notice: a click on nothing is answered with a
 - New: `solid` figures are walked around, and those who `yields` step aside.
 - New: `move` of a `stand` is what the hero does there with the hands. The thing happens at the moment `at` of the move.
 - New: `lights` and `tint` of a floor colour whoever stands there.
+- New: `groundedLook` in `view/look.ts`, for finished pictures: when the picture leans after the pointer, the ground goes with the feet on it. `painted` uses it. With `plainLook` the ground stands still, as before.
 - New: the hero walks after the pointer while the button is held down on the ground.
 - New: `way` of a hotspot turns the arrow of an exit.
 - New: `pixels` of a look keeps drawings of large square pixels sharp.
@@ -101,7 +102,6 @@ What a player of an older game can notice: a click on nothing is answered with a
 - New: after three tries in vain or two minutes a button goes past a puzzle. `patience` changes the numbers, `pass` the words and `passed` what happens then.
 - New: everything in a puzzle can be done with clicks, a finger, the keyboard and a gamepad. A word can be put together from letters on the screen. Without a hurry, a thing that has to be stopped waits where it has to be stopped.
 - New: `puzzleFaults` in `core/puzzle.ts` finds puzzles that can not be solved or are solved from the start, and `puzzlesTooSmall` in `view/targets.ts` finds parts that are too small. `explore` solves and passes them.
-
 - New: `keys` for bells, pianos and rows of buttons. What has been played stands above them, the last tune can be heard again, and the number keys press them.
 - New: `finds` for registers and telephones: any number of words that lead somewhere, and none that solves it. `others` does the same for the other kinds.
 - New: every puzzle can open a conversation, and goes on when it is over.
@@ -159,7 +159,6 @@ What a player of an older game can notice: a click on nothing is answered with a
 - New: bodies that can already move. `person`, `beast` and `bird` in `core/person.ts` and `core/animals.ts` give the joints and the moves of somebody of any size and shape: people from three sides, also in a gown, animals on four legs, and birds. The feet stay where they stand, however long the legs are. `dressed` in `view/plain.ts` gives them their drawings, and `plain` draws them in flat colours until a game has its own.
 - New: a part of a puppet has `turn`, how it is turned when nothing bends it, and a move has `flows`, for one that does not stop at each of its positions.
 - New: `stamp` in `view/plain.ts` draws a figure in one position onto any canvas, for a portrait or a sheet.
-
 - New: `tools/try.mjs`, `npm run try` in a new game. It does single things with the mouse, told on the command line, and writes down everything that is said.
 - New: `review` tells how long the text takes, on the shortest way and with a look at everything beside it, and where the replies are that many things share. `core/length.ts` does the first in a test.
 - New: `leave` of `explore` for what is not to be tried. If there are too many states, the error names what makes the most of them.
@@ -187,6 +186,7 @@ What a player of an older game can notice: a click on nothing is answered with a
 - Fixed: when a picture changed while the one before was still coming, the old one could stay on top.
 - Fixed: whoever takes something in the hand on the way, and clicks the same place again, uses it there. Before, the click only made the hero faster.
 - Fixed: what happens by itself while the button is down no longer takes the click away, nor the place of somebody who plays with the keyboard.
+- Fixed: the button that skips a scene and the messages stand below the button of the looks, not on it, so that looks can be compared in the middle of a scene.
 - Fixed: when a cue shakes the picture with `picture.shake`, people and layers go up and down with it, and not against it.
 - Fixed: music that was still loading when the page was hidden stayed silent afterwards.
 - Changed: `silent` of `explore` tells also of what says nothing and changes nothing although the screen is drawn again for it. A test of a game that found nothing before can now find something.
