@@ -43,6 +43,12 @@ export interface Bend {
   tall?: number;
   /** The name of a drawing. An empty one hides the part. */
   shows?: string;
+  /**
+   * For figures that are drawn frame by frame, where a face is not a part of its own: words for a more exact drawing of
+   * what is seen. `walk-3` with `angry` and `open` is the drawing `walk-3~angry~open`. If there is none, the last words
+   * are given up first.
+   */
+  adds?: string[];
 }
 
 export type Pose = Record<string, Bend>;
@@ -76,7 +82,7 @@ export interface Puppet<Source = unknown> {
   /** Faces for feelings. Any names. */
   moods?: Record<string, Pose>;
   /** The drawings that take turns in one part while the figure speaks. */
-  talk?: { part: string; shows: string[] };
+  talk?: { part: string; shows: string[] } | { part: string; adds: string[] };
   /** Shown for a moment every now and then. */
   blink?: Pose;
   /** How far two steps take it, in units. */
@@ -139,6 +145,7 @@ export function mix(from: Pose, to: Pose, part: number): Pose {
       tall: between('tall', 1),
     };
     if (a.shows !== undefined) pose[id].shows = a.shows;
+    if (a.adds) pose[id].adds = a.adds;
   }
   return pose;
 }
@@ -158,9 +165,22 @@ export function together(...poses: (Pose | undefined)[]): Pose {
       };
       const shows = bend.shows ?? old.shows;
       if (shows !== undefined) sum[id].shows = shows;
+      const adds = [...(old.adds ?? []), ...(bend.adds ?? [])];
+      if (adds.length > 0) sum[id].adds = adds;
     }
   }
   return sum;
+}
+
+/** The most exact drawing that there is for some words. */
+function exact(drawings: Record<string, unknown>, shows: string, adds: string[]): string {
+  // All words, then without the last ones, and then the later words without the first ones.
+  for (let first = 0; first < adds.length; first++)
+    for (let last = adds.length; last > first; last--) {
+      const name = [shows, ...adds.slice(first, last)].join('~');
+      if (drawings[name]) return name;
+    }
+  return shows;
 }
 
 /** Puts every part in its place, from the back to the front. */
@@ -181,9 +201,12 @@ export function layOut(puppet: Puppet, pose: Pose): Laid[] {
     const angle = (base.turn * Math.PI) / 180;
     const [dx, dy] = [part.at[0] + (bend.x ?? 0), part.at[1] + (bend.y ?? 0)];
     const shows = bend.shows ?? part.shows;
+    const seen = part.of
+      ? `${showsOf(part.of)}/${shows ?? ''}`
+      : (shows ?? Object.keys(part.drawings)[0] ?? '');
     const laid = {
       id: part.id,
-      shows: part.of ? `${showsOf(part.of)}/${shows ?? ''}` : (shows ?? Object.keys(part.drawings)[0] ?? ''),
+      shows: bend.adds ? exact(part.drawings, seen, bend.adds) : seen,
       x: base.x + dx * Math.cos(angle) - dy * Math.sin(angle),
       y: base.y + dx * Math.sin(angle) + dy * Math.cos(angle),
       turn: base.turn + (part.turn ?? 0) + (bend.turn ?? 0),
@@ -198,6 +221,12 @@ export function layOut(puppet: Puppet, pose: Pose): Laid[] {
     .sort((a, b) => a.front - b.front || a.i - b.i)
     .map(({ laid }) => laid);
 }
+
+/** The positions that take turns while somebody speaks. */
+export const mouthsOf = (talk: NonNullable<Puppet['talk']>): Pose[] =>
+  'shows' in talk
+    ? talk.shows.map((shows) => ({ [talk.part]: { shows } }))
+    : talk.adds.map((word) => ({ [talk.part]: { adds: [word] } }));
 
 /** For tests: names of parts, drawings and moves that a puppet uses but does not have. */
 export function missingIn(puppet: Puppet): string[] {
@@ -219,15 +248,15 @@ function missingInOne(puppet: Puppet): string[] {
     ),
     ...Object.entries(puppet.moods ?? {}).map(([name, pose]): [string, Pose] => [`mood ${name}`, pose]),
     ['blink', puppet.blink ?? {}],
-    ...(puppet.talk?.shows ?? []).map((shows): [string, Pose] => [
-      'talk',
-      { [puppet.talk?.part ?? '']: { shows } },
-    ]),
+    ...(puppet.talk ? mouthsOf(puppet.talk).map((bend): [string, Pose] => ['talk', bend]) : []),
   ];
   const problems = poses.flatMap(([where, pose]) =>
-    Object.entries(pose).flatMap(([id, { shows }]) => {
+    Object.entries(pose).flatMap(([id, { shows, adds = [] }]) => {
       const part = parts.get(id);
       if (!part) return [`${where}: no part ${id}`];
+      const words = new Set(['', ...Object.keys(part.drawings).flatMap((name) => name.split('~').slice(1))]);
+      const unknown = adds.filter((word) => !words.has(word));
+      if (unknown.length > 0) return unknown.map((word) => `${where}: no drawing with ${word} in ${id}`);
       const known = part.of
         ? Object.keys(part.drawings).some((name) => name.endsWith(`/${shows}`))
         : shows && part.drawings[shows];

@@ -16,7 +16,7 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["src", "tests", "tools/**/*.ts", "vite.config.ts"],
+  "include": ["src", "tests", "art", "tools/**/*.ts", "vite.config.ts"],
   "exclude": [
     "node_modules",
     "src/engine/node_modules",

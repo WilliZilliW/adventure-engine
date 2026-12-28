@@ -235,7 +235,7 @@ One place at a time, in the order in which they are seen. `running.drafts`, the 
 
 For each place: a sketch, the picture, its layers, the light, what moves by itself, what changes when the story goes on. Everything that a text says has happened is seen (P6, R3).
 
-For each figure: the sheet first, then the parts. Bodies that can already walk, point, sit and nod are in `core/person.ts` and `core/animals.ts`: a new person needs only drawings. Compare every new picture of somebody with the sheet and not with the last picture.
+For each figure: first one picture of it from all sides, then its parts or its positions. Bodies that can already walk, point, sit and nod are in `core/person.ts` and `core/animals.ts`: a new person needs only drawings, and in a painted style those bodies show the painter the positions. Compare every new picture of somebody with the first one and not with the last.
 
 **Done when** `npm run playtest` names nothing that the engine had to draw, and every picture has a line in `CREDITS.md`.
 

@@ -1,5 +1,7 @@
+import { shotsOf } from '../../core/film';
 import type { Drawing } from '../../core/puppet';
 import type { DrawnPuppet } from '../../view/figures';
+import { drawFilm, fromFilm } from '../../view/films';
 
 /** Draws one part. The joint is given in units, and the drawing is twice as large so that it stays sharp. */
 function part(
@@ -172,6 +174,22 @@ export const jointed = (coat: string, skin: string): DrawnPuppet => ({
   talk: { part: 'mouth', shows: ['a', 'plain', 'o', 'smile'] },
   blink: { eyes: { shows: 'shut' } },
 });
+
+/** The same figure in whole drawings that nobody has painted over, as `tools/art.mjs` lays them out. */
+export function filmedLike(coat: string, skin: string): DrawnPuppet {
+  const puppet = jointed(coat, skin);
+  const shots = shotsOf(puppet, {
+    moves: { walk: 8, wave: 4 },
+    moods: ['glad', 'cross'],
+    mouths: ['a', 'o'],
+  });
+  const films = drawFilm(puppet, shots, { w: 1344, h: 752 }, { sheets: 2 });
+  return fromFilm(
+    puppet,
+    films.map(({ film }) => film),
+    films.map(({ mask }) => mask),
+  );
+}
 
 /** The same figure drawn frame by frame: one part that changes its drawing. */
 export function framed(coat: string, skin: string): DrawnPuppet {

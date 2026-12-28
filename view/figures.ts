@@ -1,5 +1,15 @@
 import type Phaser from 'phaser';
-import { type Idles, layOut, type Move, mix, type Pose, type Puppet, poseAt, together } from '../core/puppet';
+import {
+  type Idles,
+  layOut,
+  type Move,
+  mix,
+  mouthsOf,
+  type Pose,
+  type Puppet,
+  poseAt,
+  together,
+} from '../core/puppet';
 import type { Faces } from '../core/types';
 import {
   alongAll,
@@ -445,7 +455,8 @@ class Figure {
   private mouth(): Pose | undefined {
     const { talk } = this.seen;
     if (!talk || (this.level && this.level() < QUIET)) return undefined;
-    return { [talk.part]: { shows: talk.shows[Math.floor(this.speaking / MOUTH) % talk.shows.length] } };
+    const mouths = mouthsOf(talk);
+    return mouths[Math.floor(this.speaking / MOUTH) % mouths.length];
   }
 
   private softly(target: Pose): Pose {
@@ -459,8 +470,11 @@ class Figure {
     const between = mix(soft.from, target, soft.passed / SOFT);
     // Only turns and places change softly. A new drawing is seen at once.
     for (const [id, bend] of Object.entries(between)) {
-      if (target[id]?.shows === undefined) delete bend.shows;
-      else bend.shows = target[id]?.shows;
+      const { shows, adds } = target[id] ?? {};
+      if (shows === undefined) delete bend.shows;
+      else bend.shows = shows;
+      if (adds === undefined) delete bend.adds;
+      else bend.adds = adds;
     }
     return between;
   }

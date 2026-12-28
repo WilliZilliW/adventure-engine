@@ -594,6 +594,33 @@ const yardChecks = {
     await game.until('!!running.picture.figures.placeOf("keeper")');
     await standsAt(game, 'keeper', { x: 1500, y: 780 });
   },
+  async 'somebody who is drawn whole in every position walks, feels and speaks'(game) {
+    await game.press('l');
+    await game.until('document.querySelector(".stage").dataset.look === "yard-1" && !running.busy');
+    // Every drawing that is seen of somebody, by its name.
+    await game.run(`window.seen = { walker: [], keeper: [] }; (function look() {
+      for (const [id, names] of Object.entries(seen)) {
+        const figure = running.picture.figures.all.get(id);
+        const texture = figure.images.get('body')?.texture.key;
+        const { drawings } = figure.seen.parts[0];
+        const name = Object.keys(drawings).find((one) => running.picture.figures.textures.get(drawings[one].source) === texture);
+        if (name && names.at(-1) !== name) names.push(name);
+      }
+      requestAnimationFrame(look);
+    })()`);
+    await game.spot('keeper');
+    await game.shot(`${folder}/yard-film.png`);
+    const { walker, keeper } = await game.run('seen');
+    const walked = new Set(walker.filter((name) => name.startsWith('walk-')));
+    // How many are seen depends on the computer. A unit test looks at all of them.
+    assert.ok(walked.size >= 3, `only ${[...walked]}`);
+    // The mouth moves, and the face stays cross.
+    const spoken = [...new Set(keeper)];
+    assert.ok(
+      spoken.includes('rest~cross') && spoken.some((name) => /^rest~cross~[ao]$/.test(name)),
+      `${spoken}`,
+    );
+  },
   async 'the yard in a small window with the largest text'(game) {
     assert.deepEqual(
       (await targetSizes(game)).filter(([, size]) => size < 43.5),
@@ -639,6 +666,93 @@ const recordChecks = {
     await game.reload();
     assert.match(await game.run('document.querySelector(".record-told").textContent'), /sent nowhere/);
     await game.shot(`${folder}/record-told.png`);
+  },
+};
+/** Somebody who paints badly: other colours, a shadow on the paper and strokes over the line. */
+const paintOver = `(async (made) => {
+  const given = window.given ?? {};
+  for (const [name, source] of Object.entries(made)) {
+    const [, kind, one] = name.match(/^sources\\/(sheet|place|film|things|items)-(.*)\\.png$/) ?? [];
+    if (!kind) continue;
+    const image = new Image();
+    image.src = source;
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    [canvas.width, canvas.height] = [image.width, image.height];
+    const ctx = canvas.getContext('2d');
+    ctx.filter = 'hue-rotate(25deg) blur(1px)';
+    ctx.drawImage(image, 0, 0);
+    ctx.filter = 'none';
+    // A dark thing that nobody asked for.
+    if (kind === 'place') ctx.fillRect(1000, 60, 120, 160);
+    given[kind + '-' + one] = canvas.toDataURL('image/webp', 0.95);
+  }
+  window.given = given;
+})`;
+const artChecks = {
+  async 'a painting is cut into places and people that move'(game) {
+    // What comes and goes is drawn into the painting of its place, so there are two rounds.
+    const round = async () => {
+      await game.run('window.given ??= {}; sources().then((made) => { window.made = made; })');
+      await game.run(`${paintOver}(made)`);
+      return JSON.parse(await game.run('made["jobs.json"]')).map(({ out }) => out.slice(10, -5));
+    };
+    const first = await round();
+    assert.deepEqual(first, ['place-hall', 'items-1', 'sheet-ann', 'film-ann-look', 'film-ann-1']);
+    assert.match(await game.run('made.notes'), /run `sources` again/);
+    assert.deepEqual(
+      (await round()).filter((name) => !first.includes(name)),
+      ['things-hall-1', 'things-hall-2'],
+    );
+    await game.run('cut().then((made) => { window.made = made; })');
+    const names = await game.run('Object.keys(made)');
+    for (const name of [
+      'out/sheet-ann.webp',
+      'out/film-ann-1.webp',
+      'out/place-hall.webp',
+      'out/layer-hall-table.webp',
+    ])
+      assert.ok(names.includes(name), `${name} is not there, only ${names}`);
+    const cut = JSON.parse(await game.run('made.cut'));
+    assert.deepEqual(cut.places.hall.layers.table, { box: [500, 700, 900, 300], foot: 1000 });
+    // Some of what is round a thing comes with it.
+    assert.deepEqual(cut.places.hall.things, {
+      shut: { box: [186, 346, 228, 428], foot: 0 },
+      lamp: { box: [1486, 186, 118, 148], foot: 0 },
+      open: { box: [186, 346, 228, 428], foot: 0 },
+    });
+    assert.deepEqual(cut.items, ['key', 'bag']);
+    const shots = cut.films.ann.flatMap(({ film }) => film.shots.map(({ shot }) => shot.name));
+    assert.deepEqual(shots, [
+      'rest',
+      'walk-1',
+      'walk-2',
+      'walk-3',
+      'walk-4',
+      'rest~a',
+      'rest~cross',
+      'rest~cross~a',
+    ]);
+    // Nothing is wrong with the outlines, so there is nothing to say.
+    assert.deepEqual(JSON.parse(await game.run('made.notes')), []);
+    // Between the legs of somebody who walks one sees through, and the coat is whole.
+    const seen = await game.run(`(async () => {
+      const { film } = JSON.parse(made.cut).films.ann[0];
+      const { at, foot } = film.shots.find(({ shot }) => shot.name === 'walk-1');
+      const image = new Image();
+      image.src = made['out/film-ann-1.webp'];
+      await image.decode();
+      const canvas = document.createElement('canvas');
+      [canvas.width, canvas.height] = [image.width, image.height];
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(image, 0, 0);
+      const alpha = (up) => ctx.getImageData(at[0] + foot[0], at[1] + foot[1] - up * film.scale, 1, 1).data[3];
+      return [alpha(20), alpha(200)];
+    })()`);
+    assert.deepEqual(seen, [0, 255]);
+    await game.run(`(() => { document.body.replaceChildren(...['look/film-ann.png', 'look/things-hall-1.png', 'out/item-key.webp'].map((name) => {
+      const image = new Image(); image.src = made[name]; image.style = 'display: block; width: 100%'; return image; })); })()`);
+    await game.shot(`${folder}/art.png`);
   },
 };
 const bareChecks = {
@@ -708,6 +822,7 @@ Object.assign(
   attic,
   harbour,
   recordChecks,
+  artChecks,
   bareChecks,
   starterChecks,
 );
@@ -763,9 +878,11 @@ const pageOf = (name) => {
   if (name in places) return new URL(`world.html${worldPages[name] ?? ''}`, url).href;
   if (name in attic) return new URL(`attic.html${atticPages[name] ?? ''}`, url).href;
   if (name in harbour) return new URL(`harbour.html${harbourPages[name] ?? ''}`, url).href;
+  if (name in artChecks) return new URL('../../tools/art/index.html?plan=/tests/room/art-plan.ts', url).href;
   if (name in recordChecks) return new URL('?record', url).href;
   if (name in bareChecks) return new URL('bare.html', url).href;
   if (name in starterChecks) return new URL('../../starter/index.html', url).href;
+  if (name.startsWith('somebody who is drawn whole')) return new URL('yard.html?film', url).href;
   return name in yardChecks ? new URL('yard.html', url).href : url;
 };
 
@@ -784,7 +901,8 @@ const worker = async () => {
 const runCheck = async ([name, check], i) => {
   const game = await openGame(pageOf(name), windows[name] ?? {});
   try {
-    if (pageOf(name).includes('?begin=')) await game.until('!!window.running?.started && !running.busy');
+    if (name in artChecks) await game.until('document.title === "ready"', 30_000);
+    else if (pageOf(name).includes('?begin=')) await game.until('!!window.running?.started && !running.busy');
     else {
       await game.until('!!document.querySelector(".title-screen .main:not(:disabled)")');
       await game.begin();

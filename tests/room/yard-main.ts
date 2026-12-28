@@ -3,7 +3,7 @@ import type { Layer } from '../../view/layers';
 import { type Paint, plainLook } from '../../view/picture';
 import '../../engine.css';
 import { FLOOR, yard } from './yard';
-import { bucket, framed, jointed } from './yard-puppet';
+import { bucket, filmedLike, framed, jointed } from './yard-puppet';
 
 const rect =
   (colour: string, x: number, y: number, w: number, h: number): Paint =>
@@ -34,7 +34,9 @@ const well: Layer = {
   paint: [rect('#777', 120, 460, 260, 260)],
 };
 /** The drawings of both looks, made once. */
-const puppets = [jointed, framed].map((make) => ({
+// `?film`: the second look is made of whole drawings from a sheet.
+const whole = new URLSearchParams(location.search).has('film') ? filmedLike : framed;
+const puppets = [jointed, whole].map((make) => ({
   walker: make('#a04a3a', '#e8c39a'),
   keeper: make('#3b5a86', '#d9b48c'),
   bucket,

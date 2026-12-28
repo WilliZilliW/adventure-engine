@@ -17,7 +17,7 @@ node tools/new-game.mjs ../the-lost-loaf "The Lost Loaf"
 cd ../the-lost-loaf && npm install && npm run dev
 ```
 
-That is a small game that can be played at once, and is written over bit by bit. [docs/from-a-book.md](docs/from-a-book.md) tells the way from a book to a finished game, step by step.
+That is a small game that can be played at once, and is written over bit by bit. [docs/from-a-book.md](docs/from-a-book.md) tells the way from a book to a finished game, step by step. In Claude Code the skill `book-to-adventure` begins it.
 
 ## Use it in a game
 
@@ -242,6 +242,7 @@ A game can use these in its own tests:
 - `core/rules.ts` makes the state of a named beginning, with `situation`.
 - `tools/review.mjs` writes the review and the puzzle chart into a file.
 - `tools/playthrough.mjs` plays any game to its end on the screen, compares it with the rules and photographs every place.
+- `tools/art.mjs` draws what is painted over for a game in any style, and cuts the paintings out again. [docs/art.md](docs/art.md) tells how.
 - `tools/record.mjs` tells from the files of players who have tried a test version out where they got stuck and what they tried.
 - `tools/browser.mjs` opens the game in Chrome, also in the middle, and clicks, reads and photographs it.
 - `tools/publish.mjs` builds a game, looks that nothing private is in it, and puts it on GitHub Pages.

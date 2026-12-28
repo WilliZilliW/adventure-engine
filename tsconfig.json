@@ -17,5 +17,5 @@
     "noEmit": true,
     "rootDirs": [".", "starter/src/engine"]
   },
-  "include": ["*.ts", "core", "view", "tests", "starter/src", "starter/tests"]
+  "include": ["*.ts", "core", "view", "tests", "tools", "starter/src", "starter/tests"]
 }
