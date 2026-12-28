@@ -1,6 +1,6 @@
 # Adventure engine
 
-The shared base of our point-and-click adventures: `a-hundred-years-of-night` and `the-wrong-tree`. The code, comments and docs are in English. Talk with Vili in Finnish. See [README.md](README.md) for what is where and how a game uses it.
+The shared base of our point-and-click adventures, made for `a-hundred-years-of-night` and `the-wrong-tree`. The code, comments and docs are in English. Talk with Vili in Finnish. See [README.md](README.md) for what is where and how a game uses it.
 
 ## No game in the engine
 

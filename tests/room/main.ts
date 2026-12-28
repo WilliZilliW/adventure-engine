@@ -28,7 +28,7 @@ const running = await play(
     cues: {
       click: async (stage) => {
         stage.describe('Click');
-        await stage.wait(300);
+        await stage.wait(1500);
       },
     },
     journal: () => ({ title: 'What is here', paragraphs: ['A room, a chest, a guard and a lamp.'] }),

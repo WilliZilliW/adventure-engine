@@ -63,11 +63,14 @@ async function reach(game, name) {
   throw new Error(`Tab never reached ${name}`);
 }
 
+/** Never presses Enter once the player is in charge again: that would do the same thing a second time. */
 async function enterUntilFree(game) {
-  for (let i = 0; i < 60 && (await game.run('running.busy')); i++) {
+  for (let i = 0; i < 60; i++) {
     await game.sleep(200);
+    if (!(await game.run('running.busy'))) return;
     await game.press('Enter');
   }
+  throw new Error('The player never got in charge again');
 }
 
 const checks = {
@@ -113,6 +116,19 @@ const checks = {
       [true, true, true],
     );
     for (const { text, ms } of seen.slice(0, 2)) assert.ok(ms > 300, `${ms} ms: ${text}`);
+  },
+  async 'hurried clicks do not cut a show short before it has been seen'(game) {
+    await game.run(`window.busy = []; (function look() {
+      if (running.busy !== (busy.length % 2 === 1)) busy.push(performance.now());
+      requestAnimationFrame(look);
+    })()`);
+    const [x, y] = await middleOf(game, '[data-id="lamp"]');
+    for (const end = Date.now() + 1000; Date.now() < end; await game.sleep(90)) await game.click(x, y);
+    await game.settle();
+    // The show takes a second and a half, and a click can end it once it has been on for a while.
+    await game.until('busy.length >= 2', 2000);
+    const [from, to] = await game.run('busy');
+    assert.ok(to - from > 700, `it was over in ${Math.round(to - from)} ms`);
   },
   async 'what happens does not look like a reply'(game) {
     const look = () =>
