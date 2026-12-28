@@ -42,9 +42,10 @@ const canvasOf = (w: number, h: number): [HTMLCanvasElement, CanvasRenderingCont
 };
 
 /** How far the figure reaches in one position, measured from the ground between its feet, in units. */
-function reachOf(puppet: DrawnPuppet, shot: Shot): Box {
+export function reachOf(puppet: DrawnPuppet, shot: Shot): Box {
   const { seen, pose } = poseOf(puppet, shot);
-  const half = Math.ceil(puppet.tall * 0.8);
+  // An animal with a tail is much longer than it is high.
+  const half = Math.ceil(puppet.tall * 1.8);
   // Small is enough to measure, and quicker.
   const by = Math.min(1, 200 / puppet.tall);
   const side = Math.ceil(half * 2 * by);

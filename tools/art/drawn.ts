@@ -1,12 +1,22 @@
 import { apartFrom, toLab } from '../../core/colour';
-import { facesOf, headIn, type Shot, shotsOf } from '../../core/film';
+import { facesOf, headIn, headOf, type Shot, shotsOf } from '../../core/film';
 import { type ArtPlan, CLOSE, type FilmPlan, type SheetPlan } from '../../view/art-plan';
 import type { DrawnPuppet } from '../../view/figures';
-import { type DrawnFilm, drawFilm, keyOf, SPARE } from '../../view/films';
+import { type DrawnFilm, drawFilm, keyOf, reachOf, SPARE } from '../../view/films';
 import { loadImage } from '../../view/painted';
 import { drawSheets, FACE } from '../../view/sheets';
 import type { Piece } from './heads';
-import { type Box, boundsOf, type Ctx, canvasOf, cutOut, inSize, pixelsOf, recoloured } from './paint-over';
+import {
+  type Box,
+  boundsOf,
+  type Ctx,
+  canvasOf,
+  cutOut,
+  inSize,
+  movedBy,
+  pixelsOf,
+  recoloured,
+} from './paint-over';
 
 /** Everything in the plan, drawn for whoever paints. The address says which plan: `?plan=/art/plan.ts`. */
 export const plan = (await import(/* @vite-ignore */ new URLSearchParams(location.search).get('plan') ?? ''))
@@ -57,7 +67,15 @@ export function shotsOn(raw: HTMLCanvasElement, { film, mask: small }: DrawnFilm
       w: Math.round((one.size[0] + 2 * spare) * by),
       h: Math.round((one.size[1] + 2 * spare) * by),
     };
-    const { canvas, painted, drawn, covered } = cutOut(raw, mask, box);
+    const moved = film.heads ? ([0, 0] as const) : movedBy(raw, mask, box, Math.min(box.w, box.h) * 0.5);
+    // The paper with the drawing goes along, so that the two lie on each other again.
+    const [there, along] = moved.some(Boolean)
+      ? [
+          { ...box, x: box.x + moved[0], y: box.y + moved[1] },
+          canvasOf(mask.width, mask.height, (ctx) => ctx.drawImage(mask, moved[0], moved[1])),
+        ]
+      : [box, mask];
+    const { canvas, painted, drawn, covered } = cutOut(raw, along, there);
     // It stands where its own feet are. Heads are compared with each other instead.
     const foot: [number, number] = [one.foot[0], one.foot[1] + (film.heads ? 0 : painted[1] - drawn[1]) / by];
     const tall = (painted[1] - painted[0]) / (drawn[1] - drawn[0]);
@@ -122,7 +140,7 @@ export async function filmsOf(
     first: painted,
     films: films.map((drawn, i) => ({ name: `${name}-${i + 1}`, drawn })),
     faces,
-    ...(faces.length > 0 && { close: closeOf(puppet, best) }),
+    ...(faces.length > 0 && { close: closeOf(puppet, best, of.bare) }),
   };
 }
 
@@ -137,14 +155,22 @@ export interface Close {
   density: number;
 }
 
-function closeOf(puppet: DrawnPuppet, best?: { shot: Shot; piece: Piece }): Close | undefined {
+function closeOf(puppet: DrawnPuppet, best?: { shot: Shot; piece: Piece }, bare = false): Close | undefined {
   const held = best && headIn(puppet, best.shot);
   if (!best || !held) return undefined;
   const high = puppet.tall + held.at[1];
+  // The head of an animal is not on top of its neck but before it, so it has to be measured.
+  const [left, top, right, bottom] = bare
+    ? reachOf(headOf(puppet) as DrawnPuppet, { name: 'rest', move: 'rest', at: 0 })
+    : [-high * 0.5, -high, high * 0.5, high * 0.16];
   // The hair, the nose and the shoulders are seen, and there is paper round them.
-  const density = CLOSE / (high * 1.9);
+  const density = CLOSE / (bare ? Math.max(right - left, bottom - top) * 1.5 : high * 1.9);
   const angle = (held.turn * Math.PI) / 180;
-  const middle = [held.at[0] + Math.sin(angle) * high * 0.42, held.at[1] - Math.cos(angle) * high * 0.42];
+  const [across, up] = [(left + right) / 2, -(top + bottom) / 2];
+  const middle = [
+    held.at[0] + Math.cos(angle) * across + Math.sin(angle) * up,
+    held.at[1] + Math.sin(angle) * across - Math.cos(angle) * up,
+  ];
   const joint = middle.map((at) => CLOSE / 2 - at * density) as [number, number];
   const { source, joint: feet, density: fine } = best.piece;
   const picture = canvasOf(CLOSE, CLOSE, (ctx) => {

@@ -59,7 +59,9 @@ Every position is painted as a whole picture of its own. That gives natural shou
 - **The first sheet decides how somebody looks**: from the side, from the front and from behind. Look at it for a long time, and paint it again until it is right. The figure from it stands on every further sheet, finished, beside the ones that are to be painted.
 - **Only a few figures come on a sheet**, as large as they go. What is only a few pixels large is painted as it comes.
 - **Every face is painted from the same finished head**, and the words ask for nothing but another expression. Of what comes back only the brows, the eyes, the mouth and the skin round them are taken. The hair, the nose, the ears and the outline are those of the calm one in every mood.
-- **`cut` compares.** It turns each part of each position upright and lays the same part of all positions side by side in `look/same-….png`. Where one has lost what the others have there is a red frame, and a yellow one where only that one has something. **A position with a changed detail is painted again**: delete its sheet in `paintings/`, and give it another `seed`, or mend it by hand.
+- **`cut` compares.** It turns each part of each position upright and lays the same part of all positions side by side in `look/same-….png`. Where one has lost what the others have there is a red frame, and a yellow one where only that one has something. **A position with a changed detail is painted again**: `npm run art -- again film-hero-2` puts its sheet aside, and the next one gets another seed. Or mend it by hand.
+
+**Animals** need `bare: true` in their film: then the words speak of skin and marks instead of clothes, and the head is looked for where it is and not on top of the neck. A tail wants three pieces or more, and somebody who lies may need drawings of their own.
 
 Two other ways were tried and turned down. A figure cut out of its first painting and put together in every other position keeps its details, but looks like a paper doll with broken joints, also when somebody paints over it. And a painting can not be cut into parts afterwards: what an arm hides is not there.
 
@@ -77,6 +79,8 @@ There are two rounds because a painter paints best what is beside something fini
 
 `paint.py` tells at its top which model it needs and how to get it. Any other painter will do, also a person: a painting of the same shape as `sources/<name>.png` goes into `paintings/<name>.webp`.
 
+While you draw somebody, `npm run art -- see hero rest walk-3 rest~cross~a rest/back` shows them in these positions, moods and mouths in `look/see.png`.
+
 **Look at the sources before you paint.** Painting takes minutes, and a mistake in the drawing is painted too.
 
 ### 3. Look
@@ -93,7 +97,7 @@ There are two rounds because a painter paints best what is beside something fini
 
 In this order, from the cheapest to the dearest:
 
-1. Another `seed`. The same words give another picture.
+1. Another `seed`. The same words give another picture. `npm run art -- again place-mill` puts the old one into `turned-down/`, to compare, and `paint.py` takes the next seed by itself.
 2. Words. Say what it is, not what it is not: "an empty kennel, dark inside" works, "no dog" often brings a dog. And do not compare: "a head like that of a horse" gave a dragon a mane. Say how many paths there are and where they end, or one more comes.
 3. The drawing. What is drawn clearly is painted clearly. More contrast, more detail in one place, a missing shadow.
 4. The painting itself, with code or by hand: paint over a mistake in `paintings/` with the colours that are round it.

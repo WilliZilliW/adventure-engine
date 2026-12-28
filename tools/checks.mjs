@@ -685,8 +685,11 @@ const paintOver = `(async (made) => {
     const canvas = document.createElement('canvas');
     [canvas.width, canvas.height] = [image.width, image.height];
     const ctx = canvas.getContext('2d');
+    // Loose figures do not stay where they were drawn.
+    const away = one === 'ann-look' ? 34 : 0;
     ctx.filter = 'hue-rotate(25deg) blur(1px)';
-    ctx.drawImage(image, 0, 0);
+    if (away) ctx.drawImage(image, 0, 0, 2, image.height, 0, 0, away + 2, image.height);
+    ctx.drawImage(image, away, 0);
     ctx.filter = 'none';
     // A dark thing that nobody asked for.
     if (kind === 'place') ctx.fillRect(1000, 60, 120, 160);
@@ -694,7 +697,7 @@ const paintOver = `(async (made) => {
     if (kind === 'film' && one !== 'ann-face')
       for (const [x, y] of await pointsOn('ann', one, 'body', 34, -92)) {
         ctx.fillStyle = '#f0e020';
-        ctx.fillRect(x - 11, y - 11, 22, 22);
+        ctx.fillRect(x + away - 11, y - 11, 22, 22);
       }
     if (one !== 'ann-face') given[kind + '-' + one] = canvas.toDataURL('image/webp', 0.95);
   }

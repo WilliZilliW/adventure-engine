@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { BEASTS, beast } from '../core/animals';
 import { undrawn } from '../core/body';
 import { apartFrom, fromLab, toLab } from '../core/colour';
-import { facesOf, filmed, headIn, headOf, poseOf, shotsOf } from '../core/film';
+import { facesOf, filmed, headIn, headOf, poseOf, shotNamed, shotsOf } from '../core/film';
+import { person } from '../core/person';
 import { layOut, missingIn, mouthsOf, type Puppet, poseAt, together } from '../core/puppet';
 import { largestScale, layOutSheets, spread } from '../core/sheet';
 import { jobsOf, wordsToThinkOf } from '../view/art-plan';
@@ -376,5 +377,17 @@ describe('what is asked of whoever paints', () => {
       items: [['x']],
     }))
       expect(prompt.replace(plan.places.yard.words, '')).not.toMatch(/\b(no|not|without|never)\b/);
+  });
+});
+
+describe('a position that somebody wants to look at', () => {
+  const ann = undrawn(person({}));
+  it('is named like the drawings', () => {
+    expect(shotNamed(ann, 'rest')).toMatchObject({ move: 'rest', at: 0 });
+    expect(shotNamed(ann, 'walk-3', { walk: 4 })).toMatchObject({ move: 'walk', at: 0.5, name: 'walk-3' });
+    expect(shotNamed(ann, 'rest~cross~a/front')).toMatchObject({ mood: 'cross', mouth: 'a', side: 'front' });
+    expect(shotNamed(ann, 'rest~blink')).toMatchObject({ shut: true });
+    expect(() => shotNamed(ann, 'flies')).toThrow(/No move flies/);
+    expect(() => shotNamed(ann, 'rest/above')).toThrow(/No side above/);
   });
 });

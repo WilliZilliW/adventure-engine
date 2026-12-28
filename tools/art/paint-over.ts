@@ -222,6 +222,55 @@ export interface CutOut {
 }
 
 /**
+ * How far something was moved on its paper, in pixels. Loose figures are painted a little beside where they were drawn, and
+ * one that is cut out there loses an arm and jumps in the game. Nothing if it lies as well where it was drawn. `far` is how
+ * far it is looked for: not as far as the next one.
+ */
+export function movedBy(
+  painting: HTMLCanvasElement,
+  mask: HTMLCanvasElement,
+  { x, y, w, h }: Box,
+  far: number,
+): [across: number, down: number] {
+  const by = Math.min(1, 160 / Math.max(w, h));
+  const [wide, high] = [Math.round(painting.width * by), Math.round(painting.height * by)];
+  const small = (of: HTMLCanvasElement) =>
+    pixelsOf(canvasOf(wide, high, (ctx) => ctx.drawImage(of, 0, 0, wide, high)));
+  const [pixels, drawn] = [small(painting), small(mask)];
+  const paper = paperRound(pixels, drawn);
+  const inked = Uint8Array.from({ length: wide * high }, (_, i) =>
+    Number(apartFrom(labAt(pixels, i * 4), paper) > 13),
+  );
+  const [left, top, right, bottom] = [x, y, x + w, y + h].map((at) => Math.round(at * by)) as [
+    number,
+    number,
+    number,
+    number,
+  ];
+  const reach = Math.floor(far * by);
+  /** What is painted where something was drawn counts, and what is painted beside it counts against it. */
+  const fits = (dx: number, dy: number) => {
+    let sum = 0;
+    for (let row = top; row < bottom; row++)
+      for (let column = left; column < right; column++) {
+        const to = (row + dy) * wide + column + dx;
+        if (!inked[to] || column + dx < 0 || column + dx >= wide) continue;
+        sum += (drawn[(row * wide + column) * 4 + 3] as number) > 128 ? 1 : -0.5;
+      }
+    return sum;
+  };
+  const still = fits(0, 0);
+  let [best, most]: [[number, number], number] = [[0, 0], still];
+  for (let dy = -Math.ceil(reach / 3); dy <= reach / 3; dy++)
+    for (let dx = -reach; dx <= reach; dx++) {
+      const inside = left + dx >= 0 && right + dx <= wide && top + dy >= 0 && bottom + dy <= high;
+      const sum = inside ? fits(dx, dy) : 0;
+      if (sum > most) [best, most] = [[dx, dy], sum];
+    }
+  return most > still * 1.04 + 4 ? [Math.round(best[0] / by), Math.round(best[1] / by)] : [0, 0];
+}
+
+/**
  * Cuts a whole figure out of its paper. Its outline is that of the painting and not that of the drawing: hair, folds and
  * coats go their own way. Whatever does not hang together with it, such as the hand of the next one, stays behind.
  */
