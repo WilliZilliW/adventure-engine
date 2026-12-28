@@ -48,7 +48,7 @@ What a player of an older game can notice: a click on nothing is answered with a
 - New: `pixels` of a look keeps drawings of large square pixels sharp.
 - New: when another place takes long to load, the cursor tells how far it is.
 - New: a look gets `uSeen`, the part of the picture that is seen, and `uStage`. `STAGE` is the size of the picture, which is the same as before in one of the ordinary size.
-- New: `hardToHit` takes the sizes of the views that are larger than the screen.
+- New: `hardToHit` takes the `sizes` of the views that are larger than the screen, and the `cast` and `floor` of the presentation, to look also at what follows somebody.
 - Changed: a figure that has far to go in a wide place takes longer than a second and a half. Across one screen nothing has changed.
 
 ### Talk and scenes
@@ -137,6 +137,9 @@ What a player of an older game can notice: a click on nothing is answered with a
 - New: `ending` in the presentation is the last page. It comes when the story is `over` and the last line has been read. `credits` tells who has made the game, under the ending and on the opening screen. A game without them is as before.
 - New: `node src/engine/tools/sound.mjs` calculates the sounds and the music of a game out of `art/sounds.ts`, without recordings. About fifty ready sounds are in `core/sounds.ts`, the pieces for others in `core/synth.ts`, and tunes are written as text for the instruments in `core/tune.ts`. It writes a page on which one can listen to all of them. Needs `ffmpeg`. [docs/sound.md](docs/sound.md) tells how.
 - New: people kneel, lie down and sleep, and animals sleep. Animals speak with their jaws: `talk` of a puppet can have `turns`. `beast(BEASTS.dragon)`, or any other animal with `wings`, flies.
+- New: `missingOnStage` in `view/staged.ts` compares the rules with the presentation: who is to be clicked and is not there, cues and sounds that nobody has made, moves that a body does not have, places where the hero can not stand. `new-game` puts it into the tests of a new game.
+- New: `colours` in `Presentation` for the figures that the engine still draws itself.
+- Fixed: somebody who joins the others while the player is in the place is seen at once also when the engine draws them. Of two figures the one in front is clicked. `npm run review` knows what is said as a talk ends, and `npm run playtest` no longer takes a shadow for text that does not fit, or the last page for something in the way.
 - New: `riding(person(), beast(...))` in `core/ride.ts` is somebody on a horse or on any other animal: it goes as the animal goes, and points, waves, feels and speaks as the rider does. Animals can rear up: `rears`.
 - New: a skill for Claude, `.claude/skills/book-to-adventure`, that begins the way from a book to a game.
 - New: `record` in `Presentation`, for a version that others try out. What a player does is written down on their own computer and sent nowhere. The opening screen says so, and in the settings the player can write a remark and save it all as a file. `node src/engine/tools/record.mjs src/game/game.ts played.json ...` plays the files once more by the rules and tells where people got stuck, what they tried there, how long each problem took, and where they clicked on nothing.

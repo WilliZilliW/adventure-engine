@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { missingInBody } from '../../core/body';
 import { explore } from '../../core/explore';
-import { person } from '../../core/person';
 import { review } from '../../core/review';
-import { onFloor } from '../../core/walk';
+import { missingOnStage } from '../../view/staged';
 import { hardToHit } from '../../view/targets';
 import { game } from '../src/game/game';
 import { presentation } from '../src/show/presentation';
@@ -21,24 +19,11 @@ describe('the game', () => {
     expect(review(game).faults).toEqual([]);
   });
 
-  it('has targets that can be hit, and stands beside them', () => {
-    expect(hardToHit(game, all.visited)).toEqual([]);
-    for (const state of all.visited) {
-      const floor = presentation.floor?.(state);
-      for (const { id, view, stand } of game.hotspots)
-        if (floor && stand && view === state.view)
-          expect(onFloor(floor, stand), `the hero can not stand at ${id}`).toBe(true);
-    }
+  it('has targets that can be hit', () => {
+    expect(hardToHit(game, all.visited, presentation)).toEqual([]);
   });
 
-  it('has bodies that can do everything they are asked to', () => {
-    const { hero = person(), ...others } = presentation.bodies ?? {};
-    expect(
-      missingInBody(
-        hero,
-        game.hotspots.flatMap(({ stand }) => stand?.move ?? []),
-      ),
-    ).toEqual([]);
-    for (const body of Object.values(others)) expect(missingInBody(body)).toEqual([]);
+  it('has everybody and everything on the stage that the story asks for', () => {
+    expect(missingOnStage(game, presentation, all)).toEqual([]);
   });
 });

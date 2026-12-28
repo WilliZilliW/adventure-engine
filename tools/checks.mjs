@@ -859,6 +859,36 @@ const starterChecks = {
       /Without a picture.*figure baker/,
     );
   },
+  async 'somebody who joins the others is seen at once, and whoever is in front is clicked'(game) {
+    await game.until('running.drafts.has("figure baker")');
+    await game.run(`(async () => {
+      const { presentation: show } = await import('/starter/src/show/presentation.ts');
+      const { game: def } = await import('/starter/src/game/game.ts');
+      const { cast } = show;
+      show.colours = { stranger: { coat: '#1030f0' } };
+      show.cast = running.show.cast = (state, from) => [...cast(state, from),
+        ...(state.had.includes('horseshoe') ? [{ id: 'stranger', x: 740, y: 990 }] : [])];
+      // The one behind comes later in the list, and is nevertheless covered by the one in front.
+      const about = (id, label) => ({ id, view: 'square', on: id, label, kind: 'look',
+        area: { x: -90, y: -400, w: 180, h: 400 }, click: (turn) => turn.say('It is the ' + label + '.') });
+      def.hotspots = def.hotspots.filter((h) => h.id !== 'baker');
+      def.hotspots.push({ ...about('stranger', 'stranger'), when: (s) => s.had.includes('horseshoe') }, about('baker', 'baker'));
+    })()`);
+    await game.tap('[data-id="horseshoe"]');
+    await game.until('running.state.items.includes("horseshoe") && !running.busy');
+    assert.equal(await game.run('running.picture.figures.has("stranger")'), true, 'nobody has come');
+    assert.deepEqual(
+      await game.run(
+        '[...document.querySelectorAll(".hotspots [data-id]")].slice(0, 2).map((e) => e.dataset.id)',
+      ),
+      ['baker', 'stranger'],
+    );
+    const blue = await game.run(`(() => {
+      const { source } = running.puppets.stranger.parts.find(({ id }) => id === 'body').drawings.rest ?? Object.values(running.puppets.stranger.parts.find(({ id }) => id === 'body').drawings)[0];
+      return [...source.getContext('2d').getImageData(source.width / 2, source.height / 2, 1, 1).data]; })()`);
+    assert.ok(blue[2] > 150 && blue[0] < 60, `the coat is ${blue}`);
+    await game.shot(`${folder}/joined.png`);
+  },
 };
 
 const things = workshopChecks(folder);
