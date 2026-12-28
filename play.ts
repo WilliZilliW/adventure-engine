@@ -1420,11 +1420,13 @@ class Player<F extends Flags> implements Running<F> {
       return;
     }
     if (this.skipsAll) return;
-    this.deaf = performance.now() + SAME_CLICK;
-    // On a slow computer the line is seen a good while later than it was written.
-    requestAnimationFrame(() => {
-      this.deaf = performance.now() + SAME_CLICK;
-    });
+    // On a slow computer the line is seen a good while later than it was written: in the frame before the second one.
+    this.deaf = Number.POSITIVE_INFINITY;
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        this.deaf = performance.now() + SAME_CLICK;
+      }),
+    );
     this.cursor.wait(this.told++ < TOLD ? this.tongue.word('goOn') : '');
     await this.captions.say(shown);
     this.cursor.wait(undefined);
