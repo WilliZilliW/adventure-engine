@@ -618,7 +618,11 @@ class Player<F extends Flags> implements Running<F> {
       }
       return;
     }
-    if (this.panels.open || !this.started) return;
+    if (this.panels.open) {
+      if (key === 'Escape') this.panels.dismiss();
+      return;
+    }
+    if (!this.started) return;
     if (key === 'Escape') {
       if (this.inventory.held) this.inventory.hold(undefined);
       else if (!this.backButton.hidden) this.act({ type: 'do', name: BACK });
@@ -880,10 +884,15 @@ class Player<F extends Flags> implements Running<F> {
       this.state = result.state;
       this.save.write(this.state);
       redraw();
+      // The button that was pressed is gone. The keyboard goes on from the next one of the same hint, or from the way out.
+      const next = this.panels.root.querySelector<HTMLElement>(
+        `.hint[data-id="${CSS.escape(entry.id)}"] button`,
+      );
+      (next ?? this.panels.root.querySelector<HTMLElement>('.close'))?.focus({ preventScroll: true });
     };
     return el(
       'div',
-      { class: `hint${entry.solved ? ' solved' : ''}` },
+      { class: `hint${entry.solved ? ' solved' : ''}`, 'data-id': entry.id },
       el('h4', {}, entry.title),
       ...entry.shown.map((line) => el('p', {}, ...spoken(line))),
       entry.more &&

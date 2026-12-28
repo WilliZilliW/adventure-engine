@@ -5,6 +5,7 @@ What each version means for a game that uses the engine. Newest first.
 ## v0.3.0 (28 December 2026)
 
 - New: a part of a figure can belong to another part with `of`. Its drawings come in sets, one for every drawing of that part, so lids and lips can fit every face without a mood or a blink knowing which face is seen. A game that does not use it has to change nothing.
+- Fixed: after a hint has been asked for, the keyboard goes on from the next line of the same hint, and Escape closes the journal. Before, the focus was lost with the button that was pressed, and Escape did nothing.
 
 ## v0.2.0 (28 December 2026)
 

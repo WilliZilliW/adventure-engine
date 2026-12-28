@@ -5,6 +5,7 @@ import { el } from './dom';
 export class Panels {
   readonly root = el('div', { class: 'panels' });
   private closeCurrent?: () => void;
+  private closable = false;
 
   constructor(private readonly behind: () => HTMLElement[]) {}
 
@@ -50,6 +51,7 @@ export class Panels {
     });
     for (const node of this.behind()) node.setAttribute('inert', '');
     this.closeCurrent = close;
+    this.closable = closable;
     this.root.replaceChildren(panel);
     (panel.querySelector<HTMLElement>('[autofocus], button, input') ?? panel).focus({ preventScroll: true });
     return { close };
@@ -57,5 +59,10 @@ export class Panels {
 
   close(): void {
     this.closeCurrent?.();
+  }
+
+  /** Escape, when nothing in the page has the focus. */
+  dismiss(): void {
+    if (this.closable) this.close();
   }
 }

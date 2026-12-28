@@ -56,7 +56,9 @@ async function resume(game) {
 /** Moves the focus with the keyboard until it is on something with this name. */
 async function reach(game, name) {
   for (let i = 0; i < 40; i++) {
-    const label = await game.run('document.activeElement?.getAttribute("aria-label") ?? ""');
+    const label = await game.run(
+      'document.activeElement?.getAttribute("aria-label") ?? document.activeElement?.textContent ?? ""',
+    );
     if (label.startsWith(name)) return;
     await game.press('Tab');
   }
@@ -221,6 +223,24 @@ const checks = {
     assert.equal(await button(), '');
     assert.equal((await game.state()).hints.chest, 3);
     await game.shot(`${folder}/engine-journal.png`);
+    await game.press('Escape');
+    await game.until('!document.querySelector(".journal-panel")');
+  },
+  async 'hints by keyboard alone'(game) {
+    await game.spot('chest');
+    await game.press('j');
+    await reach(game, 'Give me a hint');
+    // The next line of the same hint is always under the same finger.
+    await game.press('Enter', 3);
+    assert.equal((await game.state()).hints.chest, 3);
+    assert.equal(await game.run('document.activeElement.getAttribute("aria-label")'), 'Close');
+    await game.press('Escape');
+    await game.until('!document.querySelector(".journal-panel")');
+    // A page is left with Escape even when nothing in it has the focus.
+    await game.press('j');
+    await game.run('document.activeElement.blur()');
+    await game.press('Escape');
+    await game.until('!document.querySelector(".journal-panel")');
   },
   async 'things are held, used and looked at, and the way out is found'(game) {
     await game.spot('lamp', 'chest', 'lock', 'coin');
