@@ -27,10 +27,18 @@ export interface Exploration<F extends Flags> {
 
 export interface ExploreOptions<F extends Flags> {
   limit?: number;
-  /** Where to begin, instead of a new game. A long game can so be explored one chapter at a time. */
+  /**
+   * Where to begin, instead of a new game at every level. A long game can so be explored one chapter at a time, and a
+   * game with `levels` one level at a time.
+   */
   from?: GameState<F>[];
   /** States in which nothing more is tried. They are still among the visited ones. */
   until?: (state: Readonly<GameState<F>>) => boolean;
+  /**
+   * Flags and notes that nothing depends on. States that differ only in them count as one, which keeps a game in which
+   * much can be found out in any order small enough to be tried. If something does depend on one, it is not found.
+   */
+  aside?: string[];
 }
 
 interface Visit<F extends Flags> {
@@ -46,9 +54,14 @@ interface Visit<F extends Flags> {
 export function explore<F extends Flags>(
   def: GameDef<F>,
   goal: (state: Readonly<GameState<F>>) => boolean,
-  { limit = 200_000, from, until }: ExploreOptions<F> = {},
+  { limit = 200_000, from, until, aside = [] }: ExploreOptions<F> = {},
 ): Exploration<F> {
-  const starts = from ? from.map((state) => ({ state, effects: [] })) : [newGame(def)];
+  const levels = Object.keys(def.levels ?? {});
+  const starts = from
+    ? from.map((state) => ({ state, effects: [] }))
+    : levels.length > 0
+      ? levels.map((level) => newGame(def, level))
+      : [newGame(def)];
   const visits = new Map<string, Visit<F>>();
   const queue: string[] = [];
   const spoken = new Set<string>();
@@ -73,7 +86,7 @@ export function explore<F extends Flags>(
   };
   const add = (state: GameState<F>, from?: Visit<F>['from']) => {
     for (const id of rewardsIn(def, state)) rewards.add(id);
-    const key = keyOf(state);
+    const key = keyOf(state, new Set(aside));
     if (!visits.has(key)) {
       if (visits.size >= limit) throw new Error(`More than ${limit} states`);
       visits.set(key, { state, from, next: new Set() });
@@ -154,7 +167,7 @@ const sorted = (value: unknown): string =>
         : inside,
   );
 
-function keyOf<F extends Flags>(state: GameState<F>): string {
+function keyOf<F extends Flags>(state: GameState<F>, aside: ReadonlySet<string>): string {
   const { view, variant, items, amounts, had, boxes, box, talk, flags } = state;
   // Turns copy the flags in one piece, so they are always in the same order.
   const parts: unknown[] = [view, variant, items.length > 1 ? [...items].sort() : items[0]];
@@ -175,6 +188,12 @@ function keyOf<F extends Flags>(state: GameState<F>): string {
   const done = Object.keys(state.puzzles).filter((id) => state.puzzles[id]?.done);
   if (state.puzzle !== null || done.length > 0) parts.push('puzzle', state.puzzle, ...done.sort());
   if (state.given.length > 0) parts.push('given', ...[...state.given].sort());
-  for (const name in flags) parts.push(flags[name]);
+  const notes = state.notes.filter((id) => !aside.has(id));
+  if (notes.length > 0) parts.push('notes', ...notes.sort());
+  if (state.level !== null) parts.push('level', state.level);
+  if (state.mark) parts.push('mark', sorted(state.mark));
+  const signs = Object.keys(state.signs).sort();
+  if (signs.length > 0) parts.push('signs', ...signs.map((id) => id + (state.signs[id]?.known ? '!' : '')));
+  for (const name in flags) if (!aside.has(name)) parts.push(flags[name]);
   return parts.join('|');
 }

@@ -1,4 +1,4 @@
-import { boxesOf, castOf, talkOptions } from './rules';
+import { boxesOf, canAnswer, castOf } from './rules';
 import type { Flags, GameDef, GameState } from './types';
 
 /** The part of `Storage` that saves need, so tests can use their own. */
@@ -96,7 +96,8 @@ function mended<F extends Flags>(def: GameDef<F>, state: unknown): unknown {
   if (!isRecord(state) || !isRecord(state.flags)) return state;
   const items = Array.isArray(state.items) ? state.items : [];
   const boxes = { ...boxesOf(def), ...(isRecord(state.boxes) ? state.boxes : {}) };
-  const start = def.start();
+  const level = state.level ?? Object.keys(def.levels ?? {})[0] ?? null;
+  const start = def.start(level as string | null);
   const flags = { ...start.flags, ...state.flags };
   const cast = castOf(def, start.view);
   // Heroes that a new version brings are where the game puts them in the beginning.
@@ -113,12 +114,18 @@ function mended<F extends Flags>(def: GameDef<F>, state: unknown): unknown {
     seen,
     given: [],
     puzzles: {},
+    notes: [],
+    signs: {},
+    mark: null,
     ...state,
+    level,
     boxes,
     flags,
     hero,
     others,
   };
+  // What a new version no longer has is not known any more.
+  all.notes = all.notes.filter((id) => def.notes?.[id]);
   // A conversation that is no longer there, or has other questions now, would leave the player without an answer to give.
   return {
     ...all,
@@ -129,7 +136,7 @@ function mended<F extends Flags>(def: GameDef<F>, state: unknown): unknown {
 
 function talks<F extends Flags>(def: GameDef<F>, state: GameState<F>): boolean {
   try {
-    return talkOptions(def, state).length > 0;
+    return canAnswer(def, state);
   } catch {
     return false;
   }
@@ -142,11 +149,16 @@ function isState<F extends Flags>(def: GameDef<F>, value: unknown): value is Gam
   if (typeof view !== 'string' || typeof variant !== 'string') return false;
   if (!isRecord(flags) || ![amounts, counts, hints].every(isRecord)) return false;
   if (!Array.isArray(had) || !isRecord(boxes) || !Object.values(boxes).every(isRecord)) return false;
-  const { seen, given, hero, others, puzzles } = value;
+  const { seen, given, hero, others, puzzles, notes, signs, mark, level } = value;
   if (
     !isRecord(puzzles) ||
     !Object.values(puzzles).every((one) => isRecord(one) && 'at' in one) ||
     !Array.isArray(given) ||
+    !Array.isArray(notes) ||
+    !isRecord(signs) ||
+    !Object.values(signs).every(isRecord) ||
+    !(mark === null || (isRecord(mark) && isRecord(mark.flags) && Array.isArray(mark.items))) ||
+    !(level === null || (typeof level === 'string' && def.levels?.[level])) ||
     !Array.isArray(seen) ||
     !isRecord(others) ||
     !Object.values(others).every(isRecord)

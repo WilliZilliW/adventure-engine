@@ -18,6 +18,9 @@ export function textsOf<F extends Flags>(
     ...Object.values(def.heroes ?? {}).map(({ name }) => name),
     ...Object.values(def.papers ?? {}).map(({ title }) => title),
     ...Object.values(def.rewards ?? {}).flatMap(({ title, text }) => [title, text]),
+    ...Object.values(def.notes ?? {}).flatMap(({ label, text }) => [label, text]),
+    ...Object.values(def.signs ?? {}).flatMap(({ means, shows }) => [means, shows]),
+    ...Object.values(def.levels ?? {}).flatMap(({ title, text }) => [title, text]),
   ];
   for (const state of states) {
     const add = (text: Text<F> | undefined) => {
@@ -37,6 +40,13 @@ export function textsOf<F extends Flags>(
     for (const puzzle of Object.values(def.puzzles ?? {})) {
       for (const text of [puzzle.title, puzzle.text, puzzle.tries, puzzle.pass]) add(text);
       if ('word' in puzzle) add(puzzle.word);
+      if ('word' in puzzle || 'finds' in puzzle)
+        for (const words of Object.keys('finds' in puzzle ? puzzle.finds : (puzzle.others ?? {}))) add(words);
+      if ('keys' in puzzle) for (const { label } of Object.values(puzzle.keys)) add(label);
+      if ('gaps' in puzzle) {
+        for (const { label } of Object.values(puzzle.gaps)) add(label);
+        for (const text of puzzle.story ?? []) add(text);
+      }
       if ('dials' in puzzle)
         for (const { label, faces } of puzzle.dials) {
           add(label);

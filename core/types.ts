@@ -38,10 +38,29 @@ export interface GameState<F extends Flags = Flags> {
   puzzles: Record<string, PuzzleState>;
   /** Answers that can be given only once, and have been. */
   given: string[];
+  /** What the player has found out, in that order. */
+  notes: string[];
+  /** The signs of an unknown writing that have been seen. */
+  signs: Record<string, SignState>;
+  /** How hard it is, in a game that has `levels`. Chosen when the game begins. */
+  level: string | null;
+  /** Where `turn.rewind` goes back to. */
+  mark: Marked<F> | null;
   /** How often a varied reply has been given. Never used by rules. */
   counts: Record<string, number>;
   /** How many hint lines have been shown for each topic. */
   hints: Record<string, number>;
+}
+
+/** What stays as it is when the story goes back: what the player knows, and how they have played. */
+type Learned = 'notes' | 'signs' | 'counts' | 'hints' | 'level' | 'mark';
+export type Marked<F extends Flags = Flags> = Omit<GameState<F>, Learned>;
+
+export interface SignState {
+  /** What the player takes it for. */
+  guess?: string;
+  /** The game has told what it means. */
+  known?: boolean;
 }
 
 export interface OpenTalk {
@@ -181,6 +200,8 @@ export interface VerbDef<F extends Flags = Flags> {
   label: Text<F>;
   /** Other words for it, for whoever writes what to do: `shove|press`. */
   also?: Text<F>;
+  /** Whether it can be done now, for example only while somebody who knows how is with the hero. */
+  when?: (state: Readonly<GameState<F>>) => boolean;
   /** The reply where there is no other. Without one, the verb is offered only where there is something to do. */
   other?: (turn: Turn<F>, on: { label: string; hotspot?: string; item?: string }) => void;
 }
@@ -268,10 +289,24 @@ export interface TalkOption<F extends Flags = Flags> {
   into?: string;
 }
 
+/** What somebody says about a note or a thing. Afterwards the same question is open again, unless it leads elsewhere. */
+export interface Topic<F extends Flags = Flags>
+  extends Pick<TalkOption<F>, 'when' | 'once' | 'lines' | 'run' | 'next' | 'into'> {
+  /** The conversation is over after it. */
+  over?: boolean;
+}
+
 export interface TalkNode<F extends Flags = Flags> {
   /** Without lines it is only a choice, for example of what to do. */
   lines?: Lines<F>;
   options?: TalkOption<F>[];
+  /** What can be asked about, by the names of the notes. Only what the player has found out is offered. */
+  ask?: Record<string, Topic<F>>;
+  /** The reply for every other note. Without this only those that have one of their own are offered. */
+  askAny?: (turn: Turn<F>, note: string) => void;
+  /** What can be shown, by the names of the items. Only what is carried is offered. */
+  show?: Record<string, Topic<F>>;
+  showAny?: (turn: Turn<F>, item: string) => void;
   /**
    * What happens when nobody answers in time. The clock begins when the answers are there. The player can turn it off, so
    * nothing may be found only by saying nothing.
@@ -309,6 +344,41 @@ export interface Line {
   picture?: string;
 }
 
+/** Something that the player has found out: a name, a word, a fact. It is not carried, and can not be lost. */
+export interface NoteDef<F extends Flags = Flags> {
+  label: Text<F>;
+  /** What is written about it in the notebook. */
+  text?: Text<F>;
+  /** The name of one of the `icons`. */
+  picture?: string;
+  /** What it belongs to: `people`, `places`. Notes stand together by this, and gaps ask for it. */
+  kind?: string;
+  /** It is not offered to people who have nothing to say about it. For words that only fill gaps. */
+  quiet?: boolean;
+}
+
+/** What follows from what the player has found out. */
+export interface Conclusion<F extends Flags = Flags> {
+  /** Two notes or more. Any two of them lead to it, once all of them are known. */
+  of: string[];
+  /** The note that comes of them. */
+  makes?: string;
+  /** Those that are no longer needed. All of them stay without this. */
+  drops?: string[];
+  when?: (state: Readonly<GameState<F>>) => boolean;
+  run: Handler<F>;
+}
+
+/** A sign of a writing that the player has to learn to read. In a text it stands as `<name>`. */
+export interface SignDef<F extends Flags = Flags> {
+  /** The name of one of the `icons`. */
+  picture: string;
+  /** What it looks like, for those who can not see it. */
+  shows: Text<F>;
+  /** What it means. */
+  means: Text<F>;
+}
+
 /** Something to read: a letter, a book, a notice on a wall. */
 export interface PaperDef<F extends Flags = Flags> {
   /** What it is. Stands above the first page. */
@@ -334,6 +404,8 @@ export interface PuzzleState {
   /** How often it has been tried in vain. */
   tried?: number;
   done?: boolean;
+  /** The gaps that are known to be filled right. */
+  locked?: string[];
 }
 
 interface PuzzleBase<F extends Flags> {
@@ -352,8 +424,13 @@ interface PuzzleBase<F extends Flags> {
    * itself when it stands right. A word and a quick reaction always have one.
    */
   tries?: Text<F>;
-  /** What happens when it is solved. It is shut by then. */
-  solved: Handler<F>;
+  /** What happens when it is solved. It is shut by then. Needed by all that can be solved. */
+  solved?: Handler<F>;
+  /**
+   * What else leads somewhere without solving it: another number on the telephone, another tune. A word as it is written,
+   * the numbers of the faces of the dials, or the names of the keys: `lamp|lantern`, `0 4 2`, `low high low`.
+   */
+  others?: Record<string, Handler<F>>;
   /** The reply when it was not right. Needed where the player says that it is ready. `tried` tells how often. */
   wrong?: (turn: Turn<F>, tried: number, at: Plain) => void;
   /** What stands on the button that goes past it, and what happens then. The same as when it is solved without this. */
@@ -400,6 +477,29 @@ export interface PieceDef<F extends Flags = Flags> {
   when?: (state: Readonly<GameState<F>>) => boolean;
 }
 
+/** A place in a text or on a picture where a word belongs. */
+export interface GapDef<F extends Flags = Flags> {
+  /** What is asked, for those who can not see where it is: "who took it". */
+  label?: Text<F>;
+  /** The kinds of notes that fit. All of them without this. */
+  kinds?: string[];
+  /** A drawing to which the word belongs: the name of one of the `icons`. */
+  picture?: string;
+}
+
+/** Something that is played or pressed one after another. */
+export interface KeyDef<F extends Flags = Flags> {
+  label: Text<F>;
+  /** The name of one of the `sounds`. Which one it was is always seen as well. */
+  sound?: string;
+  picture?: string;
+  /** The middle of it on the table, and its size. Without this they stand in a row. */
+  x?: number;
+  y?: number;
+  w?: number;
+  h?: number;
+}
+
 /** Small games inside the game. There is always a way past one, and nothing in it has to be dragged or done quickly. */
 export type PuzzleDef<F extends Flags = Flags> = PuzzleBase<F> &
   (
@@ -423,6 +523,22 @@ export type PuzzleDef<F extends Flags = Flags> = PuzzleBase<F> &
       }
     /** Something goes to and fro, and is stopped between `from` and `to`, 0 to 1. `ms` is one way across. */
     | { timing: { ms: number; from: number; to: number; times?: number } }
+    /**
+     * What happened, told with gaps in it. The words are what the player has found out. `answer` tells what belongs in
+     * each: a note, or any of several. When several gaps have the same list, each of its words is needed once.
+     */
+    | {
+        gaps: Record<string, GapDef<F>>;
+        answer: Record<string, string | string[]>;
+        /** The text, a paragraph each, with the names of the gaps in braces: `{who} took the {what}.` */
+        story?: Text<F>[];
+        /** The words are the signs that have been seen. Those in the answer are known when it is solved. */
+        signs?: boolean;
+        /** It is told when no more than so many are wrong. 2 without this, 0 for never. */
+        few?: number;
+        /** As soon as so many more are right, they are seen to be right and stay. Never without this. */
+        locks?: number;
+      }
     /** A puzzle that only this game has. What it looks like is in `puzzles` of the `Presentation`. */
     | {
         own: {
@@ -430,6 +546,25 @@ export type PuzzleDef<F extends Flags = Flags> = PuzzleBase<F> &
           answer: Plain;
           right: (at: Plain, state: Readonly<GameState<F>>) => boolean;
         };
+      }
+    /**
+     * An instrument, a row of bells, buttons. A tune is over when it is as long as the one that is asked for. Without an
+     * `answer` it is only for `others`, and is never solved.
+     */
+    | {
+        keys: Record<string, KeyDef<F>>;
+        answer?: string[] | ((state: Readonly<GameState<F>>) => string[]);
+        /** There is a button that plays it once more. For those who have heard it before. */
+        again?: boolean;
+      }
+    /**
+     * A place to look things up: a register, a telephone exchange, a library. What has to be written, `lamp|lantern`, and
+     * what is found. It is never solved. `wrong` is the reply when nothing is found.
+     */
+    | {
+        finds: Record<string, Handler<F>>;
+        /** Kinds of notes that can be chosen instead of being written. */
+        offers?: string[];
       }
   );
 
@@ -455,7 +590,12 @@ export interface GameDef<F extends Flags = Flags> {
   id: string;
   /** Raise this when a change makes old saves wrong, and handle the old ones in `migrate`. */
   version: number;
-  start: () => { view: string; variant: string; flags: F; items?: string[] };
+  /** `level` is how hard it is, in a game that has `levels`. */
+  start: (level?: string | null) => { view: string; variant: string; flags: F; items?: string[] };
+  /**
+   * How hard it can be, chosen when a new game begins. The first one is the usual one. The rules look at `state.level`.
+   */
+  levels?: Record<string, { title: Text<F>; text?: Text<F> }>;
   /** What happens when a new game begins. */
   opening?: Handler<F>;
   /**
@@ -477,6 +617,14 @@ export interface GameDef<F extends Flags = Flags> {
   sharedPockets?: boolean;
   /** Carried things that become something else together. For anything out of the ordinary there is `use` of an item. */
   recipes?: Recipe<F>[];
+  /** What the player can find out. There is a notebook as soon as a game has some. */
+  notes?: Record<string, NoteDef<F>>;
+  /** What follows from two of them. Only notes that are named here lead to something. */
+  conclusions?: Conclusion<F>[];
+  /** The reply for two notes that have nothing to do with each other. Without this they can not be put together at all. */
+  noConclusion?: (turn: Turn<F>, one: string, other: string) => void;
+  /** A writing that nobody explains. */
+  signs?: Record<string, SignDef<F>>;
   /** Things are put into these and taken out of them, once `turn.open` has opened one. */
   containers?: Record<string, ContainerDef<F>>;
   /**
@@ -524,6 +672,12 @@ export type Action =
   | { type: 'do'; name: string }
   | { type: 'choose'; option: number }
   | { type: 'silence' }
+  /** In a conversation: about something that is known, or a thing that is carried. */
+  | { type: 'ask'; note: string }
+  | { type: 'present'; item: string }
+  | { type: 'conclude'; of: [string, string] }
+  /** What the player takes a sign for. Nothing for nothing. */
+  | { type: 'guess'; sign: string; text: string }
   /** The puzzle that is open: something in it is moved, it is tried, passed by, or left as it is. */
   | { type: 'arrange'; at: Plain }
   | { type: 'try'; at?: Plain }
@@ -554,8 +708,27 @@ export interface Turn<F extends Flags = Flags> {
   had(item: string): boolean;
   /** False when nothing more can be carried, in a game that has `carries`. */
   readonly hasRoom: boolean;
+  /** The player finds something out. */
+  note(...notes: string[]): void;
+  /** Whether it has been found out. */
+  knows(note: string): boolean;
+  /** Takes something out of the notebook that turned out to be wrong or is no longer needed. */
+  forget(...notes: string[]): void;
+  /** Signs are seen. Those in a text that is said or read are seen without this. */
+  sees(...signs: string[]): void;
+  /** The meaning of signs is told. */
+  explain(...signs: string[]): void;
+  /** Remembers how everything stands, for `rewind`. There is only one such place, the last one. */
+  mark(): void;
+  /**
+   * Back to where `mark` was. What the player has found out stays, and so do these facts. Nothing happens on the way: what
+   * is seen and said about it is for the game. The place can be gone back to again, until `unmark`.
+   */
+  rewind(...keeps: (keyof F)[]): void;
+  unmark(): void;
   /** Shows what is in a container. The player puts things in and takes them out until it is shut. */
   open(container: string): void;
+  /** Shuts the container or the puzzle that is open. */
   shut(): void;
   /** From the pocket into a container, all of them or as many as told. */
   put(item: string, container: string, count?: number): void;

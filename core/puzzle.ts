@@ -1,7 +1,11 @@
-import type { DialDef, Flags, GameState, Plain, PuzzleDef, Text } from './types';
+import type { DialDef, Flags, GameState, Handler, Plain, PuzzleDef, Text } from './types';
 
 /** Where every piece lies: the place, or nowhere yet, and how many steps it has been turned. */
 export type Lying = Record<string, { in?: string; turn?: number }>;
+/** The word in every gap that has been filled. */
+export type Filled = Record<string, string>;
+type Gaps<F extends Flags> = Extract<PuzzleDef<F>, { gaps: unknown }>;
+type Keys<F extends Flags> = Extract<PuzzleDef<F>, { keys: unknown }>;
 
 type State<F extends Flags> = Readonly<GameState<F>>;
 
@@ -73,7 +77,9 @@ export function beginOf<F extends Flags>(puzzle: PuzzleDef<F>): Plain {
         { ...(begin?.in === undefined ? {} : { in: begin.in }), turn: begin?.turn ?? 0 },
       ]),
     );
-  if ('word' in puzzle) return '';
+  if ('word' in puzzle || 'finds' in puzzle) return '';
+  if ('keys' in puzzle) return [];
+  if ('gaps' in puzzle) return {};
   return 'timing' in puzzle ? 0 : puzzle.own.begin;
 }
 
@@ -87,6 +93,99 @@ export const piecesOf = <F extends Flags>(puzzle: PuzzleDef<F>, state: State<F>)
 
 const answersOf = <F extends Flags>(puzzle: PuzzleDef<F>, state: State<F>): number[] =>
   'dials' in puzzle ? (typeof puzzle.answer === 'function' ? puzzle.answer(state) : puzzle.answer) : [];
+
+/** The words that can fill gaps now: what the player has found out, or the signs that have been seen. */
+export function wordsFor<F extends Flags>(puzzle: PuzzleDef<F>, notes: Notes<F>, state: State<F>): string[] {
+  if (!('gaps' in puzzle)) return [];
+  if (puzzle.signs) return Object.keys(state.signs);
+  const kinds = Object.values(puzzle.gaps).map((gap) => gap.kinds);
+  return state.notes.filter((id) =>
+    kinds.some((some) => some === undefined || some.includes(notes?.[id]?.kind ?? '')),
+  );
+}
+
+type Notes<F extends Flags> = Record<string, { kind?: string; label: Text<F> }> | undefined;
+
+/** Which gaps have the right word in them. Where several ask for the same words, each word counts once. */
+export function rightGaps<F extends Flags>(puzzle: Gaps<F>, at: Filled): string[] {
+  const used = new Set<string>();
+  return Object.entries(puzzle.answer)
+    .filter(([gap, words]) => {
+      const word = at[gap];
+      const all = [words].flat();
+      if (word === undefined || !all.includes(word)) return false;
+      const alike = Object.values(puzzle.answer).filter((others) => [others].flat().join() === all.join());
+      if (alike.length > all.length || all.length === 1) return true;
+      const key = `${all.join()}/${word}`;
+      if (used.has(key)) return false;
+      used.add(key);
+      return true;
+    })
+    .map(([gap]) => gap);
+}
+
+/** How the gaps stand: whether all are filled, and how many are wrong or empty. */
+export function gapsNow<F extends Flags>(puzzle: Gaps<F>, at: Filled): { full: boolean; wrong: number } {
+  const all = Object.keys(puzzle.answer);
+  return {
+    full: all.every((gap) => at[gap] !== undefined),
+    wrong: all.length - rightGaps(puzzle, at).length,
+  };
+}
+
+/** Puts a word into a gap, or takes it out. A gap that is known to be right stays as it is. */
+export function fillGap(
+  at: Filled,
+  gap: string,
+  word: string | undefined,
+  locked: readonly string[],
+): Filled {
+  if (locked.includes(gap)) return at;
+  const { [gap]: _, ...others } = at;
+  return word === undefined ? others : { ...others, [gap]: word };
+}
+
+/** The gaps that are known to be right after this. So many more have to be right at the same time. */
+export function lockedNow<F extends Flags>(puzzle: Gaps<F>, at: Filled, locked: readonly string[]): string[] {
+  const right = rightGaps(puzzle, at);
+  const more = right.filter((gap) => !locked.includes(gap));
+  const enough = puzzle.locks !== undefined && more.length >= puzzle.locks;
+  return enough || right.length === Object.keys(puzzle.answer).length ? [...locked, ...more] : [...locked];
+}
+
+const tuneOf = <F extends Flags>(puzzle: Keys<F>, state: State<F>): string[] | undefined =>
+  typeof puzzle.answer === 'function' ? puzzle.answer(state) : puzzle.answer;
+
+/** How long a tune can get before it is over. */
+export const longest = <F extends Flags>(puzzle: Keys<F>, state: State<F>): number =>
+  Math.max(
+    0,
+    ...[tuneOf(puzzle, state) ?? [], ...Object.keys(puzzle.others ?? {}).map((one) => one.split(' '))].map(
+      ({ length }) => length,
+    ),
+  );
+
+/** What the player has found that does not solve it: another word, number or tune. */
+export function otherOf<F extends Flags>(puzzle: PuzzleDef<F>, at: Plain): Handler<F> | undefined {
+  const { others = {} } = puzzle;
+  if (typeof at === 'string')
+    return Object.entries('finds' in puzzle ? puzzle.finds : others).find(([words]) =>
+      sameWord(at, words),
+    )?.[1];
+  return Array.isArray(at) ? others[at.join(' ')] : undefined;
+}
+
+/** All that leads somewhere besides the answer, as it stands then. For whoever tries everything. */
+export function othersOf<F extends Flags>(puzzle: PuzzleDef<F>): Plain[] {
+  const all = Object.keys('finds' in puzzle ? puzzle.finds : (puzzle.others ?? {}));
+  if ('keys' in puzzle) return all.map((tune) => tune.split(' '));
+  if ('dials' in puzzle) return all.map((faces) => faces.split(' ').map(Number));
+  return all.map((words) => ways(words)[0] as string);
+}
+
+/** Whether it can be solved at all. Some are only there to look things up. */
+export const isSolvable = <F extends Flags>(puzzle: PuzzleDef<F>): boolean =>
+  !('finds' in puzzle) && !('keys' in puzzle && puzzle.answer === undefined);
 
 /** Whether a piece lies where it belongs, and the right way up. */
 export function liesRight<F extends Flags>(puzzle: PuzzleDef<F>, at: Plain, id: string): boolean {
@@ -103,6 +202,9 @@ export function isRight<F extends Flags>(puzzle: PuzzleDef<F>, at: Plain, state:
   if ('word' in puzzle) return typeof at === 'string' && sameWord(at, now(puzzle.word, state));
   if ('timing' in puzzle) return Number(at) >= (puzzle.timing.times ?? 1);
   if ('own' in puzzle) return puzzle.own.right(at, state);
+  if ('finds' in puzzle) return false;
+  if ('keys' in puzzle) return tuneOf(puzzle, state)?.join(' ') === (at as string[]).join(' ');
+  if ('gaps' in puzzle) return gapsNow(puzzle, at as Filled).wrong === 0;
   const there = piecesOf(puzzle, state);
   return Object.keys(puzzle.answer).every((id) => there.includes(id) && liesRight(puzzle, at, id));
 }
@@ -113,6 +215,9 @@ export function solutionOf<F extends Flags>(puzzle: PuzzleDef<F>, state: State<F
   if ('word' in puzzle) return ways(now(puzzle.word, state))[0];
   if ('timing' in puzzle) return puzzle.timing.times ?? 1;
   if ('own' in puzzle) return puzzle.own.answer;
+  if ('finds' in puzzle) return undefined;
+  if ('keys' in puzzle) return tuneOf(puzzle, state);
+  if ('gaps' in puzzle) return filled(puzzle, state);
   const there = piecesOf(puzzle, state);
   const wanted = Object.keys(puzzle.answer);
   if (!wanted.every((id) => there.includes(id))) return undefined;
@@ -133,9 +238,23 @@ export function solutionOf<F extends Flags>(puzzle: PuzzleDef<F>, state: State<F
   return lying;
 }
 
+/** All gaps with a right word in them. Undefined if one of the words has not been found yet. */
+function filled<F extends Flags>(puzzle: Gaps<F>, state: State<F>): Filled | undefined {
+  const known = puzzle.signs ? Object.keys(state.signs) : state.notes;
+  let at: Filled = {};
+  for (const [gap, words] of Object.entries(puzzle.answer)) {
+    const word = [words]
+      .flat()
+      .find((one) => known.includes(one) && rightGaps(puzzle, { ...at, [gap]: one }).includes(gap));
+    if (word === undefined) return undefined;
+    at = { ...at, [gap]: word };
+  }
+  return at;
+}
+
 /** Whether the player says when it is ready. Otherwise a puzzle opens as soon as it stands right. */
 export const isTried = <F extends Flags>(puzzle: PuzzleDef<F>): boolean =>
-  'word' in puzzle || 'timing' in puzzle || puzzle.tries !== undefined;
+  'word' in puzzle || 'finds' in puzzle || 'timing' in puzzle || puzzle.tries !== undefined;
 
 /** Lays a piece in a place. What was there before goes where this one came from. */
 export function layPiece(at: Lying, id: string, place: string | undefined, spare: readonly string[]): Lying {
@@ -159,6 +278,10 @@ export function puzzleFaults<F extends Flags>(
   for (const state of states)
     for (const [id, puzzle] of Object.entries(puzzles)) {
       if (isRight(puzzle, beginOf(puzzle), state)) faults.add(`${id} is solved from the beginning`);
+      if (isSolvable(puzzle) && !puzzle.solved) faults.add(`${id}: nothing happens when it is solved`);
+      if (isTried(puzzle) && !puzzle.wrong) faults.add(`${id}: nothing is said when it is wrong`);
+      if ('keys' in puzzle) for (const fault of tuneFaults(puzzle, state)) faults.add(`${id}: ${fault}`);
+      if ('gaps' in puzzle) for (const fault of gapFaults(puzzle, state)) faults.add(`${id}: ${fault}`);
       const answer = solutionOf(puzzle, state);
       const { places } = 'pieces' in puzzle ? puzzle : {};
       if (answer === undefined && places) {
@@ -188,6 +311,42 @@ export function puzzleFaults<F extends Flags>(
     }
   return [...faults];
 }
+
+/** A tune that begins like a shorter one can never be played to its end. */
+function tuneFaults<F extends Flags>(puzzle: Keys<F>, state: State<F>): string[] {
+  const own = tuneOf(puzzle, state);
+  const all = [...(own ? [own.join(' ')] : []), ...Object.keys(puzzle.others ?? {})];
+  return [
+    ...(all.length === 0 ? ['nothing can be played on it'] : []),
+    ...all.flatMap((tune) =>
+      tune.split(' ').flatMap((key) => (puzzle.keys[key] ? [] : [`there is no key ${key}`])),
+    ),
+    ...all.flatMap((tune, i) =>
+      all.flatMap((other, j) =>
+        i !== j && `${other} `.startsWith(`${tune} `) ? [`${other} begins like ${tune}`] : [],
+      ),
+    ),
+  ];
+}
+
+function gapFaults<F extends Flags>(puzzle: Gaps<F>, state: State<F>): string[] {
+  const { gaps, answer, story } = puzzle;
+  const names = story?.flatMap((text) =>
+    [...now(text, state).matchAll(GAP)].map(([, name]) => name as string),
+  );
+  const pictured = Object.keys(gaps).filter((gap) => gaps[gap]?.picture !== undefined);
+  return [
+    ...Object.keys(answer).flatMap((gap) => (gaps[gap] ? [] : [`there is no gap ${gap}`])),
+    ...Object.keys(gaps).flatMap((gap) => [
+      ...(answer[gap] === undefined ? [`nothing belongs into ${gap}`] : []),
+      ...(names?.includes(gap) || pictured.includes(gap) ? [] : [`${gap} is nowhere to be seen`]),
+    ]),
+    ...(names ?? []).flatMap((name) => (gaps[name] ? [] : [`there is no gap ${name}`])),
+  ];
+}
+
+/** A gap in the text of a story. */
+export const GAP = /\{(\w+)\}/g;
 
 /** Dials that turn others do not reach everything. Tries all ways of turning, up to a number that a game can have. */
 function canTurnTo<F extends Flags>(dials: DialDef<F>[], from: number[], to: number[]): boolean {
