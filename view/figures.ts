@@ -171,7 +171,9 @@ class Figure {
     // Two of a kind must not blink and breathe together.
     const shift = [...cast.id].reduce((sum, c) => (sum * 31 + c.charCodeAt(0)) % 997, 7);
     this.untilBlink += shift * 3;
-    this.loopPassed = shift;
+    // Somebody who sits is already sitting when the curtain goes up.
+    const resting = this.moveOf(this.loop);
+    this.loopPassed = shift + (resting && !resting.loop ? resting.ms : 0);
     this.untilIdle = this.untilNextIdle();
   }
 

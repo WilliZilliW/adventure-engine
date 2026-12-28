@@ -25,7 +25,7 @@ What a player of an older game can notice: a click on nothing is answered with a
 - New: `turn.had` tells whether something has ever been carried.
 - New: only eight things are in sight at a time, and the rest behind arrows. `pocket` in `Presentation` changes the number.
 - New: `words` in `Presentation` changes any word that the engine itself puts on the screen. `view/words.ts` has all of them.
-- New: whatever a game does not use is nowhere to be seen in it, and does not have to be written. In `Presentation` only `title` and `arts` are needed. Without `settings` the game offers those that it has use for: no volumes without sounds. The settings of a game with sounds are as before.
+- New: whatever a game does not use is nowhere to be seen in it, and does not have to be written. In `Presentation` only `title` is needed. Without `settings` the game offers those that it has use for: no volumes without sounds. The settings of a game with sounds are as before.
 - New: a game without a `journal` still has the hints and the goals behind the same button.
 - New: a save from an earlier version gets the flags and everything else that it lacks, with the values that a new game begins with. `migrate` is needed only for more than that.
 
@@ -125,6 +125,12 @@ What a player of an older game can notice: a click on nothing is answered with a
 
 ### For whoever makes the game
 
+- **To do in a game:** the engine has two new folders, `starter/` and `examples/`, that are not part of it. Add `"src/engine/starter"` and `"src/engine/examples"` to `exclude` in the `tsconfig.json` of the game.
+- New: whatever has no picture is drawn by the engine, from the areas, the names and the bodies in the game: places, figures, carried things. `arts` can be left out altogether, `paint` of an art can return nothing for a place that is not painted yet, and `bodies` tells how those are built who have no drawings. `running.drafts`, the panel behind F2 and the play-through tell what is still drawn so.
+- New: `tools/new-game.mjs` begins a game from `starter/`: a small story in two places that can be played at once, with tests, a plan to fill in and a CLAUDE.md.
+- New: `tools/publish.mjs` puts any game on GitHub Pages, and refuses what has not been pushed, words that must not be there, and paths of a computer.
+- New: `missingInBody` in `core/body.ts` tells which moves and drawings a body lacks.
+- Changed: a figure that is put on the screen in a move that stays, such as sitting, is already sitting. Before it sat down first.
 - New: F2 opens a panel while the game is being made. It goes anywhere, gives and takes things, changes facts, opens talks and puzzles, plays sounds and shows, draws everything that can be clicked and walked on, and pretends another language. A finished game has none of it: the build leaves it out.
 - New: `situations` in the rules are places in the story by name. `?begin=` and the name in the address begin from there, `situation` does the same in a test, and the panel copies the one that is on the screen as code.
 - New in `tools/browser.mjs`: `type`.

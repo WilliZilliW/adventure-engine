@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { BEASTS, BIRDS, beast, bird } from '../core/animals';
-import type { Body } from '../core/body';
+import { type Body, missingInBody, undrawn } from '../core/body';
 import { person } from '../core/person';
-import { layOut, missingIn, type Pose, type Puppet, poseAt, together } from '../core/puppet';
+import { layOut, type Pose, type Puppet, poseAt, together } from '../core/puppet';
 
 const BODIES: Record<string, Body> = {
   person: person(),
@@ -12,24 +12,10 @@ const BODIES: Record<string, Body> = {
   ...Object.fromEntries(Object.entries(BEASTS).map(([name, shape]) => [name, beast(shape)])),
   ...Object.fromEntries(Object.entries(BIRDS).map(([name, shape]) => [name, bird(shape)])),
 };
-/** A body whose drawings are only names, which is enough for finding out where everything is. */
-const named = ({ bones, sides, ...rest }: Body): Puppet => ({
-  ...rest,
-  parts: bones.map(({ box, shows, ...part }) => ({
-    ...part,
-    drawings: Object.fromEntries(shows.map((name) => [name, { source: name, joint: box.joint }])),
-  })),
-  ...(sides && {
-    sides: {
-      ...(sides.front && { front: named(sides.front) }),
-      ...(sides.back && { back: named(sides.back) }),
-    },
-  }),
-});
 const FEET = /foot$/;
 /** The corners of the soles: how far under the ground, and where they are along it. */
 function soles(body: Body, pose: Pose): { id: string; heel: number[]; ball: number[] }[] {
-  const puppet = named(body);
+  const puppet = undrawn(body);
   return layOut(puppet, pose)
     .filter(({ id }) => FEET.test(id))
     .map(({ id, x, y, turn }) => {
@@ -49,7 +35,7 @@ describe.each(Object.entries(BODIES))('%s', (_, body) => {
   const rest = moves.rest as Puppet['moves'][string];
 
   it('has everything that its moves and moods ask for', () => {
-    expect(missingIn(named(body))).toEqual([]);
+    expect(missingInBody(body)).toEqual([]);
   });
 
   it('goes round without a jump', () => {

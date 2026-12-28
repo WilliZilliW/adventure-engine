@@ -10,13 +10,22 @@ The goal is that somebody can name a book and a style, and Claude makes a good a
 - **Figures are puppets.** They are made of parts with joints, of whole drawings, or of both. They walk around things, go behind them, talk and show what they feel. A game without figures leaves them out.
 - **Everyone can play.** Hotspots are real buttons that work with a keyboard. Sounds are described in words, text can be made larger and waits as long as the player wants, and movement and sudden sounds can be softened.
 
+## Begin a game
+
+```bash
+node tools/new-game.mjs ../the-lost-loaf "The Lost Loaf"
+cd ../the-lost-loaf && npm install && npm run dev
+```
+
+That is a small game that can be played at once, and is written over bit by bit. [docs/from-a-book.md](docs/from-a-book.md) tells the way from a book to a finished game, step by step.
+
 ## Use it in a game
 
 The engine is source code, not a package. A game takes it in as a git submodule and builds it together with its own code. The game brings Phaser.
 
 ```bash
 git submodule add ../adventure-engine.git src/engine
-git -C src/engine checkout v0.2.0
+git -C src/engine checkout v0.4.0
 ```
 
 The smallest game there is:
@@ -25,7 +34,6 @@ The smallest game there is:
 import './engine/engine.css';
 import type { GameDef } from './engine/core/types';
 import { play } from './engine/play';
-import { plainLook } from './engine/view/picture';
 
 type Flags = { lit: boolean };
 
@@ -51,33 +59,39 @@ const game: GameDef<Flags> = {
   useAnything: (turn) => turn.say('Not with that.'),
 };
 
-const running = await play(
-  game,
-  {
-    title: 'My game',
-    arts: [
-      {
-        look: plainLook(),
-        load: async () => {},
-        paint: ({ flags }) => ({
-          key: String(flags.lit),
-          passes: {
-            picture: [
-              (ctx) => {
-                ctx.fillStyle = flags.lit ? '#ffe9a0' : '#333';
-                ctx.fillRect(200, 200, 160, 300);
-              },
-            ],
-          },
-        }),
-      },
-    ],
-  },
-  document.querySelector('#app') as HTMLElement,
-);
+const running = await play(game, { title: 'My game' }, document.querySelector('#app') as HTMLElement);
 
 // The browser tools look at the state of the game through this.
 Object.assign(window, { running });
+```
+
+The engine draws the lamp and the room itself, from the areas and the names, until the game has a picture of them. A picture of a place is painted on a canvas, and what is not painted yet is still drawn by the engine:
+
+```ts
+import { plainLook } from './engine/view/picture';
+
+const arts = [
+  {
+    look: plainLook(),
+    load: async () => {},
+    paint: ({ view, flags }) =>
+      view === 'room'
+        ? {
+            // Painted again when this changes.
+            key: `room ${flags.lit}`,
+            passes: {
+              picture: [
+                (ctx) => {
+                  ctx.fillStyle = flags.lit ? '#ffe9a0' : '#333';
+                  ctx.fillRect(200, 200, 160, 300);
+                },
+              ],
+            },
+          }
+        : undefined,
+  },
+];
+await play(game, { title: 'My game', arts }, document.querySelector('#app') as HTMLElement);
 ```
 
 That is all there is in it. A game takes from the engine what suits its story, and whatever it does not use is nowhere to be seen: no inventory, no journal, no settings for sounds that it does not have. [docs/features.md](docs/features.md) lists what there is to choose from, and the pages in `tests/room/` show every part in use.
@@ -213,6 +227,7 @@ node src/engine/tools/playthrough.mjs src/game/game.ts screenshots
 | `play.ts`             | Puts the two together and runs the game                                                         |
 | `tests/`              | Tests, the test room, the yard, the workshop, the world, the theatre, the attic and the harbour |
 | `tools/`              | Plays a game in Chrome with a real mouse, checks the engine in the test room and counts flashes |
+| `starter/`            | A small game to begin a new one from. Copied by `tools/new-game.mjs`                            |
 | `docs/game-design.md` | Design rules for any point-and-click adventure                                                  |
 
 A game can use these in its own tests:
@@ -220,7 +235,7 @@ A game can use these in its own tests:
 - `core/explore.ts` plays the game in every order.
 - `core/texts.ts` collects every text of the game, and tells what is missing from the table of a language.
 - `core/review.ts` reads the whole game by playing it: the puzzle chart, what is never used, dead ends, and texts that are missing, too long or said twice.
-- `core/puppet.ts` finds moves and moods that use parts or drawings that do not exist, with `missingIn`.
+- `core/puppet.ts` finds moves and moods that use parts or drawings that do not exist, with `missingIn`, and `core/body.ts` the same for a body, with `missingInBody`.
 - `view/targets.ts` finds hotspots that are too small, outside the picture or behind something, and parts of puzzles that are too small.
 - `core/puzzle.ts` finds puzzles that can not be solved, with `puzzleFaults`.
 - `core/notes.ts` finds notes, signs and conclusions that do not exist or lead nowhere, with `noteFaults`.
@@ -228,6 +243,7 @@ A game can use these in its own tests:
 - `tools/review.mjs` writes the review and the puzzle chart into a file.
 - `tools/playthrough.mjs` plays any game to its end on the screen, compares it with the rules and photographs every place.
 - `tools/browser.mjs` opens the game in Chrome, also in the middle, and clicks, reads and photographs it.
+- `tools/publish.mjs` builds a game, looks that nothing private is in it, and puts it on GitHub Pages.
 - `tools/film.mjs` counts how often a film of the game flashes. Needs `ffmpeg`.
 
 ## Work on it

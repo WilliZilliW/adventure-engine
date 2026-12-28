@@ -6,8 +6,8 @@
   "scripts": {
     "dev": "vite --port 5174 --open /tests/room/",
     "check": "tsc --noEmit && biome check . && npm test",
-    "check:browser": "node tools/checks.mjs",
-    "test": "vitest run --dir tests",
+    "check:browser": "node tools/checks.mjs && node tools/playthrough.mjs starter/src/game/game.ts screenshots/starter starter/index.html",
+    "test": "vitest run tests starter",
     "format": "biome check --write ."
   },
   "peerDependencies": {

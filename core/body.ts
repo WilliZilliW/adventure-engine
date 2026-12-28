@@ -1,4 +1,4 @@
-import type { Move, Pose, Puppet } from './puppet';
+import { type Move, missingIn, type Pose, type Puppet } from './puppet';
 
 /**
  * Bodies that can already move. A game draws the parts, or lets them be drawn plain until it has its own, and gets
@@ -247,3 +247,28 @@ export const over = (...poses: Pose[]): Pose => {
 
 /** A box with the joint in the middle. */
 export const box = (w: number, h: number): Bone['box'] => ({ w, h, joint: [w / 2, h / 2] });
+
+/** The same with drawings that are only names, for whoever wants to know where everything is and not what it looks like. */
+export function undrawn({ bones, sides, ...rest }: Body): Puppet<string> {
+  return {
+    ...rest,
+    parts: bones.map(({ box, shows, ...part }) => ({
+      ...part,
+      drawings: Object.fromEntries(shows.map((name) => [name, { source: name, joint: box.joint }])),
+    })),
+    ...(sides && {
+      sides: {
+        ...(sides.front && { front: undrawn(sides.front) }),
+        ...(sides.back && { back: undrawn(sides.back) }),
+      },
+    }),
+  };
+}
+
+/** For tests: what a body is asked for and does not have. `moves` are the names of those that the game uses. */
+export function missingInBody(body: Body, moves: string[] = []): string[] {
+  return [
+    ...missingIn(undrawn(body)),
+    ...moves.filter((move) => !body.moves[move]).map((move) => `no move ${move}`),
+  ];
+}

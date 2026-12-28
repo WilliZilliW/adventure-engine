@@ -1,7 +1,6 @@
 import '../../engine.css';
 import type { GameDef } from '../../core/types';
 import { play } from '../../play';
-import { plainLook } from '../../view/picture';
 
 /**
  * The smallest game there is: one place, one thing to click. Whatever it does not use must not be seen in it. The
@@ -31,30 +30,7 @@ const game: GameDef<Flags> = {
   useAnything: (turn) => turn.say('Not with that.'),
 };
 
-const running = await play(
-  game,
-  {
-    title: 'My game',
-    arts: [
-      {
-        look: plainLook(),
-        load: async () => {},
-        paint: ({ flags }) => ({
-          key: String(flags.lit),
-          passes: {
-            picture: [
-              (ctx) => {
-                ctx.fillStyle = flags.lit ? '#ffe9a0' : '#333';
-                ctx.fillRect(200, 200, 160, 300);
-              },
-            ],
-          },
-        }),
-      },
-    ],
-  },
-  document.querySelector('#app') as HTMLElement,
-);
+const running = await play(game, { title: 'My game' }, document.querySelector('#app') as HTMLElement);
 
 // The browser tools look at the state of the game through this.
 Object.assign(window, { running });

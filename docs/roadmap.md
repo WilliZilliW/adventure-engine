@@ -67,9 +67,9 @@ The first four are basic in every game, so they come first.
 ## 4. From a book to a game
 
 - [ ] A guide for Claude, step by step: rights to the book, reading, what is kept and what is changed, people and places, which features of the engine suit this story and which are left out, the puzzle chart, a plan that is shown before anything is built, texts, style, pictures, sound, testing, publishing
-- [ ] A starter that is copied to begin a new game, playable at once
+- [x] A starter that is copied to begin a new game, playable at once
 - [ ] A small finished game in `examples/`, made for this repository, which shows what a good one looks like
-- [ ] Grey pictures made from the description of the game by itself, so that every game can be played before it has any art, and a list of what is still grey
+- [x] Grey pictures made from the description of the game by itself, so that every game can be played before it has any art, and a list of what is still grey
 - [x] Skeletons and movements for the usual bodies: a person from the side, the front and the back, somebody in a long gown, an animal on four legs, a bird. A new person is then only drawings
 - [ ] Art tools for any style: sheets of parts out, a style over them, parts cut out again, and checks that a person looks the same in every picture
 - [x] A machine that plays any game through on the screen, from what `explore` finds

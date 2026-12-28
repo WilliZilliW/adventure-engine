@@ -7,7 +7,14 @@
   },
   "overrides": [
     {
-      "includes": ["docs/features.md", "docs/interface.md", "docs/puzzles.md", "docs/sources-to-check.md"],
+      "includes": [
+        "docs/art.md",
+        "docs/features.md",
+        "docs/from-a-book.md",
+        "docs/interface.md",
+        "docs/puzzles.md",
+        "docs/sources-to-check.md"
+      ],
       "formatter": { "enabled": false }
     }
   ],

@@ -14,7 +14,8 @@
     "verbatimModuleSyntax": true,
     "isolatedModules": true,
     "skipLibCheck": true,
-    "noEmit": true
+    "noEmit": true,
+    "rootDirs": [".", "starter/src/engine"]
   },
-  "include": ["*.ts", "core", "view", "tests"]
+  "include": ["*.ts", "core", "view", "tests", "starter/src", "starter/tests"]
 }

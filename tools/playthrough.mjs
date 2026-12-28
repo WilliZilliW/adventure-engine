@@ -6,10 +6,12 @@ import { openGame } from './browser.mjs';
 /**
  * Plays any game from beginning to end on the screen, with a mouse, along the shortest way that the rules know. After
  * everything it does it looks whether the screen stands where the rules do, whether everything can be reached and read,
- * and it takes a picture of every place.
+ * and it takes a picture of every place. At the end it tells what the engine had to draw itself, because the game has no
+ * picture of it yet.
  *
  *   node src/engine/tools/playthrough.mjs src/game/game.ts [folder for the pictures] [address of the page]
  *
+ * The address is a whole one, such as that of the published game, or the path of a page of this folder.
  * The module exports the game as `game`, or as whatever stands after a `#`. The end of the story is `over` of the game.
  * `BEGIN` is the name of a situation to begin from, `LIMIT` how many states are looked at to find the way, `SIZE` the size
  * of the window, `1024x576` for the smallest. `CHROME` and `SLOW` are as in `browser.mjs`.
@@ -34,7 +36,7 @@ const def = (await load(resolve(file)))[exported];
 if (!def) throw new Error(`${file} exports no ${exported}`);
 if (!def.over) throw new Error('Nobody knows where the story ends: the game needs `over`');
 
-const url = address ?? server.resolvedUrls.local[0];
+const url = new URL(address ?? '', server.resolvedUrls.local[0]).href;
 const game = await openGame(url, { width, height });
 /** What was not as it should be. */
 const faults = new Set();
@@ -288,6 +290,8 @@ try {
   faults.add(`It stopped at ${last}: ${error.message}`);
 }
 for (const problem of new Set(game.problems)) faults.add(problem);
+const drafts = await game.run('[...(running.drafts ?? [])].sort()').catch(() => []);
+if (drafts.length > 0) console.log(`Drawn by the engine, without a picture of its own: ${drafts.join(', ')}`);
 if (byItself.size > 0)
   console.log(`Not done with the mouse, but by asking the game: ${[...byItself].join(', ')}`);
 for (const fault of faults) console.log(`WRONG  ${fault}`);

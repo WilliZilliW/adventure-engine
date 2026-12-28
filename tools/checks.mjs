@@ -635,13 +635,34 @@ const bareChecks = {
     await game.shot(`${folder}/bare-settings.png`);
   },
 };
+const starterChecks = {
+  async 'what has no picture is drawn by the engine'(game) {
+    const drafts = () => game.run('[...running.drafts].sort()');
+    await game.until('running.drafts.has("figure baker")');
+    assert.deepEqual(await drafts(), ['figure baker', 'figure hero', 'place square']);
+    const shows = () => game.run('running.picture.current.key');
+    const before = await shows();
+    await game.tap('[data-id="horseshoe"]');
+    await game.until('running.state.items.includes("horseshoe") && !running.busy');
+    assert.notEqual(await shows(), before, 'the horseshoe is still over the door');
+    assert.ok((await drafts()).includes('thing horseshoe'));
+    assert.match(await game.run('document.querySelector(".item img").src'), /^data:image\/svg/);
+    await game.shot(`${folder}/starter.png`);
+    // Whoever makes the game sees what is still missing.
+    await game.press('F2');
+    assert.match(
+      await game.run('[...document.querySelectorAll(".maker details")].map((e) => e.textContent).join()'),
+      /Without a picture.*figure baker/,
+    );
+  },
+};
 
 const things = workshopChecks(folder);
 const places = worldChecks(folder);
 const stage = { ...theatreChecks(folder), ...handsChecks(folder) };
 const attic = atticChecks(folder);
 const harbour = harbourChecks(folder);
-Object.assign(checks, yardChecks, things, places, stage, attic, harbour, bareChecks);
+Object.assign(checks, yardChecks, things, places, stage, attic, harbour, bareChecks, starterChecks);
 
 const settings = (values) => ({ 'test-room.settings': values });
 /** The guard has been paid and the door can be opened. */
@@ -695,6 +716,7 @@ const pageOf = (name) => {
   if (name in attic) return new URL(`attic.html${atticPages[name] ?? ''}`, url).href;
   if (name in harbour) return new URL(`harbour.html${harbourPages[name] ?? ''}`, url).href;
   if (name in bareChecks) return new URL('bare.html', url).href;
+  if (name in starterChecks) return new URL('../../starter/index.html', url).href;
   return name in yardChecks ? new URL('yard.html', url).href : url;
 };
 

@@ -19,6 +19,8 @@ export interface Making<F extends Flags> {
   sound: (name: string) => void;
   cue: (name: string) => void;
   floor: () => Floor | undefined;
+  /** What the engine has drawn itself so far, because the game has no picture of it. */
+  drafts: () => ReadonlySet<string>;
   /** The part of the picture that is seen. */
   box: () => { x: number; y: number; w: number; h: number };
 }
@@ -72,7 +74,7 @@ export class Maker<F extends Flags> {
   private readonly drawing = svgEl('svg', { class: 'maker-drawing', preserveAspectRatio: 'none' });
   private readonly where = el('p');
   private readonly shows = new Set<string>();
-  private readonly shut = new Set(['Sounds', 'Shows']);
+  private readonly shut = new Set(['Sounds', 'Shows', 'Without a picture']);
 
   constructor(private readonly game: Making<F>) {
     document.head.append(el('style', {}, STYLE));
@@ -257,6 +259,7 @@ export class Maker<F extends Flags> {
             this.game.pretend(on);
           }),
         ),
+        part('Without a picture', ...[...this.game.drafts()].sort().map((name) => el('p', {}, name))),
         part('Sounds', ...sounds.map((name) => button(name, () => this.game.sound(name)))),
         part('Shows', ...cues.map((name) => button(name, () => this.game.cue(name)))),
       ].filter((one): one is Exclude<typeof one, false> => one !== false),

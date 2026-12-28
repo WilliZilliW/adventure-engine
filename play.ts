@@ -1,3 +1,4 @@
+import type { Body } from './core/body';
 import { hintEntries } from './core/hints';
 import { type KeyName, keyOf, meantBy } from './core/keys';
 import { canConclude, inNotebook, topicsFor } from './core/notes';
@@ -44,6 +45,7 @@ import { ContainerBox } from './view/container-box';
 import { Cursor } from './view/cursor';
 import { Curtain, type Passing } from './view/curtain';
 import { el } from './view/dom';
+import { type Drafts, filledIn, type WholeArt, type WholePresentation } from './view/draft';
 import { type Cast, type DrawnPuppet, type Figures, type Glide, speakingTime } from './view/figures';
 import { Fingers, turnPhone } from './view/fingers';
 import { HeroesBar } from './view/heroes-bar';
@@ -116,7 +118,8 @@ export interface Art<F extends Flags> {
   load: (state: Readonly<GameState<F>>, progress: (part: number) => void) => Promise<void>;
   /** Loads what will be needed later, once the player has begun. */
   ahead?: () => Promise<void>;
-  paint: (state: Readonly<GameState<F>>, changes?: Record<string, string | number>) => Picture;
+  /** A place that has no picture yet gives nothing, and the engine draws it from what can be clicked in it. */
+  paint: (state: Readonly<GameState<F>>, changes?: Record<string, string | number>) => Picture | undefined;
   /**
    * How the figures of the cast look here. Asked for every time that pictures have been loaded, so it has to give the
    * same object again if nothing has changed.
@@ -146,8 +149,13 @@ export interface Presentation<F extends Flags> {
   warnings?: string[];
   startLabel?: string;
   continueLabel?: string;
-  /** The first one is used unless the player has chosen another. */
-  arts: Art<F>[];
+  /**
+   * The first one is used unless the player has chosen another. Without any, the engine draws everything itself, so that
+   * a game can be played before it has pictures.
+   */
+  arts?: Art<F>[];
+  /** How those are built who have no drawings yet, by the names of the puppets. A person without this. */
+  bodies?: Record<string, Body>;
   /** Pictures of what can be carried. One that depends on the state shows what has happened to the thing. */
   icons?: Record<string, Icon<F>>;
   sounds?: Record<string, SoundFile>;
@@ -274,6 +282,8 @@ export interface Running<F extends Flags> {
   /** Shows every text in strange letters and longer than it is, to find what does not fit or has no translation. */
   pretend: (on: boolean) => Promise<void>;
   picture: PictureScene;
+  /** What has been on the screen without a picture of its own: `place hall`, `figure ann`, `thing key`. */
+  readonly drafts: ReadonlySet<string>;
 }
 
 export async function play<F extends Flags>(
@@ -286,7 +296,8 @@ export async function play<F extends Flags>(
   const settings = loadSettings(def.id, store, { stillCamera: calm });
   const canvas = el('div', { class: 'canvas' });
   const picture = await createPictureGame(canvas);
-  return new Player(def, show, parent, canvas, picture, store, settings);
+  const drafts: Drafts = new Set();
+  return new Player(def, filledIn(def, show, drafts), parent, canvas, picture, store, settings, drafts);
 }
 
 interface Way {
@@ -342,7 +353,7 @@ class Player<F extends Flags> implements Running<F> {
   private readonly lookButton: HTMLButtonElement;
   /** Only text: the whole list is behind the button of the journal. */
   private readonly goalLine = el('div', { class: 'goal', 'aria-live': 'polite', hidden: true });
-  private art: Art<F>;
+  private art: WholeArt<F>;
   private soundLoading?: Promise<void>;
   /** Whoever is speaking aloud. */
   private voice?: Voice;
@@ -388,12 +399,13 @@ class Player<F extends Flags> implements Running<F> {
 
   constructor(
     private readonly def: GameDef<F>,
-    private readonly show: Presentation<F>,
+    private readonly show: WholePresentation<F>,
     parent: HTMLElement,
     canvas: HTMLElement,
     readonly picture: PictureScene,
     private readonly store: SaveStore,
     private settings: Settings,
+    readonly drafts: Drafts,
   ) {
     this.shelf = new Shelf(def, store, show.saves?.slots ?? 0);
     this.tongue = new Tongue(show.words, show.languages);
@@ -678,6 +690,7 @@ class Player<F extends Flags> implements Running<F> {
           sound: (name) => this.sound.play(name),
           cue: (name) => this.perform(this.state, [{ type: 'cue', name }]),
           floor: () => this.picture.figures.floor,
+          drafts: () => this.drafts,
           box: () => this.picture.camera.box,
         });
         this.changed = () => maker.draw();
@@ -1105,7 +1118,7 @@ class Player<F extends Flags> implements Running<F> {
   }
 
   /** Gives the figures the drawings that have been loaded by now. */
-  private dress(art: Art<F>): void {
+  private dress(art: WholeArt<F>): void {
     const puppets = art.puppets?.();
     if (!puppets || puppets === this.puppets) return;
     this.puppets = puppets;
@@ -2159,7 +2172,7 @@ class Player<F extends Flags> implements Running<F> {
     });
   }
 
-  private savedArt(): Art<F> {
+  private savedArt(): WholeArt<F> {
     let saved: string | null = null;
     try {
       saved = this.store.getItem(`${this.def.id}.look`);
@@ -2170,7 +2183,7 @@ class Player<F extends Flags> implements Running<F> {
   }
 
   private async useArt(
-    art: Art<F>,
+    art: WholeArt<F>,
     state: GameState<F>,
     progress: (part: number) => void = () => {},
   ): Promise<void> {
@@ -2187,7 +2200,9 @@ class Player<F extends Flags> implements Running<F> {
   private async nextArt(): Promise<void> {
     if (this.working || this.show.arts.length < 2) return;
     this.stopWalking();
-    const next = this.show.arts[(this.show.arts.indexOf(this.art) + 1) % this.show.arts.length] as Art<F>;
+    const next = this.show.arts[
+      (this.show.arts.indexOf(this.art) + 1) % this.show.arts.length
+    ] as WholeArt<F>;
     this.setBusy(true);
     try {
       // The old look stays until the new one is here, so that a slow line never leaves the dark.
