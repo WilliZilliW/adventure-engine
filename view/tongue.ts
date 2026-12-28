@@ -136,6 +136,13 @@ export class Tongue {
     return this.pretended ? pretend(shown) : shown;
   };
 
+  /** A name in the form that a place in a sentence needs. Without it, as it is. */
+  readonly form = (name: string, form?: string): string => {
+    const found = this.texts[name];
+    const shown = (form && typeof found === 'object' && found[form]) || wordsOf(name, this.texts, this.id);
+    return this.pretended ? pretend(shown) : shown;
+  };
+
   /** Every form in which the player may write the name of a thing. */
   readonly forms = (name: string): string[] => formsOf(name, this.texts);
 
