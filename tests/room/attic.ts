@@ -96,7 +96,7 @@ export const puzzles: Record<string, PuzzleDef<AtticFlags>> = {
     },
     answer: { roof: 'a', moon: 'b', door: 'c', tree: 'd' },
     keeps: true,
-    ...more('It is a picture of this house.'),
+    ...more('It is a picture of this tower.'),
   },
   // Pipes that stay where they are and only turn.
   pipes: {

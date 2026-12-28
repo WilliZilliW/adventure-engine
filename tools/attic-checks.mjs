@@ -136,7 +136,7 @@ export const atticChecks = (folder) => ({
     await game.until(`${at('picture')}.door.in === 'c'`);
     await game.tap(piece('tree'));
     await game.tap(place('d'));
-    await says(game, 'It is a picture of this house.');
+    await says(game, 'It is a picture of this tower.');
   },
   async 'things are sorted into drawers, and pipes only turn'(game) {
     await opens(game, 'drawers');

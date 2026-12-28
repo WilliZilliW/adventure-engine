@@ -31,7 +31,7 @@ const game: GameDef<Flags> = {
   },
   hotspots: [
     spot('door', 'red door', { verbs: { look: () => {}, smell: () => {} }, does: 'Unlock' }),
-    spot('gate', 'garden door'),
+    spot('gate', 'yard door'),
     spot('coin', 'silver coin', { kind: 'take', also: 'money' }),
     spot('ann', 'old Ann', { person: true, also: 'woman|lady' }),
   ],
@@ -62,11 +62,11 @@ test.each([
   ['red', click('door')],
   ['talk to Ann', click('ann')],
   ['please talk to the old lady', click('ann')],
-  ['go to the garden', click('gate')],
+  ['go to the yard', click('gate')],
   ['take the coin', click('coin')],
   ['pick up the money', click('coin')],
   ['look at the red door', { action: { type: 'verb', verb: 'look', hotspot: 'door' } }],
-  ['examine garden door', click('gate')],
+  ['examine yard door', click('gate')],
   ['sniff the red door', { action: { type: 'verb', verb: 'smell', hotspot: 'door' } }],
   ['push Ann', { action: { type: 'verb', verb: 'push', hotspot: 'ann' } }],
   ['look at the cup', { action: { type: 'look', item: 'cup' } }],
@@ -89,7 +89,7 @@ test.each([
 });
 
 test('it asks which one is meant', () => {
-  expect(reads('open the door')).toEqual({ which: ['door key', 'red door', 'garden door'] });
+  expect(reads('open the door')).toEqual({ which: ['door key', 'red door', 'yard door'] });
 });
 
 test('the names and the words are those of the language of the player', () => {
