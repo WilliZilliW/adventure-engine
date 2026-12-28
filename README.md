@@ -243,6 +243,7 @@ A game can use these in its own tests:
 - `tools/review.mjs` writes the review and the puzzle chart into a file.
 - `tools/playthrough.mjs` plays any game to its end on the screen, compares it with the rules and photographs every place.
 - `tools/art.mjs` draws what is painted over for a game in any style, and cuts the paintings out again. [docs/art.md](docs/art.md) tells how.
+- `tools/sound.mjs` calculates sounds and music out of a plan, without recordings and licences. [docs/sound.md](docs/sound.md) tells how.
 - `tools/record.mjs` tells from the files of players who have tried a test version out where they got stuck and what they tried.
 - `tools/browser.mjs` opens the game in Chrome, also in the middle, and clicks, reads and photographs it.
 - `tools/publish.mjs` builds a game, looks that nothing private is in it, and puts it on GitHub Pages.

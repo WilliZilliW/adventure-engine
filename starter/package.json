@@ -14,6 +14,7 @@
     "review": "node src/engine/tools/review.mjs src/game/game.ts docs/chart.md",
     "playtest": "node src/engine/tools/playthrough.mjs src/game/game.ts screenshots",
     "art": "node src/engine/tools/art.mjs",
+    "sounds": "node src/engine/tools/sound.mjs",
     "played": "node src/engine/tools/record.mjs src/game/game.ts",
     "publish-pages": "node src/engine/tools/publish.mjs"
   },

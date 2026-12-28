@@ -265,7 +265,7 @@ For each figure: first one picture of it from all sides, then its parts or its p
 
 ## 11. Sound
 
-A place has a sound of its own, everything that is done makes one, and music comes where the story turns. What there is and how loud it is to be is in [sources-to-check.md](sources-to-check.md). Every sound that means something has words (A3). Try the game once with the sound off, and once with your eyes shut.
+A place has a sound of its own, everything that is done makes one, and music comes where the story turns. Where they come from, how `npm run sounds` calculates them, how a tune is written and how loud everything is to be is in [sound.md](sound.md). Nobody but a person can tell whether a sound is good, so the maker listens to all of them on the page `art/sounds.html`. Every sound that means something has words (A3). Try the game once with the sound off, and once with your eyes shut.
 
 ## 12. People play it
 
