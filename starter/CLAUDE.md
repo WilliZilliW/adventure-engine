@@ -41,6 +41,7 @@ If `src/engine` is empty: `git submodule update --init`. Do not run `npm install
 | `npm run check`         | Types, lint and tests. The tests play every order of actions                       |
 | `npm run review`        | Reads the whole game and writes the puzzle chart into `docs/chart.md`              |
 | `npm run playtest`      | Plays the game to its end with a real mouse and photographs every place            |
+| `npm run try -- …`      | Does single things and writes down what is said: `begin:mill click:dog shot:dog`   |
 | `npm run art -- …`      | `sources` draws what is painted over, `cut` cuts it out: `src/engine/docs/art.md`  |
 | `npm run sounds`        | Calculates the sounds and the music of `art/sounds.ts`: `src/engine/docs/sound.md` |
 | `npm run played -- …`   | Reads the files of people who have tried a test version: where they got stuck      |

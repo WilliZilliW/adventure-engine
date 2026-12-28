@@ -204,11 +204,14 @@ export function draftPlace<F extends Flags>(
     for (const { thing, label } of things) drawThing(ctx, thing as HotspotDef, label, w);
   };
   return {
-    key: `draft ${state.view} ${state.variant} ${things.map(({ thing, label }) => `${thing.id}=${label}`).join()}`,
+    key: `${DRAFT}${state.view} ${state.variant} ${things.map(({ thing, label }) => `${thing.id}=${label}`).join()}`,
     passes: { [pass]: [paint] },
     size: { w, h },
   };
 }
+
+/** The key of every picture that the engine has drawn itself begins so. */
+export const DRAFT = 'draft ';
 
 /**
  * The same presentation without holes. Whatever has a picture keeps it, and the rest is drawn here, and told in `drafts`
