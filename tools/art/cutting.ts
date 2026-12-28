@@ -22,6 +22,7 @@ import {
   thingsOf,
   W,
 } from './drawn';
+import { evened, type Stuffs, stuffsOf } from './even';
 import { oneHead } from './faces';
 import { fitted, inTwo, type Piece } from './heads';
 import { contact, everyFace, fourWays } from './looks';
@@ -206,6 +207,10 @@ export async function cutFilms({ made, cut, notes }: Out): Promise<void> {
       shot,
       piece,
     }));
+    // What is only seen from the front or from behind has its colour from there.
+    const stuffs: Stuffs = new Map(
+      [...all.first].reverse().flatMap(({ shot, piece }) => [...stuffsOf(puppet, shot, piece)]),
+    );
     const done = new Set<string>();
     if (films.length === 0) notes.push(`film-${look.name} is not painted yet`);
     const faces = await facesIn(key, puppet, all, notes);
@@ -221,8 +226,10 @@ export async function cutFilms({ made, cut, notes }: Out): Promise<void> {
       const onto = finished.getContext('2d') as Ctx;
       // The finished one stands on every sheet beside the others, and is needed once.
       const fresh = shotsOn(raw, drawn).filter(({ one }) => !done.has(keyOf(one.shot)));
-      const shots = fresh.map(({ one, box, canvas, piece, tall, covered }) => {
+      const shots = fresh.map(({ one, box, piece: found, tall, covered }) => {
         done.add(keyOf(one.shot));
+        const { canvas, apart } = evened(puppet, one.shot, found, stuffs);
+        const piece = { ...found, source: canvas };
         const where = `${name} ${[one.shot.name, one.shot.side].filter(Boolean).join(' ')}`;
         if (covered < 0.8)
           notes.push(
@@ -230,6 +237,12 @@ export async function cutFilms({ made, cut, notes }: Out): Promise<void> {
           );
         else if (Math.abs(tall - 1) > 0.06)
           notes.push(`${where}: ${Math.round(tall * 100)} % as high as the drawing`);
+        for (const { drawn, by, evened: done } of apart)
+          notes.push(
+            done
+              ? `${where}: what is drawn in ${drawn} was painted ${by} apart from the first painting. It is evened`
+              : `${where}: what is drawn in ${drawn} is something else in the painting, ${by} apart. Is it still there?`,
+          );
         positions.push({ name: keyOf(one.shot), shot: one.shot, piece });
         const two = faces && !one.shot.side && inTwo(puppet, one.shot, piece);
         if (!two) {

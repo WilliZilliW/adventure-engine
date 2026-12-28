@@ -207,7 +207,7 @@ export function inTwo(
     // It lies behind the rest, and reaches a little under it.
     head: {
       source: reaching(
-        share((part) => (part > 0.02 ? 1 : 0)),
+        share((part) => (part > 0.5 ? 1 : 0)),
         source,
         UNDER * puppet.tall * density,
       ),
