@@ -71,6 +71,7 @@ What a player of an older game can notice: a click on nothing is answered with a
 ### Sounds
 
 - New: `music` in `Presentation` tells what is played in each state. It is streamed, changes softly, goes on where it was or begins anew, and has a volume of its own.
+- New: `bar` of a sound with music tells where it may go over into another: it waits for the end of the bar. `along` goes on from the same place in the tune, for the same music on other instruments.
 - New: `voices` for lines. The mouth follows the voice, the text stays as long as it lasts, and everything else is quieter meanwhile. Whoever wants to can put away the text of what is heard.
 - New: `steps` tells what the feet sound like on each ground. `lands` of a puppet tells when a foot comes down.
 - New: `words` of a sound are shown whenever it is played, for those who do not hear it.
@@ -92,11 +93,31 @@ What a player of an older game can notice: a click on nothing is answered with a
 
 ### Puzzles
 
-- New: `puzzles` in the rules, and `turn.puzzle` opens one. There are five kinds. `dials` are turned: numbers of a lock, levers, switches, also such that turn others with them. A `word` is written. `pieces` are carried or dragged to their `places`, and turned. `timing` stops something at the right moment. An `own` puzzle has the rules and the drawing of the game, in `puzzles` of the `Presentation`.
+- New: `puzzles` in the rules, and `turn.puzzle` opens one. There are eight kinds. `dials` are turned: numbers of a lock, levers, switches, also such that turn others with them. A `word` is written. `pieces` are carried or dragged to their `places`, and turned. `timing` stops something at the right moment. `gaps`, `keys` and `finds` are told of below. An `own` puzzle has the rules and the drawing of the game, in `puzzles` of the `Presentation`.
 - New: a puzzle that is left stands as it was when the player comes back, also after a save. `turn.solved` tells whether it has been solved.
 - New: after three tries in vain or two minutes a button goes past a puzzle. `patience` changes the numbers, `pass` the words and `passed` what happens then.
 - New: everything in a puzzle can be done with clicks, a finger, the keyboard and a gamepad. A word can be put together from letters on the screen. Without a hurry, a thing that has to be stopped waits where it has to be stopped.
 - New: `puzzleFaults` in `core/puzzle.ts` finds puzzles that can not be solved or are solved from the start, and `puzzlesTooSmall` in `view/targets.ts` finds parts that are too small. `explore` solves and passes them.
+
+- New: `keys` for bells, pianos and rows of buttons. What has been played stands above them, the last tune can be heard again, and the number keys press them.
+- New: `finds` for registers and telephones: any number of words that lead somewhere, and none that solves it. `others` does the same for the other kinds.
+- New: every puzzle can open a conversation, and goes on when it is over.
+- Fixed: a word is understood in the language of the player and in that of the game.
+
+### What one knows
+
+- New: `notes`, for what the player finds out and does not carry. `turn.note`, `turn.knows` and `turn.forget`. With the first of them a notebook appears beside the other buttons, and N opens it. `notebook` in `Presentation` gives its title and headings.
+- New: people can be asked about notes with `ask` of a question, and shown carried things with `show`. `askAny` and `showAny` are the replies for the rest. Without them only what leads somewhere is offered.
+- New: `conclusions`. Something follows from two notes that are put on each other in the notebook, by clicks or by dragging.
+- New: puzzles with `gaps`: a story, or people without names, filled with words that have been found. `few` tells when no more than so many are wrong, `locks` confirms so many at a time.
+- New: `signs` of an unknown writing stand in any text as `<name>`. The player writes a guess below each of them, and a puzzle with gaps tells when they are right.
+- New: `duel` and `testimony` in `core/bouts.ts` write whole conversations: a quarrel that is won with what was learned from others, and a witness who lies.
+- New: `turn.mark` and `turn.rewind` go back to before a mistake. What was found out stays.
+- New: `levels` for how hard the game is, chosen before it begins.
+- New: `when` of a verb, for what only somebody who is along can do.
+- New: `textAt: 'column'` keeps the earlier lines of a conversation in sight, at the edge of the picture.
+- New: `noteFaults` in `core/notes.ts` finds what does not exist or leads nowhere, and `aside` of `explore` names facts that nothing depends on, so that it has less to go through.
+- Changed: an answer of a conversation is at least 44 pixels high also with a mouse. Before, that was so only with a finger.
 
 ### Writing what to do
 

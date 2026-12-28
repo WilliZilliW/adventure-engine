@@ -1,5 +1,5 @@
 import type { HintEntry } from '../core/hints';
-import { el, spoken } from './dom';
+import { el } from './dom';
 import type { Tongue } from './tongue';
 
 /** Something the player tries to do. */
@@ -38,7 +38,7 @@ export interface JournalContents {
 }
 
 /** What the player has done, what is still to do, and the hints in the margin. */
-export function journal(contents: JournalContents, { say, word }: Tongue): HTMLElement {
+export function journal(contents: JournalContents, { say, word, write }: Tongue): HTMLElement {
   const { page, written, goals, hints, hintsIntro, act, ask } = contents;
   const row = (text: string, done: boolean, ...inside: HTMLElement[]) =>
     el(
@@ -66,7 +66,7 @@ export function journal(contents: JournalContents, { say, word }: Tongue): HTMLE
       'div',
       { class: `hint${solved ? ' solved' : ''}`, 'data-id': id },
       el('h4', {}, say(title)),
-      ...shown.map((line) => el('p', {}, ...spoken(say(line)))),
+      ...shown.map((line) => el('p', {}, ...write(say(line)))),
       more &&
         el(
           'button',
@@ -82,7 +82,7 @@ export function journal(contents: JournalContents, { say, word }: Tongue): HTMLE
       { class: 'page', hidden: !written },
       el('h2', {}, say(page.title)),
       ...(goalList || []),
-      ...page.paragraphs.map((p) => el('p', {}, ...spoken(say(p)))),
+      ...page.paragraphs.map((p) => el('p', {}, ...write(say(p)))),
       act && el('button', { type: 'button', class: 'main', click: act }, say(page.action?.label ?? '')),
       page.footer && el('p', { class: 'help' }, say(page.footer)),
     ),
@@ -91,7 +91,7 @@ export function journal(contents: JournalContents, { say, word }: Tongue): HTMLE
       { class: 'margin', 'aria-label': contents.hintsTitle, hidden: !contents.hasHints && !page.margin },
       el('h3', {}, contents.hintsTitle),
       hintsIntro && el('p', { class: 'help' }, say(hintsIntro)),
-      ...(page.margin ?? []).map((line) => el('p', { class: 'note' }, ...spoken(say(line)))),
+      ...(page.margin ?? []).map((line) => el('p', { class: 'note' }, ...write(say(line)))),
       ...hints.map(hint),
     ),
   );

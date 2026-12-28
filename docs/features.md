@@ -48,6 +48,10 @@ Three groups, decided on 28 December 2026. Nobody has published such a division.
 | Somebody who follows, people with things of their own to do | Living towns, companions | |
 | A map | Many places far from each other | 3 of 3 |
 | Wide places with a camera | Streets, landscapes | |
+| A notebook of what is known, to ask people about and to draw conclusions from | Detective stories, secrets, gossip | |
+| Stories with gaps, signs of an unknown writing, tunes, registers, quarrels won with words, witnesses who lie | Mysteries, strange lands, courts. [puzzles.md](puzzles.md) tells which game is best known for each | |
+| Going back to before a mistake | Stories in which somebody learns by failing | |
+| How hard it is, chosen at the beginning | Long games | |
 | Small games inside the game, things to drag and turn, locks | Machines, riddles. Always with a way past | 5 of 5 |
 | Answers that wait only for a while, quick reactions, death | Thrillers. Always with a way past, and nothing is lost | 0 of 4 |
 | Voices, portraits, words over the head | A question of style and money | 11 of 15 have voices |
@@ -162,6 +166,9 @@ Everything in the first two groups is built. What is still missing is in the thi
 | Somebody mutters in the background | All | ✓ `mutter` in `does` | |
 | Text goes on by itself, or by a click, and a click just after that is not taken twice | A: 15 letters a second, and half a second without clicks | ✓ | |
 | Read again what was said | None of them | ✓ | |
+| Earlier lines stay in sight while one talks | None of them | ✓ `textAt: 'column'` | |
+| Asking about what one knows, showing what one carries | By script. AGS and Visionaire have no list of topics of their own | ✓ `ask` and `show` of a question | |
+| Quarrels won with what was learned, witnesses who lie | By script | ✓ `duel`, `testimony`: they write an ordinary conversation | |
 
 ## Scenes that play by themselves
 
@@ -188,13 +195,16 @@ Everything in the first two groups is built. What is still missing is in the thi
 | What happened before, when one comes back after a while | R | ✓ `recap`, after half a day | |
 | Rewards for finding things | V, T | ✓ `rewards` | |
 | Clocks | All. They stand still while the game does | ✓ `clocks` | |
+| What one has found out, apart from what one carries | By script | ✓ `notes`, `conclusions`, and a notebook | |
+| Back to before a mistake, with what was learned | By script, or by opening a save | ✓ `mark` and `rewind` | |
+| How hard it is | By script | ✓ `levels` | |
 
 ## Sound, words, comfort
 
 | What | How the others do it | Here | Plan |
 |---|---|---|---|
 | Background sounds that change softly | All | ✓ | |
-| Music that goes on, changes softly, and has a volume of its own | All | ✓ `music` | |
+| Music that goes on, changes softly, and has a volume of its own | All | ✓ `music`. It can wait for the end of a bar, and go on on other instruments | |
 | Volumes for speech | All | ✓ | |
 | Steps, with a sound for each ground | A, C | ✓ `steps` | |
 | Other languages: every word of the game and of the buttons | All: a table to translate, changed while playing | ✓ `languages`, changed while playing. Nobody who reads from right to left has looked at such a language yet | |
@@ -209,9 +219,13 @@ Everything in the first two groups is built. What is still missing is in the thi
 | Pieces to drag, turn and lay in place | C along a line, a curve or a hinge. The others by script | ✓ `pieces`, also by clicks and keys | |
 | Number locks, dials, levers | None ready, all made of buttons | ✓ `dials` | |
 | Writing a word or a name | A, C | ✓ `word`, also from letters on the screen | |
+| A story or names with gaps, filled with words that were found | By script | ✓ `gaps`. It can tell when few are wrong, or confirm some at a time | |
+| An unknown writing | By script | ✓ `signs`. The guess of the player stands below them | |
+| A tune, bells, a row of buttons | By script | ✓ `keys`. Seen as well as heard | |
+| A register, a telephone, a search | By script | ✓ `finds`, and `others` of the other kinds | |
 | Quick reactions | C | ✓ `timing`. Whoever wants no hurry gets none | |
 | A puzzle of the game's own | All by script | ✓ `own`: the game draws it, and the engine sees to the rest | |
-| A puzzle can be passed by | None of them | ✓ after three tries or two minutes | |
+| A puzzle can be passed by | None of them | ✓ after three tries or two minutes, and one with gaps after twelve or ten | |
 
 ## For whoever makes the game
 

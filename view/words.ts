@@ -37,6 +37,8 @@ export const WORDS = {
   journal: 'Journal',
   hints: 'Hints',
   journalAndHints: '{journal} and hints ({key})',
+  notes: 'What you know',
+  notesButton: '{notes} ({key})',
   settingsButton: 'Settings (Esc)',
   lookButton: 'Look: {look} ({key})',
   lookFailed: '{look}: could not be loaded',
@@ -46,11 +48,29 @@ export const WORDS = {
   /** After the first press of Escape. */
   skipAgain: 'Esc once more skips all this',
 
+  // In a conversation, besides the answers
+  askAbout: 'Ask about',
+  showThem: 'Show',
+
+  // What has been found out
+  newNote: 'You know now: {notes}',
+  /** Above the notes, when something can follow from two of them. */
+  putTogether: 'Choose two that belong together.',
+  andWhat: '{note}, and what else?',
+  nothingFollows: 'Nothing follows from these two.',
+  signs: 'Signs',
+  signsHelp: 'Write below a sign what you think it means.',
+  signGuessed: '{sign}, perhaps “{guess}”',
+  signKnown: '{sign}: {means}',
+  guessOf: 'What does it mean: {sign}',
+
   // Pages
   close: 'Close',
   settings: 'Settings',
   start: 'Start',
   goOnFromSave: 'Continue',
+  /** Above the levels, in a game that has some. */
+  levels: 'A new game',
   sureToStart: 'Really? The saved game will be lost.',
   loadingPart: 'Loading {part} %',
   loadingFailed: 'The pictures could not be loaded. Please reload the page.',
@@ -100,6 +120,17 @@ export const WORDS = {
   fits: 'It fits',
   turnIt: 'Turn it',
   writeIt: 'That is it',
+  lookUp: 'Look it up',
+  gap: 'Gap {number}',
+  gapIs: '{gap}: {word}',
+  emptyGap: 'empty',
+  takeOutWord: 'Take it out',
+  notYet: 'Something in it is not right yet.',
+  fewWrong: '{count|one=One of them is wrong.|other=No more than # of them are wrong.}',
+  noWords: 'You do not know anything yet that belongs here.',
+  played: 'Played: {keys}',
+  playAnew: 'Begin anew',
+  playAgain: 'Hear it again',
   now: 'Now',
   hits: '{count} of {all}',
 
@@ -168,6 +199,7 @@ export const WORDS = {
   keys: 'Keys',
   key_reveal: 'What can be touched',
   key_journal: 'Journal',
+  key_notes: 'What you know',
   key_look: 'Another look',
   key_settings: 'Settings',
   key_write: 'Write what to do',

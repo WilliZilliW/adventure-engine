@@ -1,4 +1,4 @@
-import { el, spoken } from './dom';
+import { el } from './dom';
 import type { Tongue } from './tongue';
 
 export interface PaperPages {
@@ -9,7 +9,11 @@ export interface PaperPages {
 }
 
 /** A letter, a book or a notice. One page is seen at a time, and it is turned with the buttons or the arrow keys. */
-export function paper({ title, kind, pages }: PaperPages, { word }: Tongue, close: () => void): HTMLElement {
+export function paper(
+  { title, kind, pages }: PaperPages,
+  { word, write }: Tongue,
+  close: () => void,
+): HTMLElement {
   let at = 0;
   const page = el('div', { class: 'page', 'aria-live': 'polite' });
   const number = el('span', { class: 'number' });
@@ -33,7 +37,7 @@ export function paper({ title, kind, pages }: PaperPages, { word }: Tongue, clos
     page.replaceChildren(
       ...(at === 0 && title ? [el('h2', {}, title)] : []),
       ...(picture ? [el('img', { src: picture, alt: shows })] : []),
-      ...text.split('\n').flatMap((p) => (p.trim() === '' ? [] : [el('p', {}, ...spoken(p))])),
+      ...text.split('\n').flatMap((p) => (p.trim() === '' ? [] : [el('p', {}, ...write(p))])),
     );
     page.scrollTop = 0;
     before.disabled = at === 0;

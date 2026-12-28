@@ -1,8 +1,29 @@
-import { type Lying, layPiece, liesRight, piecesOf, turnDial } from '../core/puzzle';
+import {
+  inSource,
+  isSolvable,
+  type Lying,
+  layPiece,
+  liesRight,
+  piecesOf,
+  turnDial,
+  wordsFor,
+} from '../core/puzzle';
 import { standOf } from '../core/rules';
-import type { DialDef, Flags, GameState, PieceDef, Plain, PuzzleDef, Text } from '../core/types';
-import { el, spoken } from './dom';
+import type {
+  DialDef,
+  Flags,
+  GameState,
+  NoteDef,
+  PieceDef,
+  Plain,
+  PuzzleDef,
+  PuzzleState,
+  Text,
+} from '../core/types';
+import { el } from './dom';
 import { dragFrom } from './drag';
+import { gapsBoard } from './gaps-board';
+import { keysBoard } from './keys-board';
 import type { Tongue } from './tongue';
 
 export interface BoardEvents {
@@ -20,6 +41,8 @@ export interface BoardEvents {
   point: (label: string | undefined) => void;
   /** Nothing has to be done in time. */
   noHurry: () => boolean;
+  /** The player uses keys now, and not the mouse. */
+  byKeyboard: () => boolean;
 }
 
 /** What a game needs to draw a puzzle that only it has. */
@@ -37,17 +60,39 @@ export interface OwnBoard {
 /** Draws a puzzle of its own once, and then shows how it stands each time that something has moved. */
 export type DrawPuzzle = (board: OwnBoard) => { root: HTMLElement; show: (at: Plain) => void };
 
-interface Drawn {
+export interface Drawn {
   root: HTMLElement;
   show: (at: Plain) => void;
+  /** What stands below the table, and not on it. */
+  below?: HTMLElement;
+  /** Does what the button with this number does, from 1. */
+  press?: (number: number) => void;
   /** Called in every frame, with the milliseconds since the one before. */
   step?: (ms: number) => void;
   /** Lets go of what is in the hand. False if there is nothing. */
   letGo?: () => boolean;
 }
 
+/** What the parts of a puzzle need that are drawn elsewhere. */
+export interface Kit<F extends Flags> {
+  events: BoardEvents;
+  tongue: Tongue;
+  say: (text: Text<F>) => string;
+  /** How it stands now. */
+  stand: () => PuzzleState;
+  state: () => Readonly<GameState<F>>;
+  /** Something that is known, or a sign: what it is called, ready for the page, and its picture. */
+  known: (id: string) => { label: string; kind: string; picture?: string };
+  /** The words that can be put into gaps now. */
+  offered: () => string[];
+  /** Tells something to those who can not see it. */
+  tell: (text: string) => void;
+}
+
 /** Tries in vain, and seconds, after which a way past a puzzle is offered. */
 const PATIENCE = { tries: 3, seconds: 120 };
+/** Whoever fills gaps thinks for longer, and finds out more on the way. */
+const PATIENCE_FOR_GAPS = { tries: 12, seconds: 600 };
 /** How long a letter that has been written wrong is seen to be so. */
 const SHAKES = 500;
 
@@ -66,12 +111,15 @@ export class PuzzleBoard<F extends Flags> {
   private place?: HTMLElement;
   /** Somebody who can not write needs a way past a word. */
   private noLetters = false;
+  /** What has been looked up in a register, by the names of the notes. */
+  private readonly lookedUp = new Set<string>();
 
   constructor(
     private readonly puzzles: Record<string, PuzzleDef<F>>,
     private readonly own: Record<string, DrawPuzzle>,
     private readonly events: BoardEvents,
     private readonly tongue: Tongue,
+    private readonly notes: Record<string, NoteDef<F>> = {},
   ) {
     this.root.addEventListener('focusin', ({ target }) => {
       this.place = target as HTMLElement;
@@ -85,6 +133,8 @@ export class PuzzleBoard<F extends Flags> {
   render(state: Readonly<GameState<F>>, byKeyboard: boolean, anew = false): void {
     this.state = state;
     const id = state.puzzle ?? undefined;
+    // Somebody is talking to the player. The puzzle waits.
+    this.root.toggleAttribute('inert', state.talk !== null);
     if (id !== this.open || anew) {
       this.drawn?.letGo?.();
       this.open = id;
@@ -99,7 +149,8 @@ export class PuzzleBoard<F extends Flags> {
     this.drawn?.show(standOf(state, id, this.puzzle).at);
     this.offerPass();
     // While something is said nothing here can be chosen, and the browser forgets what was.
-    if ((byKeyboard || 'word' in this.puzzle) && !this.root.contains(document.activeElement))
+    if (state.talk) return;
+    if ((byKeyboard || this.isWritten) && !this.root.contains(document.activeElement))
       this.place?.focus({ preventScroll: true });
   }
 
@@ -115,6 +166,12 @@ export class PuzzleBoard<F extends Flags> {
   withoutLetters(): void {
     this.noLetters = true;
     if (this.open !== undefined) this.offerPass();
+  }
+
+  /** A number on the keyboard. False if it means nothing here. */
+  press(number: number): boolean {
+    this.drawn?.press?.(number);
+    return this.drawn?.press !== undefined;
   }
 
   /** Lets go of a piece in the hand. False if there is none. */
@@ -144,6 +201,34 @@ export class PuzzleBoard<F extends Flags> {
     return this.puzzles[this.open as string] as PuzzleDef<F>;
   }
 
+  /** The player writes something in it. */
+  private get isWritten(): boolean {
+    return 'word' in this.puzzle || 'finds' in this.puzzle;
+  }
+
+  private get kit(): Kit<F> {
+    const { events, tongue, puzzle, notes } = this;
+    const id = this.open as string;
+    const state = () => this.state as Readonly<GameState<F>>;
+    const signs = 'gaps' in puzzle && puzzle.signs;
+    return {
+      events,
+      tongue,
+      state,
+      say: (text) => this.say(text),
+      stand: () => standOf(state(), id, puzzle),
+      known: (one) => {
+        if (signs) return { label: `<${one}>`, kind: '' };
+        const { label = one, picture, kind = '' } = notes[one] ?? {};
+        return { label: this.say(label), kind, picture: picture && events.icon(picture) };
+      },
+      offered: () => wordsFor(puzzle, notes, state()),
+      tell: (text) => {
+        this.told.textContent = tongue.plain(text);
+      },
+    };
+  }
+
   private say(text: Text<F>): string {
     return this.tongue.say(typeof text === 'function' ? text(this.state as GameState<F>) : text);
   }
@@ -151,7 +236,10 @@ export class PuzzleBoard<F extends Flags> {
   /** Whoever is stuck for long, or has tried often, can go on without it. */
   private offerPass(): void {
     const id = this.open as string;
-    const { tries, seconds } = { ...PATIENCE, ...this.puzzle.patience };
+    // Nobody has to get past something that is never solved.
+    if (!isSolvable(this.puzzle)) return;
+    const usual = 'gaps' in this.puzzle ? PATIENCE_FOR_GAPS : PATIENCE;
+    const { tries, seconds } = { ...usual, ...this.puzzle.patience };
     const tried = this.state?.puzzles[id]?.tried ?? 0;
     const now =
       tried >= tries || (this.spent[id] ?? 0) >= seconds || ('word' in this.puzzle && this.noLetters);
@@ -177,7 +265,8 @@ export class PuzzleBoard<F extends Flags> {
       pass === undefined ? word('passPuzzle') : this.say(pass),
     );
     // A word has a button of its own beside it, and one that has to be quick has it below it.
-    const ready = 'own' in puzzle || 'dials' in puzzle || 'pieces' in puzzle ? tries : undefined;
+    const ready =
+      'own' in puzzle || 'dials' in puzzle || 'pieces' in puzzle || 'gaps' in puzzle ? tries : undefined;
     const box = el(
       'div',
       {
@@ -186,8 +275,9 @@ export class PuzzleBoard<F extends Flags> {
         'aria-label': this.say(title),
       },
       el('h2', {}, this.say(title)),
-      text !== undefined && el('p', { class: 'text' }, ...spoken(this.say(text))),
+      text !== undefined && el('p', { class: 'text' }, ...tongue.write(this.say(text))),
       table,
+      this.drawn.below,
       el(
         'div',
         { class: 'below' },
@@ -204,7 +294,7 @@ export class PuzzleBoard<F extends Flags> {
     );
     this.root.replaceChildren(box);
     const first = box.querySelector<HTMLElement>('.table :is(button, input):not(:disabled)');
-    if (byKeyboard || 'word' in puzzle) first?.focus({ preventScroll: true });
+    if (byKeyboard || this.isWritten) first?.focus({ preventScroll: true });
     this.place = first ?? undefined;
   }
 
@@ -212,7 +302,9 @@ export class PuzzleBoard<F extends Flags> {
     const { puzzle } = this;
     if ('dials' in puzzle) return this.drawDials(puzzle.dials);
     if ('pieces' in puzzle) return this.drawPieces();
-    if ('word' in puzzle) return this.drawWord();
+    if ('word' in puzzle || 'finds' in puzzle) return this.drawWord();
+    if ('gaps' in puzzle) return gapsBoard(this.kit, puzzle);
+    if ('keys' in puzzle) return keysBoard(this.kit, puzzle);
     if ('timing' in puzzle) return this.drawTiming(puzzle.timing);
     const draw = this.own[id];
     if (!draw) throw new Error(`Nobody draws this puzzle: ${id}`);
@@ -502,7 +594,41 @@ export class PuzzleBoard<F extends Flags> {
   // A word
 
   private drawWord(): Drawn {
-    const { puzzle, events } = this;
+    const { puzzle, events, tongue } = this;
+    const id = this.open as string;
+    const finds = 'finds' in puzzle;
+    const label =
+      puzzle.tries === undefined ? tongue.word(finds ? 'lookUp' : 'writeIt') : this.say(puzzle.tries);
+    /** What can be looked up without writing it. */
+    const chips = el('div', { class: 'bank' });
+    const offer = () => {
+      const { notes = [] } = this.state ?? {};
+      const kinds = finds ? (puzzle.offers ?? []) : [];
+      const all = notes.filter((one) => kinds.includes(this.notes[one]?.kind ?? ''));
+      if (all.length === chips.childElementCount) return;
+      chips.replaceChildren(
+        ...all.map((one) => {
+          const name = this.notes[one]?.label ?? one;
+          const source = typeof name === 'function' ? name(this.state as GameState<F>) : name;
+          const key = `${id}:${one}`;
+          const chip = el(
+            'button',
+            {
+              type: 'button',
+              class: this.lookedUp.has(key) ? 'chip tried' : 'chip',
+              'data-word': one,
+              click: () => {
+                this.lookedUp.add(key);
+                chip.classList.add('tried');
+                events.ready(source);
+              },
+            },
+            ...tongue.write(tongue.say(source)),
+          );
+          return chip;
+        }),
+      );
+    };
     const input = el('input', {
       type: 'text',
       class: 'letters',
@@ -519,21 +645,23 @@ export class PuzzleBoard<F extends Flags> {
         class: 'writes',
         submit: (event: SubmitEvent) => {
           event.preventDefault();
-          if (input.value.trim() === '') input.focus();
-          else events.ready(input.value);
+          if (input.value.trim() === '') {
+            input.focus();
+            return;
+          }
+          events.ready(inSource(puzzle, input.value, tongue.say, this.state as GameState<F>));
+          // The next thing can be looked up at once.
+          if (finds) input.value = '';
         },
       },
       input,
-      el(
-        'button',
-        { type: 'submit', class: 'main ready' },
-        puzzle.tries === undefined ? this.tongue.word('writeIt') : this.say(puzzle.tries),
-      ),
+      el('button', { type: 'submit', class: 'main ready' }, label),
     );
     return {
-      root,
+      root: finds ? el('div', { class: 'finds' }, root, chips) : root,
       show: (at) => {
-        if (document.activeElement !== input || input.value === '') input.value = String(at ?? '');
+        if (finds) offer();
+        else if (document.activeElement !== input || input.value === '') input.value = String(at ?? '');
       },
     };
   }

@@ -28,7 +28,11 @@ export class Cursor {
   private name = '';
   private waiting?: string;
 
-  constructor(private readonly stage: HTMLElement) {
+  constructor(
+    private readonly stage: HTMLElement,
+    /** Turns a text into what is shown of it. */
+    private readonly write: (text: string) => (Node | string)[] = (text) => [text],
+  ) {
     this.set('idle');
     for (const type of ['pointermove', 'pointerdown'] as const)
       window.addEventListener(type, (event) => {
@@ -86,7 +90,7 @@ export class Cursor {
       this.shape.innerHTML = `<svg viewBox="0 0 32 32">${SHAPES[kind] ?? SHAPES.act}</svg>`;
     }
     this.shape.style.rotate = kind === 'go' ? `${TURNS[this.way] ?? 0}deg` : '';
-    this.label.textContent = label;
+    this.label.replaceChildren(...this.write(label));
     this.label.hidden = label === '';
   }
 

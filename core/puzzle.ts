@@ -50,6 +50,22 @@ export function sameWord(written: string, words: string): boolean {
   });
 }
 
+/**
+ * What the player has written, in the words in which the game was written. `say` gives a text in the language of the
+ * player. What is written in the language of the game is understood as well.
+ */
+export function inSource<F extends Flags>(
+  puzzle: PuzzleDef<F>,
+  written: string,
+  say: (text: string) => string,
+  state: State<F>,
+): string {
+  const asked = 'word' in puzzle ? [now(puzzle.word, state)] : [];
+  const all = [...asked, ...Object.keys(('finds' in puzzle ? puzzle.finds : puzzle.others) ?? {})];
+  const meant = all.find((words) => sameWord(written, say(words)));
+  return meant === undefined ? written : (ways(meant)[0] as string);
+}
+
 /** Turns one dial, and with it those that are joined to it. */
 export function turnDial<F extends Flags>(
   dials: DialDef<F>[],

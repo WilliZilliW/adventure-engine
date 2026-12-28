@@ -112,6 +112,8 @@ export const puzzles: Record<string, PuzzleDef<HarbourFlags>> = {
       },
       'mara|rowing boat': (t) => t.say('*Mara. Owes nothing.*'),
       gull: (t) => t.read('page'),
+      // Somebody talks to the player before the register is shut.
+      odd: (t) => t.talk('clerk'),
     },
     wrong: (t) => t.say('There is no such name in it.'),
   },
@@ -232,6 +234,15 @@ export const harbour: GameDef<HarbourFlags> = {
   talks: {
     quarrel,
     witness,
+    clerk: {
+      start: 'asks',
+      nodes: {
+        asks: {
+          lines: [{ text: 'Are you a relative?', speaker: 'The clerk' }],
+          options: [{ text: 'No.' }, { text: 'Not yet.' }],
+        },
+      },
+    },
     mara: {
       start: 'hub',
       nodes: {

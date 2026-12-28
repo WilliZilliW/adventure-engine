@@ -2,6 +2,8 @@ import { el } from './dom';
 
 export interface MenuChoice {
   label: string;
+  /** Nothing for the sensible thing. */
+  verb?: string;
   pick: () => void;
 }
 
@@ -29,12 +31,13 @@ export class VerbMenu {
     this.before = document.activeElement as HTMLElement | SVGElement | null;
     this.list.setAttribute('aria-label', label);
     this.list.replaceChildren(
-      ...choices.map(({ label, pick }) =>
+      ...choices.map(({ label, verb, pick }) =>
         el(
           'button',
           {
             type: 'button',
             role: 'menuitem',
+            'data-verb': verb ?? '',
             click: () => {
               this.close();
               pick();

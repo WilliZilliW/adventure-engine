@@ -2,6 +2,8 @@
 export const KEYS = {
   reveal: 'h',
   journal: 'j',
+  /** What has been found out, in a game that has notes or signs. */
+  notes: 'n',
   look: 'l',
   settings: 'o',
   /** The next thing in the picture, from left to right, and the one before. */

@@ -86,7 +86,9 @@ export function puzzlesTooSmall<F extends Flags>(puzzles: Record<string, PuzzleD
                 }),
               ),
             }
-          : {},
+          : 'keys' in puzzle
+            ? Object.fromEntries(Object.entries(puzzle.keys).filter(([, { x }]) => x !== undefined))
+            : {},
     );
     if (things.length > 0 && !size) return [`${id} needs a size`];
     const { w: width, h: height } = size ?? TABLE;

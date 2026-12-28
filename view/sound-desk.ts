@@ -9,6 +9,8 @@ export interface SoundFile {
   /** Which volume it follows. Music comes from the net while it plays, and is asked for with `music` of the game. */
   bus?: Bus;
   gain?: number;
+  /** Seconds from one place where this music may go over into another to the next, a bar or a phrase. At once without. */
+  bar?: number;
   /** What it sounds like. Shown to players who want that, every time that it begins. */
   words?: string;
 }

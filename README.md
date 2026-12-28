@@ -170,9 +170,26 @@ A puzzle lies on a table of its own over the picture. Most puzzles of an adventu
 | A word or a name to write                        | `word`                                                                         |
 | Pieces to lay in place, to sort or to turn       | `pieces`, `places` and `answer`                                                |
 | Something to stop at the right moment            | `timing`                                                                       |
+| Bells, keys, a row of buttons                    | `keys`, with a `sound` for each, and the tune as `answer`                      |
 | Something that only this game has                | `own`, and its drawing in `puzzles` in `Presentation`                          |
 | When the player may go past it, and what is said | `patience`, `pass` and `passed`                                                |
 | The player writes what to do                     | `typing` in `Presentation`. `also` for other names of places, things and verbs |
+
+### What one knows
+
+Words, facts and names can be found out as well as things. The test harbour, `tests/room/harbour.ts`, has a small example of each.
+
+| What                                                | How                                                                                          |
+| --------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| Something the player finds out                      | `notes` of the game, `turn.note` and `turn.knows`. A notebook appears with the first of them |
+| Asking people about it, showing what one carries    | `ask`, `askAny`, `show` and `showAny` of a question                                          |
+| Something follows from two notes                    | `conclusions`, and `noConclusion` for the rest                                               |
+| A story or names with gaps                          | A puzzle with `gaps`. `few` tells when few are wrong, `locks` confirms so many at a time     |
+| A writing that nobody explains                      | `signs`, and `<name>` in a text. `signs` of a puzzle with gaps to find out what they mean    |
+| A register, a telephone                             | A puzzle with `finds`. `others` of the other kinds for what leads elsewhere                  |
+| A quarrel won with words, a witness who lies        | `duel` and `testimony` in `core/bouts.ts`                                                    |
+| Failing, and trying again with what one has learned | `turn.mark` and `turn.rewind`                                                                |
+| How hard it is                                      | `levels` of the game. `start` and every condition can look at it                             |
 
 ### While a game is made
 
@@ -185,7 +202,7 @@ A puzzle lies on a table of its own over the picture. Most puzzles of an adventu
 | `core/`               | Rules, saves, settings, hints, walking and the joints of figures. No screen                     |
 | `view/`               | Picture, figures, hotspots, texts, cursor, panels and sound                                     |
 | `play.ts`             | Puts the two together and runs the game                                                         |
-| `tests/`              | Tests, the test room, the yard, the workshop, the world, the theatre and the attic              |
+| `tests/`              | Tests, the test room, the yard, the workshop, the world, the theatre, the attic and the harbour |
 | `tools/`              | Plays a game in Chrome with a real mouse, checks the engine in the test room and counts flashes |
 | `docs/game-design.md` | Design rules for any point-and-click adventure                                                  |
 
@@ -196,6 +213,7 @@ A game can use these in its own tests:
 - `core/puppet.ts` finds moves and moods that use parts or drawings that do not exist, with `missingIn`.
 - `view/targets.ts` finds hotspots that are too small, outside the picture or behind something, and parts of puzzles that are too small.
 - `core/puzzle.ts` finds puzzles that can not be solved, with `puzzleFaults`.
+- `core/notes.ts` finds notes, signs and conclusions that do not exist or lead nowhere, with `noteFaults`.
 - `core/rules.ts` makes the state of a named beginning, with `situation`.
 - `tools/browser.mjs` opens the game in Chrome, also in the middle, and clicks, reads and photographs it.
 - `tools/film.mjs` counts how often a film of the game flashes. Needs `ffmpeg`.
@@ -209,7 +227,7 @@ npm install
 npm run dev
 ```
 
-`npm run dev` opens the test room. The test yard, where somebody walks, is at `/tests/room/yard.html`, the test world, with large places and people who live in them, at `/tests/room/world.html`, the workshop, with everything that can be done with things, at `/tests/room/workshop.html`, the theatre, with talk, words and sounds, at `/tests/room/theatre.html`, and the attic, with puzzles, at `/tests/room/attic.html`. `npm run check` checks types, lint and tests. `npm run check:browser` checks the engine in the test room with a real mouse and keyboard, in Chrome without a window. Set `CHROME` if Chrome is somewhere else than in its usual place. On a computer without a graphics card `SLOW=4 AT_ONCE=4` gives the checks more time and runs four of them at once.
+`npm run dev` opens the test room. The test yard, where somebody walks, is at `/tests/room/yard.html`, the test world, with large places and people who live in them, at `/tests/room/world.html`, the workshop, with everything that can be done with things, at `/tests/room/workshop.html`, the theatre, with talk, words and sounds, at `/tests/room/theatre.html`, the attic, with puzzles, at `/tests/room/attic.html`, and the harbour, with what one knows, at `/tests/room/harbour.html`. `npm run check` checks types, lint and tests. `npm run check:browser` checks the engine in the test room with a real mouse and keyboard, in Chrome without a window. Set `CHROME` if Chrome is somewhere else than in its usual place. On a computer without a graphics card `SLOW=4 AT_ONCE=4` gives the checks more time and runs four of them at once.
 
 In a game that has the engine as a submodule, all of these except `npm install` work in `src/engine` as well. They use the packages of the game.
 

@@ -51,6 +51,7 @@ export const theatrePages = {
   'a game without words shows only pictures': '?text=none',
   'every text goes through the table of the language': '?pretend',
   'a game that can not be saved says so': '?full',
+  'music changes at a bar, and goes on on other instruments': '?bars',
 };
 
 export const theatreWindows = {
@@ -262,6 +263,33 @@ export const theatreChecks = (folder) => ({
     );
     await game.spot('ladder');
     await game.until('running.sound.music.decks.every(({ element }) => element.paused)');
+  },
+  async 'music changes at a bar, and goes on on other instruments'(game) {
+    await game.until('running.sound.music.heard?.name === "slow"');
+    await game.until('running.sound.music.decks[running.sound.music.at].element.currentTime > 0.1');
+    await game.run(`{ const { music } = running.sound; const { change } = music;
+      window.changes = [];
+      music.change = function () {
+        const old = this.decks[this.at].element;
+        const at = old.currentTime;
+        change.call(this);
+        const now = this.decks[this.at].element;
+        now.addEventListener('seeked', () => changes.push([at, now.currentTime - old.currentTime]), { once: true });
+      }; }`);
+    await game.spot('piper');
+    await game.until('running.sound.music.playing === "high"');
+    await game.until('window.changes.length === 1');
+    assert.equal(await game.run('running.sound.music.heard.name'), 'high');
+    const [[at, apart]] = await game.run('window.changes');
+    // Nobody hears a tenth of a second here, and a slow computer needs a little more.
+    const off = Math.min(at % 1.2, 1.2 - (at % 1.2));
+    assert.ok(off < 0.25, `It changed ${off} s beside the bar`);
+    assert.ok(Math.abs(apart) < 0.25, `The tunes are ${apart} s apart`);
+    // Somebody who changes their mind before the bar hears nothing of it.
+    await game.settle();
+    await game.run(`{ const { music } = running.sound; const slow = { name: 'slow', along: true };
+      const at = music.at; music.play(slow); music.play({ name: 'high', along: true }); window.same = at === music.at; }`);
+    assert.equal(await game.run('same && running.sound.music.heard.name'), 'high');
   },
   async 'steps are heard when the feet come down'(game) {
     await game.run(`window.steps = []; { const { sound } = running; const play = sound.play.bind(sound);

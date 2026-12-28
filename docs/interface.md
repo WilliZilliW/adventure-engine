@@ -91,11 +91,11 @@ Looked up on 28 December 2026: what players and testers praise and blame in game
 
 | What | Where | Here |
 |---|---|---|
-| How hard it is, chosen before the game begins | Return to Monkey Island 23, the Indiana Jones game of 2024 24 | ✗ `levels`: 3 |
+| How hard it is, chosen before the game begins | Return to Monkey Island 23, the Indiana Jones game of 2024 24 | ✓ `levels` |
 | A book of hints that knows where one is | Return to Monkey Island 23 | ✓ |
 | Everything that was said can be scrolled back, also in the middle of a talk | Return to Monkey Island 23 | ✓ |
-| Earlier lines stay in sight above the new ones, in a narrow column at the edge. Loved by those who read much | Disco Elysium 25 | ✗ another `textAt`: 3 |
-| What one has found out is a list to ask from | The Drifter, Old Skies, Broken Sword | ✗ `notes`: 3 |
+| Earlier lines stay in sight above the new ones, in a narrow column at the edge. Loved by those who read much | Disco Elysium 25 | ✓ `textAt: 'column'` |
+| What one has found out is a list to ask from | The Drifter, Old Skies, Broken Sword | ✓ `ask` and `show`, and a notebook |
 | Windows that can be moved, with words in them. "A mess", say players | The Rise of the Golden Idol 26 | One page at a time, and nothing to arrange |
 | Letters in the style of the time or of large pixels, hard to read | Hob's Barrow 27, Pentiment, which has plain ones as a choice 28 | ✓ plain letters are a setting |
 | Text too small, and the largest size still small | Disco Elysium 29 | ✓ up to twice as large |

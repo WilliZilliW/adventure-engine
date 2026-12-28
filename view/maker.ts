@@ -196,6 +196,8 @@ export class Maker<F extends Flags> {
         part(
           'Place',
           choice('view', views, state.view, (view) => change({ view })),
+          def.levels !== undefined &&
+            choice('level', Object.keys(def.levels), state.level ?? '', (level) => change({ level })),
           variants.length > 1 && choice('variant', variants, state.variant, (variant) => change({ variant })),
         ),
         part('Facts', ...Object.entries(state.flags).map(flag)),
@@ -207,6 +209,19 @@ export class Maker<F extends Flags> {
                 items: on ? [...state.items, item] : state.items.filter((one) => one !== item),
                 had: [...new Set([...state.had, item])],
               }),
+            ),
+          ),
+        ),
+        part(
+          'Known',
+          ...Object.keys(def.notes ?? {}).map((note) =>
+            check(note, state.notes.includes(note), (on) =>
+              change({ notes: on ? [...state.notes, note] : state.notes.filter((one) => one !== note) }),
+            ),
+          ),
+          ...Object.keys(def.signs ?? {}).map((sign) =>
+            check(`sign ${sign}`, state.signs[sign]?.known === true, (known) =>
+              change({ signs: { ...state.signs, [sign]: { ...state.signs[sign], known } } }),
             ),
           ),
         ),

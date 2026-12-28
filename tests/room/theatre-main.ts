@@ -59,7 +59,13 @@ const running = await play(
       ),
     },
     sounds: {
-      slow: { urls: [tune([0, 4, 7, 4].map(note), 0.6)], bus: 'music', words: 'slow music' },
+      slow: {
+        urls: [tune([0, 4, 7, 4].map(note), 0.6)],
+        bus: 'music',
+        words: 'slow music',
+        bar: query.has('bars') ? 1.2 : undefined,
+      },
+      high: { urls: [tune([12, 16, 19, 16].map(note), 0.6)], bus: 'music', bar: 1.2 },
       fast: { urls: [tune([12, 7, 9, 7, 12, 14, 16, 14].map(note), 0.2)], bus: 'music', words: 'fast music' },
       crowd: { urls: [tone(2, () => (Math.random() - 0.5) * 0.1)], bus: 'ambience' },
       thunder: { urls: [tone(1, (t) => (Math.random() - 0.5) * Math.exp(-t * 4))], words: 'thunder' },
@@ -68,7 +74,11 @@ const running = await play(
     },
     loops: ({ view }) => ({ crowd: view === 'stage' ? 0.5 : 0 }),
     music: ({ view, flags }) =>
-      view === 'loft' ? undefined : { name: flags.piping ? 'fast' : 'slow', seconds: 0.5, goesOn: true },
+      view === 'loft'
+        ? undefined
+        : query.has('bars')
+          ? { name: flags.piping ? 'high' : 'slow', seconds: 0.5, along: true }
+          : { name: flags.piping ? 'fast' : 'slow', seconds: 0.5, goesOn: true },
     voices: ({ text }) => (voices[text] ? [voices[text]] : undefined),
     steps: () => ['wood1', 'wood2'],
     cues: {

@@ -6,6 +6,7 @@ import { createServer } from 'vite';
 import { atticChecks, atticPages, atticWindows } from './attic-checks.mjs';
 import { openGame } from './browser.mjs';
 import { handsChecks, handsWindows } from './hands-checks.mjs';
+import { harbourChecks, harbourPages, harbourWindows } from './harbour-checks.mjs';
 import { theatreChecks, theatrePages, theatreWindows } from './theatre-checks.mjs';
 import { workshopChecks, workshopPages } from './workshop-checks.mjs';
 import { worldChecks, worldPages } from './world-checks.mjs';
@@ -639,7 +640,8 @@ const things = workshopChecks(folder);
 const places = worldChecks(folder);
 const stage = { ...theatreChecks(folder), ...handsChecks(folder) };
 const attic = atticChecks(folder);
-Object.assign(checks, yardChecks, things, places, stage, attic, bareChecks);
+const harbour = harbourChecks(folder);
+Object.assign(checks, yardChecks, things, places, stage, attic, harbour, bareChecks);
 
 const settings = (values) => ({ 'test-room.settings': values });
 /** The guard has been paid and the door can be opened. */
@@ -660,6 +662,7 @@ const paid = {
 };
 const windows = {
   ...atticWindows,
+  ...harbourWindows,
   ...theatreWindows,
   ...handsWindows,
   'text goes on without a click': { stored: paid },
@@ -690,6 +693,7 @@ const pageOf = (name) => {
   if (name in stage) return new URL(`theatre.html${theatrePages[name] ?? ''}`, url).href;
   if (name in places) return new URL(`world.html${worldPages[name] ?? ''}`, url).href;
   if (name in attic) return new URL(`attic.html${atticPages[name] ?? ''}`, url).href;
+  if (name in harbour) return new URL(`harbour.html${harbourPages[name] ?? ''}`, url).href;
   if (name in bareChecks) return new URL('bare.html', url).href;
   return name in yardChecks ? new URL('yard.html', url).href : url;
 };

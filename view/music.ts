@@ -7,6 +7,8 @@ export interface Music {
   seconds?: number;
   /** Goes on from where it was the last time instead of beginning anew. */
   goesOn?: boolean;
+  /** Goes on from where the one before it is, for the same tune on other instruments. Both have to be as long. */
+  along?: boolean;
   /** Plays only once, and then there is silence. */
   once?: boolean;
 }
@@ -15,6 +17,14 @@ interface Deck {
   element: HTMLAudioElement;
   gain: GainNode;
   now?: string;
+}
+
+/** Seconds until the next place in a tune where it may go over into another. */
+export function untilBar(at: number, bar: number | undefined): number {
+  if (bar === undefined || bar <= 0) return 0;
+  const left = bar - (at % bar);
+  // Just missed, or just there: both sound right.
+  return left < 0.05 || bar - left < 0.05 ? 0 : left;
 }
 
 /** A tenth of a second of silence. Safari lets a page play what has once been played in a click. */
@@ -44,12 +54,15 @@ export class MusicDesk {
   private readonly decks: Deck[];
   private at = 0;
   private wanted?: Music;
+  /** What is on the way out only from the next bar on is still this. */
+  private heard?: Music;
+  private waits?: number;
   private readonly places = new Map<string, number>();
 
   constructor(
     private readonly context: AudioContext,
     out: AudioNode,
-    private readonly files: (name: string) => { urls: string[]; gain?: number } | undefined,
+    private readonly files: (name: string) => { urls: string[]; gain?: number; bar?: number } | undefined,
   ) {
     this.decks = [0, 1].map(() => {
       const element = new Audio();
@@ -74,8 +87,19 @@ export class MusicDesk {
   }
 
   play(music: Music | undefined): void {
-    const before = this.wanted;
     this.wanted = music;
+    window.clearTimeout(this.waits);
+    const { element } = this.decks[this.at] as Deck;
+    const bar = this.heard && this.files(this.heard.name)?.bar;
+    const left = element.paused || music?.name === this.heard?.name ? 0 : untilBar(element.currentTime, bar);
+    if (left > 0) this.waits = window.setTimeout(() => this.change(), left * 1000);
+    else this.change();
+  }
+
+  /** What is wanted takes the place of what is heard. */
+  private change(): void {
+    const [music, before] = [this.wanted, this.heard];
+    this.heard = music;
     const { seconds = 2 } = music ?? before ?? {};
     const old = this.decks[this.at] as Deck;
     if (music && music.name === before?.name) {
@@ -102,15 +126,21 @@ export class MusicDesk {
       music,
       file.urls.filter((url) => !unplayable(url, deck.element)),
       before ? seconds : 0.4,
+      music.along && before ? old.element : undefined,
     );
   }
 
   /** Nobody is looking at the page. */
   pause(): void {
+    window.clearTimeout(this.waits);
     for (const { element } of this.decks) element.pause();
   }
 
   resume(): void {
+    if (this.wanted?.name !== this.heard?.name) {
+      this.change();
+      return;
+    }
     const deck = this.decks[this.at] as Deck;
     if (this.wanted && deck.now === this.wanted.name && !deck.element.ended)
       deck.element.play().catch(() => {});
@@ -120,7 +150,14 @@ export class MusicDesk {
     return gain * (this.files(name)?.gain ?? 1);
   }
 
-  private begin(deck: Deck, music: Music, [url, ...others]: string[], seconds: number): void {
+  /** `beside` is what plays the same tune now, on other instruments. */
+  private begin(
+    deck: Deck,
+    music: Music,
+    [url, ...others]: string[],
+    seconds: number,
+    beside?: HTMLAudioElement,
+  ): void {
     if (url === undefined) {
       console.warn(`The music can not be played: ${music.name}`);
       return;
@@ -128,9 +165,9 @@ export class MusicDesk {
     const { element } = deck;
     const still = () => deck.now === music.name && this.wanted?.name === music.name;
     element.src = url;
-    const from = music.goesOn ? this.places.get(music.name) : undefined;
-    if (from)
-      element.addEventListener('loadedmetadata', () => (element.currentTime = from % element.duration), {
+    const from = () => beside?.currentTime ?? (music.goesOn ? this.places.get(music.name) : undefined) ?? 0;
+    if (from() > 0)
+      element.addEventListener('loadedmetadata', () => (element.currentTime = from() % element.duration), {
         once: true,
       });
     element
@@ -139,7 +176,7 @@ export class MusicDesk {
       .catch((error: DOMException) => {
         // Another piece has come in between, or the page is hidden.
         if (!still() || error.name === 'AbortError') return;
-        this.begin(deck, music, others, seconds);
+        this.begin(deck, music, others, seconds, beside);
       });
   }
 

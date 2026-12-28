@@ -2,8 +2,19 @@ import { expect, test } from 'vitest';
 import { duel } from '../core/bouts';
 import { explore } from '../core/explore';
 import { canConclude, noteFaults, splitSigns, topicsFor } from '../core/notes';
-import { gapsIn } from '../core/phrase';
-import { type Filled, fillGap, gapsNow, lockedNow, puzzleFaults, rightGaps, wordsFor } from '../core/puzzle';
+import { gapsIn, pretend } from '../core/phrase';
+import {
+  type Filled,
+  fillGap,
+  gapsNow,
+  inSource,
+  isTried,
+  lockedNow,
+  puzzleFaults,
+  rightGaps,
+  solutionOf,
+  wordsFor,
+} from '../core/puzzle';
 import { newGame, perform, possibleActions, talkOptions, triedTopics, verbsFor } from '../core/rules';
 import { sealed, unsealed } from '../core/save';
 import { textsOf } from '../core/texts';
@@ -396,4 +407,50 @@ test('all texts of it reach the tables of other languages', () => {
   ])
     expect(texts).toContain(text);
   expect(gapsIn({ '{who} took {what}.': '{who} vei.' }, ['{who} took {what}.'])).toEqual([]);
+});
+
+test('what somebody writes in another language finds the same thing', () => {
+  const state = newGame(harbour).state;
+  const { register } = puzzles;
+  if (!register) throw new Error('register');
+  const finnish: Record<string, string> = {
+    'the pilot|pilot|a pilot': 'luotsi|luotsin',
+    'mara|rowing boat': 'Maaru|soutuvene',
+  };
+  const say = (text: string) => finnish[text] ?? text;
+  expect(inSource(register, ' Luotsin ', say, state)).toBe('the pilot');
+  expect(inSource(register, 'maaru', say, state)).toBe('mara');
+  // The words of the source are understood too.
+  const asked = inSource(register, 'pilot', say, state);
+  expect(said({ ...state, puzzle: 'register' }, { type: 'try', at: asked })).toEqual([
+    '*Pilot. Signed for one lamp.*',
+  ]);
+  expect(inSource(register, 'spoon', say, state)).toBe('spoon');
+});
+
+test('a conclusion can only be drawn from notes that stand in the notebook', () => {
+  const { notes = {}, conclusions = [] } = harbour;
+  const hidden = { ...harbour, notes: { ...notes, wet: { label: 'wet boots', quiet: true } }, conclusions };
+  expect(noteFaults(hidden)).toEqual(['wet is not in the notebook']);
+});
+
+test('strange letters leave the names of signs and gaps alone', () => {
+  expect(pretend('It says <sea>, and {who} saw it.')).toMatch(/<sea>.*\{who\}/);
+  expect(pretend('It says <sea>.')).not.toContain('says');
+});
+
+test('whoever makes the game can solve every puzzle from the panel, once it can be solved', () => {
+  const known = { ...newGame(harbour).state, notes: Object.keys(harbour.notes ?? {}) };
+  known.signs = Object.fromEntries(Object.keys(harbour.signs ?? {}).map((id) => [id, {}]));
+  for (const [id, puzzle] of Object.entries(puzzles)) {
+    const state = { ...known, puzzle: id };
+    const at = solutionOf(puzzle, state);
+    if (id === 'register') {
+      expect(at).toBeUndefined();
+      continue;
+    }
+    if (at === undefined) throw new Error(id);
+    const { state: then } = perform(harbour, state, { type: isTried(puzzle) ? 'try' : 'arrange', at });
+    expect(then.puzzles[id]?.done, id).toBe(true);
+  }
 });

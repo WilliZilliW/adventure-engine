@@ -1,6 +1,6 @@
 import { emphasis } from '../core/emphasis';
 
-type Child = Node | string | undefined | false | 0;
+export type Child = Node | string | undefined | false | 0;
 
 /** A small helper for building elements. */
 export function el<K extends keyof HTMLElementTagNameMap>(

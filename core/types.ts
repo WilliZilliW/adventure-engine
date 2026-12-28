@@ -353,7 +353,10 @@ export interface NoteDef<F extends Flags = Flags> {
   picture?: string;
   /** What it belongs to: `people`, `places`. Notes stand together by this, and gaps ask for it. */
   kind?: string;
-  /** It is not offered to people who have nothing to say about it. For words that only fill gaps. */
+  /**
+   * It is not offered to people who have nothing to say about it, nobody is told of it, and without a `text` it is not
+   * in the notebook. For words that only fill gaps.
+   */
   quiet?: boolean;
 }
 
@@ -598,6 +601,8 @@ export interface GameDef<F extends Flags = Flags> {
   levels?: Record<string, { title: Text<F>; text?: Text<F> }>;
   /** What happens when a new game begins. */
   opening?: Handler<F>;
+  /** Whether the story has come to its end. For the tools that try the game, read it and draw its chart. */
+  over?: (state: Readonly<GameState<F>>) => boolean;
   /**
    * Places in the story by name, for whoever makes the game: the beginning of a chapter, or what is hard to get to. Told
    * is only what is different from a new game. Used in tests, with `situation`, and in the panel for makers.

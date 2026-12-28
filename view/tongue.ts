@@ -1,4 +1,6 @@
+import { splitSigns } from '../core/notes';
 import { phrase, pretend, type Texts, type Value, wordsOf } from '../core/phrase';
+import { el, spoken } from './dom';
 import { WORDS, type Words } from './words';
 
 /** A language in which the game can be played. */
@@ -11,6 +13,17 @@ export interface Language {
   words?: Partial<Words>;
   /** The table of the texts of the game, or where to get it. The language in which the game is written has none. */
   texts?: Texts | (() => Promise<Texts>);
+}
+
+/** A sign as the player knows it now. */
+export interface Sign {
+  /** The address of its picture. */
+  picture: string;
+  /** What it looks like, and what it means as far as that is known. For those who can not see it. */
+  label: string;
+  /** What stands below it: the guess of the player, or what it means. */
+  below: string;
+  known: boolean;
 }
 
 /** The languages that are written from right to left. */
@@ -36,6 +49,8 @@ export class Tongue {
   id = 'en';
   /** Everything in strange letters and longer than it is, to find what does not fit or can not be translated. */
   pretended = false;
+  /** The signs of the game, by their names. Only in a game that has some. */
+  sign?: (id: string) => Sign | undefined;
   private words: Words;
   private texts: Texts = {};
   private readonly tables = new Map<string, Texts>();
@@ -81,7 +96,39 @@ export class Tongue {
     return this.pretended ? pretend(shown) : shown;
   };
 
+  /** What `say` or `word` has given, ready for the page: *this* with more weight, and signs as pictures. */
+  readonly write = (text: string): (Node | string)[] => {
+    const { sign } = this;
+    if (!sign || !text.includes('<')) return spoken(text);
+    return spoken(text).flatMap((piece) => {
+      const inside = splitSigns(
+        typeof piece === 'string' ? piece : (piece.textContent ?? ''),
+        (id) => !!sign(id),
+      )
+        .map((part, i) => (i % 2 ? drawn(sign(part) as Sign, part) : part))
+        .filter((part) => part !== '');
+      return typeof piece === 'string' ? inside : [el('em', {}, ...inside)];
+    });
+  };
+
+  /** The same for a place that can hold only letters. */
+  readonly plain = (text: string): string => {
+    const { sign } = this;
+    if (!sign || !text.includes('<')) return text;
+    return splitSigns(text, (id) => !!sign(id))
+      .map((part, i) => (i % 2 ? `[${sign(part)?.label}]` : part))
+      .join('');
+  };
+
   /** Words of the engine, with names out of the game or numbers in their places. */
   readonly word = (name: keyof Words, values: Record<string, Value> = {}): string =>
     this.say(phrase(this.words[name], values));
 }
+
+const drawn = ({ picture, label, below, known }: Sign, id: string): HTMLElement =>
+  el(
+    'span',
+    { class: known ? 'sign known' : 'sign', role: 'img', 'aria-label': label, 'data-sign': id },
+    el('img', { src: picture, alt: '', draggable: 'false' }),
+    below !== '' && el('small', {}, below),
+  );

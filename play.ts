@@ -1,5 +1,7 @@
 import { hintEntries } from './core/hints';
 import { type KeyName, keyOf, meantBy } from './core/keys';
+import { canConclude, inNotebook, topicsFor } from './core/notes';
+import { otherOf } from './core/puzzle';
 import {
   canCombine,
   heroesFor,
@@ -15,6 +17,7 @@ import {
   situation,
   talkOptions,
   triedOptions,
+  triedTopics,
   verbsFor,
 } from './core/rules';
 import type { SaveStore } from './core/save';
@@ -29,17 +32,18 @@ import type {
   GameState,
   HotspotDef,
   Line,
+  Plain,
   RegionDef,
   Text,
 } from './core/types';
 import { alongAll, type Floor, nearest, onFloor, type Spot, within } from './core/walk';
 import type { Camera, Shot } from './view/camera';
-import { Captions, readingTime, SAME_CLICK, type Shown, type TextPlace } from './view/captions';
+import { Captions, readingTime, SAME_CLICK, type Shown, type TextPlace, type Topics } from './view/captions';
 import { Clocks } from './view/clocks';
 import { ContainerBox } from './view/container-box';
 import { Cursor } from './view/cursor';
 import { Curtain, type Passing } from './view/curtain';
-import { el, spoken } from './view/dom';
+import { el } from './view/dom';
 import { type Cast, type DrawnPuppet, type Figures, type Glide, speakingTime } from './view/figures';
 import { Fingers, turnPhone } from './view/fingers';
 import { HeroesBar } from './view/heroes-bar';
@@ -47,6 +51,7 @@ import { boundsOf, HotspotLayer, type PointedAt } from './view/hotspots';
 import { type CarriedItem, carriedItems, type Icon, InventoryBar } from './view/inventory-bar';
 import { type Goal, type JournalPage, journal } from './view/journal';
 import type { Music } from './view/music';
+import { Notebook, type NoteCard, type SignCard } from './view/notebook';
 import { Notices } from './view/notices';
 import { Overhead } from './view/overhead';
 import { namesOf, type PadPress, Pads } from './view/pad';
@@ -60,7 +65,7 @@ import { Shelf } from './view/shelf';
 import { SoundDesk, type SoundFile, type Voice } from './view/sound-desk';
 import { fitStage } from './view/stage-size';
 import { type Direction, nudge, ownArrows, stepOn, stepTo } from './view/steer';
-import { type Language, Tongue } from './view/tongue';
+import { type Language, type Sign, Tongue } from './view/tongue';
 import { VerbBar } from './view/verb-bar';
 import { type MenuChoice, VerbMenu } from './view/verb-menu';
 import type { Words } from './view/words';
@@ -176,6 +181,12 @@ export interface Presentation<F extends Flags> {
    */
   goals?: (state: Readonly<GameState<F>>) => Goal[];
   goalsTitle?: string;
+  /**
+   * How the notebook looks, in a game with `notes` or `signs`. `kinds` has the headings above the kinds of notes, in the
+   * order in which they come. With `tells: false` the player is not told when something new stands in it: the button
+   * only shows it.
+   */
+  notebook?: { title?: string; kinds?: Record<string, string>; tells?: boolean };
   /**
    * The figure that the player moves. It also says the lines that have no speaker. In a game with several `heroes` it is
    * the figure with the name of the one who the player is.
@@ -298,7 +309,7 @@ class Player<F extends Flags> implements Running<F> {
   private readonly stage = el('div', { class: 'stage' });
   private readonly hud = el('div', { class: 'hud', hidden: true });
   private readonly shield = el('div', { class: 'shield', hidden: true });
-  private readonly captions = new Captions();
+  private readonly captions = new Captions((text) => this.tongue.write(text));
   private readonly cursor: Cursor;
   private readonly tongue: Tongue;
   private readonly notices = new Notices();
@@ -367,6 +378,12 @@ class Player<F extends Flags> implements Running<F> {
   /** The moment before which the last line stays. */
   private stays = 0;
   private started = false;
+  /** The notes that the player has been told of, and those in the notebook that nobody has looked at yet. */
+  private toldOf = new Set<string>();
+  private readonly fresh = new Set<string>();
+  private notesButton?: HTMLButtonElement;
+  /** How hard the next game is to be. */
+  private level?: string;
   private readonly said: Line[] = [];
 
   constructor(
@@ -388,9 +405,10 @@ class Player<F extends Flags> implements Running<F> {
     this.state = newGame(def).state;
     this.shown = this.state;
 
-    this.cursor = new Cursor(this.stage);
+    if (def.signs) this.tongue.sign = (id) => this.signOf(id);
+    this.cursor = new Cursor(this.stage, (text) => this.tongue.write(text));
     this.panels = new Panels(
-      () => [this.hotspots.root as unknown as HTMLElement, this.hud],
+      () => [this.hotspots.root as unknown as HTMLElement, this.hud, this.captions.root],
       () => word('close'),
     );
     this.hotspots = new HotspotLayer({
@@ -400,7 +418,7 @@ class Player<F extends Flags> implements Running<F> {
       drive: (x, y) => this.drive(x, y),
       figure: (id) => this.picture.figures.placeOf(id),
       point: (spot) => this.pointAt(spot),
-      say,
+      say: (text) => this.tongue.plain(say(text)),
     });
     const point = (label?: string) => this.cursor.set(label ? 'act' : 'idle', label);
     this.inventory = new InventoryBar(
@@ -472,8 +490,10 @@ class Player<F extends Flags> implements Running<F> {
           hold: (icon) => this.cursor.hold(icon),
           point,
           noHurry: () => this.settings.noHurry,
+          byKeyboard: () => this.byKeyboard,
         },
         this.tongue,
+        def.notes,
       );
     if (show.typing)
       this.line = new WriteLine(
@@ -520,6 +540,12 @@ class Player<F extends Flags> implements Running<F> {
       'look',
       () => this.nextArt(),
     );
+    if (this.hasNotebook)
+      this.notesButton = this.hudButton(
+        () => word('notesButton', { notes: this.notebookTitle, key: this.keyFor('notes') }),
+        'notes',
+        () => this.openNotebook(),
+      );
     this.skipButton = el(
       'button',
       { type: 'button', class: 'skip', hidden: true, click: () => this.skipScene() },
@@ -540,6 +566,7 @@ class Player<F extends Flags> implements Running<F> {
           'reveal',
           () => this.reveal(),
         ),
+        ...(this.notesButton ? [this.notesButton] : []),
         ...(this.hasJournal
           ? [
               this.hudButton(
@@ -834,7 +861,13 @@ class Player<F extends Flags> implements Running<F> {
       await board?.celebrate(state.puzzles[id].at, (ms) => pause(ms));
       return false;
     }
-    if (action.type === 'try') board?.refuse();
+    const triedBefore = this.state.puzzles[id]?.tried ?? 0;
+    if (
+      action.type === 'try'
+        ? this.wasWrong(id, action.at, state)
+        : (state.puzzles[id]?.tried ?? 0) > triedBefore
+    )
+      board?.refuse();
     // Most moves change nothing else, and the next one can come at once.
     const { view, variant } = this.shown;
     const flags = Object.entries(state.flags).every(([name, value]) => this.shown.flags[name] === value);
@@ -846,6 +879,13 @@ class Player<F extends Flags> implements Running<F> {
     this.renderHud(state);
     this.reward(state);
     return true;
+  }
+
+  /** What has been found in a register is not a mistake, and neither is what leads somewhere else. */
+  private wasWrong(id: string, at: Plain | undefined, state: GameState<F>): boolean {
+    const puzzle = this.def.puzzles?.[id];
+    if (!puzzle || !('finds' in puzzle || puzzle.others)) return true;
+    return otherOf(puzzle, at ?? state.puzzles[id]?.at ?? null) === undefined;
   }
 
   private async perform(state: GameState<F>, effects: Effect<F>[]): Promise<void> {
@@ -977,6 +1017,7 @@ class Player<F extends Flags> implements Running<F> {
 
   /** Whatever has been earned is told once, and is kept also when the player begins anew. */
   private reward(state: GameState<F>): void {
+    this.tellNews(state);
     const { rewards } = this.def;
     if (!rewards) return;
     const had = this.earned;
@@ -1397,6 +1438,7 @@ class Player<F extends Flags> implements Running<F> {
       ...(sensible ? [{ label: sensibly, pick: () => this.approach(hotspot.id) }] : []),
       ...verbsFor(this.def, this.state, hotspot).map(({ verb }) => ({
         label: this.verbOf(verb) ?? verb,
+        verb,
         pick: () => this.approach(hotspot.id, verb),
       })),
     ]);
@@ -1444,10 +1486,12 @@ class Player<F extends Flags> implements Running<F> {
     this.offer(def.name, at, [
       {
         label: this.verbOf('look') ?? this.tongue.word('look'),
+        verb: 'look',
         pick: () => this.act({ type: 'look', item }),
       },
       ...others.map(({ verb, label }) => ({
         label: this.tongue.say(label),
+        verb,
         pick: () => this.act({ type: 'handle', verb, item }),
       })),
     ]);
@@ -1624,13 +1668,206 @@ class Player<F extends Flags> implements Running<F> {
     this.inventory.backToPlace();
     this.captions.choose(
       this.answers,
-      (option) => {
-        // Somebody who hurries the text on with many clicks must not give an answer that they have not seen.
-        if (performance.now() < this.ended + SAME_CLICK) return;
-        this.act({ type: 'choose', option });
-      },
+      (option) => this.answer({ type: 'choose', option }, this.answers[option]),
       triedOptions(this.def, state),
+      this.topics(state),
+      this.show.names === false,
     );
+  }
+
+  private answer(action: Action, text = ''): void {
+    // Somebody who hurries the text on with many clicks must not give an answer that they have not seen.
+    if (this.working || performance.now() < this.ended + SAME_CLICK) return;
+    this.captions.answered(text);
+    this.act(action);
+  }
+
+  /** What can be asked about, and what can be shown, in the conversation that is open. */
+  private topics(state: GameState<F>): Topics[] {
+    if (!state.talk) return [];
+    const { def, show, tongue } = this;
+    const { notes, items } = topicsFor(def, state);
+    const tried = triedTopics(def, state);
+    const carried = new Map(carriedItems(def, state, show.icons ?? {}).map((item) => [item.id, item]));
+    const noteOf = (id: string) => this.now(def.notes?.[id]?.label ?? id);
+    const itemOf = (id: string) => tongue.say(carried.get(id)?.name ?? id);
+    return [
+      {
+        kind: 'ask',
+        label: tongue.word('askAbout'),
+        pick: (note) => this.answer({ type: 'ask', note }, noteOf(note)),
+        all: notes.map((id) => {
+          const { picture } = def.notes?.[id] ?? {};
+          const icon = picture && this.iconOf(picture, state);
+          return { id, label: noteOf(id), picture: icon, tried: tried.notes.includes(id) };
+        }),
+      },
+      {
+        kind: 'present',
+        label: tongue.word('showThem'),
+        pick: (item) => this.answer({ type: 'present', item }, itemOf(item)),
+        all: items.map((id) => ({
+          id,
+          label: itemOf(id),
+          picture: carried.get(id)?.icon || undefined,
+          tried: tried.items.includes(id),
+        })),
+      },
+    ];
+  }
+
+  // What has been found out
+
+  private get hasNotebook(): boolean {
+    const { notes = {}, signs } = this.def;
+    return signs !== undefined || Object.keys(notes).some((id) => inNotebook(this.def, id));
+  }
+
+  private get notebookTitle(): string {
+    const title = this.show.notebook?.title;
+    return title === undefined ? this.tongue.word('notes') : this.tongue.say(title);
+  }
+
+  /** A sign as the player knows it now. */
+  private signOf(id: string): Sign | undefined {
+    const sign = this.def.signs?.[id];
+    if (!sign) return undefined;
+    const { word } = this.tongue;
+    const { guess = '', known = false } = this.state.signs[id] ?? {};
+    const [shows, means] = [this.now(sign.shows), this.now(sign.means)];
+    return {
+      picture: this.iconOf(sign.picture) ?? '',
+      label: known
+        ? word('signKnown', { sign: shows, means })
+        : guess === ''
+          ? shows
+          : word('signGuessed', { sign: shows, guess }),
+      below: known ? means : guess,
+      known,
+    };
+  }
+
+  /** Something new stands in the notebook. */
+  private tellNews(state: GameState<F>): void {
+    const { def } = this;
+    const news = state.notes.filter((id) => !this.toldOf.has(id) && inNotebook(def, id));
+    this.toldOf = new Set(state.notes);
+    for (const id of news) this.fresh.add(id);
+    for (const id of this.fresh) if (!state.notes.includes(id)) this.fresh.delete(id);
+    this.notesButton?.classList.toggle('new', this.fresh.size > 0);
+    const loud = news.filter((id) => !def.notes?.[id]?.quiet);
+    if (loud.length === 0 || this.show.notebook?.tells === false || this.panels.open) return;
+    const names = loud.map((id) => this.now(def.notes?.[id]?.label ?? id));
+    this.notices.tell(this.tongue.plain(this.tongue.word('newNote', { notes: names.join(', ') })), {
+      kind: 'news',
+      ms: 4500,
+    });
+  }
+
+  private openNotebook(): void {
+    if (this.panels.open || !this.hasNotebook || this.notesButton?.hidden) return;
+    const { def, show, tongue } = this;
+    let book: Notebook | undefined;
+    /** What is new stays marked until the notebook is put away. */
+    const fresh = new Set(this.fresh);
+    this.fresh.clear();
+    const kinds = show.notebook?.kinds ?? {};
+    const contents = () => {
+      const { state } = this;
+      const all = state.notes.filter((id) => inNotebook(def, id));
+      const kindOf = (id: string) => def.notes?.[id]?.kind ?? '';
+      const order = [...new Set([...Object.keys(kinds), ...all.map(kindOf)])];
+      const card = (id: string): NoteCard => {
+        const { label = id, text, picture } = def.notes?.[id] ?? {};
+        return {
+          id,
+          label: this.now(label),
+          text: text === undefined ? undefined : this.now(text),
+          picture: picture && this.iconOf(picture),
+          fresh: fresh.has(id),
+        };
+      };
+      return {
+        title: this.notebookTitle,
+        groups: order.flatMap((kind) => {
+          const notes = all.filter((id) => kindOf(id) === kind).map(card);
+          const title = kinds[kind];
+          return notes.length === 0 ? [] : [{ title: title && tongue.say(title), notes }];
+        }),
+        signs: Object.entries(state.signs).flatMap(([id, { guess = '', known }]): SignCard[] => {
+          const sign = def.signs?.[id];
+          if (!sign) return [];
+          const means = known ? this.now(sign.means) : undefined;
+          return [{ id, shows: this.now(sign.shows), guess, means }];
+        }),
+        concludes: all.length > 1 && (def.conclusions !== undefined || def.noConclusion !== undefined),
+      };
+    };
+    this.openPanel(this.notebookTitle, 'notebook-panel', (redraw) => {
+      book ??= new Notebook(
+        {
+          contents,
+          conclude: (one, other) => this.conclude(one, other, fresh),
+          guess: (sign, text) => {
+            this.state = perform(def, this.state, { type: 'guess', sign, text }).state;
+            this.shown = this.state;
+            this.keep(this.state);
+          },
+          hold: (icon) => this.cursor.hold(icon),
+        },
+        tongue,
+        redraw,
+      );
+      return book.draw();
+    });
+    // What is learned here is told here, and signs in the picture are seen as they are known now.
+    this.notesButton?.classList.remove('new');
+  }
+
+  /**
+   * Puts two notes together. What is said about it stands in the notebook, so that the player can go on there. Only if
+   * more happens than that, the notebook is put away and it is seen.
+   */
+  private conclude(one: string, other: string, fresh: Set<string>): Line[] | undefined {
+    const { def } = this;
+    if (!canConclude(def, this.state, one, other)) return undefined;
+    const action: Action = { type: 'conclude', of: [one, other] };
+    const { state, effects } = perform(def, this.state, action);
+    const { shown } = this;
+    const stays = (['view', 'variant', 'talk', 'puzzle', 'box', 'hero'] as const).every(
+      (what) => JSON.stringify(state[what]) === JSON.stringify(shown[what]),
+    );
+    if (!stays || effects.some(({ type }) => type !== 'say' && type !== 'show')) {
+      this.panels.close();
+      void this.act(action);
+      return [];
+    }
+    for (const id of state.notes) if (!this.state.notes.includes(id)) fresh.add(id);
+    const lines = effects.flatMap((effect) => (effect.type === 'say' ? [effect.line] : []));
+    this.said.push(...lines);
+    this.state = state;
+    this.keep(state);
+    void this.showState(state).then(() => this.refresh());
+    this.reward(state);
+    this.fresh.clear();
+    this.notesButton?.classList.remove('new');
+    void this.recite(lines);
+    return lines;
+  }
+
+  /** Lets voices say what stands on a page, one after another. */
+  private async recite(lines: Line[]): Promise<void> {
+    this.voice?.stop();
+    this.voice = undefined;
+    for (const line of lines) {
+      const files = this.show.voices?.(line, this.tongue.id);
+      const voice = files && (await this.sound.speak(files));
+      if (!voice) continue;
+      this.voice = voice;
+      await pause(voice.ms + BREATH);
+      // Somebody has said something else, or the page has been put away.
+      if (this.voice !== voice || !this.panels.open) return;
+    }
   }
 
   private renderHud(state: GameState<F>): void {
@@ -1649,6 +1886,10 @@ class Player<F extends Flags> implements Running<F> {
     this.board?.render(state, this.byKeyboard);
     this.line?.render();
     this.stage.classList.toggle('puzzling', state.puzzle !== null);
+    // Nobody wonders about an empty notebook.
+    if (this.notesButton)
+      this.notesButton.hidden =
+        !state.notes.some((id) => inNotebook(this.def, id)) && Object.keys(state.signs).length === 0;
     this.verbBar?.render(
       this.tongue.word('whatToDo'),
       Object.keys(this.def.verbs ?? {}).map((verb) => ({ verb, label: this.verbOf(verb) ?? verb })),
@@ -1765,13 +2006,14 @@ class Player<F extends Flags> implements Running<F> {
     else if (key === 'Escape') {
       if (this.menu.open) this.menu.close();
       else if (this.state.box !== null) this.act({ type: 'shut' });
-      else if (this.state.puzzle !== null) {
+      else if (this.state.puzzle !== null && !this.state.talk) {
         if (!this.board?.letGo()) this.act({ type: 'leave' });
       } else if (this.inventory.held || this.verbBar?.taken) this.emptyHand();
       else if (!this.backButton.hidden) this.act({ type: 'do', name: BACK });
       else this.openSettings();
     } else if (meant === 'reveal') this.reveal();
     else if (meant === 'journal') this.openJournal();
+    else if (meant === 'notes') this.openNotebook();
     else if (meant === 'look') this.nextArt();
     else if (meant === 'settings') this.openSettings();
     else if (meant === 'write' && this.line) {
@@ -1780,6 +2022,8 @@ class Player<F extends Flags> implements Running<F> {
       this.line.focus();
     } else if (meant === 'next' || meant === 'previous')
       stepOn(meant === 'next' ? 1 : -1, this.hotspots.root, this.middle);
+    else if (this.state.puzzle !== null && !this.state.talk && /^[1-9]$/.test(key))
+      this.board?.press(Number(key));
     else if (this.def.heroes && /^[1-9]$/.test(key)) {
       const hero = Object.keys(this.def.heroes)[Number(key) - 1];
       if (hero !== undefined && heroesFor(this.def, this.state).includes(hero) && !this.state.talk)
@@ -1889,6 +2133,7 @@ class Player<F extends Flags> implements Running<F> {
   private get usedKeys(): KeyName[] {
     return ALL_KEYS.filter((name) => {
       if (name === 'journal') return this.hasJournal;
+      if (name === 'notes') return this.hasNotebook;
       if (name === 'look') return this.show.arts.length > 1;
       if (name === 'write') return this.line !== undefined;
       if (name === 'fullscreen') return document.fullscreenEnabled === true;
@@ -1995,7 +2240,7 @@ class Player<F extends Flags> implements Running<F> {
       await this.soundLoading;
       // Somebody who starts over may need other pictures than the saved game.
       ready = false;
-      await this.art.load(state ?? newGame(this.def).state, progress);
+      await this.art.load(state ?? newGame(this.def, this.level).state, progress);
       this.redraw = undefined;
       title.close();
       this.start(state);
@@ -2028,6 +2273,7 @@ class Player<F extends Flags> implements Running<F> {
         show.tagline && el('p', { class: 'tagline' }, say(show.tagline)),
         show.warnings?.length &&
           el('div', { class: 'warnings' }, ...show.warnings.map((w) => el('p', {}, say(w)))),
+        this.levelList(),
         this.settingsList(true),
         this.savedGames(undefined, (state) => begin(state), ready),
         el('div', { class: 'start' }, saved && resume, start, status),
@@ -2067,6 +2313,35 @@ class Player<F extends Flags> implements Running<F> {
     );
   }
 
+  /** How hard a new game is to be, if the player can choose. */
+  private levelList(): HTMLElement | false {
+    const levels = Object.entries(this.def.levels ?? {});
+    if (levels.length < 2) return false;
+    const { word } = this.tongue;
+    this.level ??= levels[0]?.[0];
+    return el(
+      'fieldset',
+      { class: 'levels' },
+      el('legend', {}, word('levels')),
+      ...levels.map(([id, { title, text }]) =>
+        el(
+          'label',
+          {},
+          el('input', {
+            type: 'radio',
+            name: 'level',
+            value: id,
+            checked: id === this.level,
+            change: () => {
+              this.level = id;
+            },
+          }),
+          el('span', {}, this.now(title), text !== undefined && el('small', {}, this.now(text))),
+        ),
+      ),
+    );
+  }
+
   /** Somebody who comes back after a while may not remember where they were. */
   private tellBefore(state: GameState<F>): void {
     const told = this.show.recap?.(state);
@@ -2082,7 +2357,7 @@ class Player<F extends Flags> implements Running<F> {
         'div',
         { class: 'sheet' },
         el('h2', {}, word('before')),
-        ...[told].flat().map((text) => el('p', {}, ...spoken(say(text)))),
+        ...[told].flat().map((text) => el('p', {}, ...this.tongue.write(say(text)))),
         go,
       ),
     );
@@ -2165,6 +2440,9 @@ class Player<F extends Flags> implements Running<F> {
     this.left.clear();
     this.from = undefined;
     this.said.length = 0;
+    this.captions.forget();
+    this.fresh.clear();
+    this.toldOf = new Set(saved?.notes);
     this.clocks.clear();
     this.hud.hidden = false;
     this.art.ahead?.().catch((error) => console.warn('Not loaded ahead of time', error));
@@ -2180,7 +2458,7 @@ class Player<F extends Flags> implements Running<F> {
       this.refresh();
       return;
     }
-    const first = newGame(this.def);
+    const first = newGame(this.def, this.level);
     this.shown = first.state;
     this.renderHud(first.state);
     this.show.follow?.(first.state);
@@ -2233,7 +2511,7 @@ class Player<F extends Flags> implements Running<F> {
     const { say, word } = this.tongue;
     this.openPanel(word('settings'), 'settings-panel', () => {
       const log = this.said.map((l) =>
-        el('p', {}, l.speaker && `${say(l.speaker)}: `, ...spoken(say(l.text))),
+        el('p', {}, l.speaker && `${say(l.speaker)}: `, ...this.tongue.write(say(l.text))),
       );
       // Whoever saves by hand does it often, and changes the settings once.
       const first = this.shelf.places > 0;

@@ -158,7 +158,11 @@ const STRANGE: Record<string, string> = Object.fromEntries(
  */
 export function pretend(words: string): string {
   if (words.trim() === '') return words;
-  const strange = [...words].map((letter) => STRANGE[letter] ?? letter).join('');
+  // The names of signs and of gaps in a story are not words.
+  const strange = words
+    .split(/(<[\w-]+>|\{\w+\})/)
+    .map((piece, i) => (i % 2 ? piece : [...piece].map((letter) => STRANGE[letter] ?? letter).join('')))
+    .join('');
   const grown = words.length * (words.length < 11 ? 1 : words.length < 30 ? 0.6 : 0.35);
   return `[${strange}${' ~~~~'.repeat(Math.ceil(grown / 5))}]`;
 }

@@ -61,6 +61,8 @@ The first four are basic in every game, so they come first.
 - [ ] Tried with a real screen reader, on a real phone and with a real gamepad. That needs Vili's hands. So far only the browser has pretended to have them
 - [x] Pieces to drag and turn, dials and locks, writing a word or what to do, quick reactions, and a way past every such puzzle
 - [x] A panel for whoever makes the game: go, take, set, show, begin from a named situation
+- [x] The puzzles of the best games, old and new, looked up one by one in [puzzles.md](puzzles.md), and those that were missing: what one knows and can ask about, conclusions, stories and names with gaps, unknown writing, tunes, registers, quarrels, witnesses, going back to before a mistake, how hard it is
+- [x] Music that changes at a bar, and goes on on other instruments. Single instruments that come and go are made as separate mixes of the same tune
 
 ## 4. From a book to a game
 
@@ -71,5 +73,8 @@ The first four are basic in every game, so they come first.
 - [ ] Skeletons and movements for the usual bodies: a person from the side, the front and the back, somebody in a long gown, an animal on four legs, a bird. A new person is then only drawings
 - [ ] Art tools for any style: sheets of parts out, a style over them, parts cut out again, and checks that a person looks the same in every picture
 - [ ] A machine that plays any game through on the screen, from what `explore` finds
+- [ ] The puzzle chart of a game drawn from the game itself, and things that are never used
+- [ ] For testing with people: what they did and how long it took, kept only on their own computer, and a file with it and the save that they can send
+- [ ] A look at the pictures in grey, to see whether what matters stands out
 - [ ] A machine that reads every text: banned phrases, too long, said twice, missing replies, and how many tries end in the same reply
 - [ ] **The proof:** a new session that knows nothing but this repository gets a short story whose rights have run out, and a style. It makes a small game that can be played from start to finish. What goes wrong is mended here, and it is tried again with another story and another style

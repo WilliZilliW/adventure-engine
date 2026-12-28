@@ -624,6 +624,216 @@ button {
   margin: 0;
 }
 
+/* A story with gaps, and drawings without names. */
+.gaps {
+  display: grid;
+  justify-items: center;
+  gap: calc(18 * var(--u));
+  width: calc(1300 * var(--u));
+  max-width: 100%;
+}
+
+.gaps .story {
+  max-width: 100%;
+  font-size: 1.1em;
+  line-height: 2.1;
+}
+
+.gaps .story p {
+  margin: 0;
+}
+
+.gap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3em;
+  box-sizing: border-box;
+  min-width: max(88px, calc(190 * var(--u)));
+  min-height: max(44px, calc(64 * var(--u)));
+  padding: 0 0.6em;
+  background: rgb(230 220 200 / 8%);
+  border: 2px dashed rgb(230 220 200 / 50%);
+  border-radius: calc(8 * var(--u));
+  line-height: 1.2;
+  touch-action: none;
+  vertical-align: middle;
+}
+
+.gap.filled {
+  background: rgb(230 220 200 / 16%);
+  border-style: solid;
+}
+
+.gap.right {
+  border: 2px solid rgb(160 220 140 / 80%);
+}
+
+/* Not only by its colour. */
+.gap.right::after {
+  content: "\2713";
+  color: rgb(160 220 140);
+}
+
+.gap.open,
+.gap[aria-pressed="true"],
+.word[aria-pressed="true"] {
+  border-color: var(--glow);
+}
+
+.gap[aria-pressed="true"],
+.word[aria-pressed="true"] {
+  background: rgb(240 192 112 / 25%);
+}
+
+.gap > img {
+  width: calc(56 * var(--u));
+  height: calc(56 * var(--u));
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.gaps .drawings {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: calc(28 * var(--u));
+}
+
+.gaps .drawing {
+  display: grid;
+  justify-items: center;
+  gap: calc(10 * var(--u));
+}
+
+.gaps .drawing > img {
+  width: calc(200 * var(--u));
+  height: calc(200 * var(--u));
+  object-fit: contain;
+}
+
+.bank {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: calc(10 * var(--u));
+  max-width: calc(1300 * var(--u));
+  max-height: calc(300 * var(--u));
+  overflow: auto;
+  scrollbar-width: thin;
+}
+
+.bank:empty {
+  display: none;
+}
+
+.bank .word {
+  touch-action: none;
+}
+
+.bank .word img {
+  pointer-events: none;
+}
+
+.bank .word:disabled {
+  opacity: 0.35;
+}
+
+.gaps .status {
+  min-height: 1.4em;
+  margin: 0;
+  color: var(--glow);
+}
+
+.puzzle .main.out {
+  min-height: 44px;
+}
+
+.finds {
+  display: grid;
+  justify-items: center;
+  gap: calc(24 * var(--u));
+}
+
+/* Something that is played. What has been played stands below it. */
+.puzzle .keys:not(.on-table) {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: calc(16 * var(--u));
+}
+
+.puzzle .key {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  min-width: max(44px, calc(150 * var(--u)));
+  min-height: max(44px, calc(150 * var(--u)));
+  padding: 0.3em 0.6em;
+  background: rgb(230 220 200 / 12%);
+  border: 2px solid rgb(230 220 200 / 35%);
+  border-radius: calc(10 * var(--u));
+  transition: background 200ms;
+}
+
+.puzzle .on-table > .key {
+  position: absolute;
+  left: calc((var(--x) - var(--w) / 2) * var(--u));
+  top: calc((var(--y) - var(--h) / 2) * var(--u));
+  width: calc(var(--w) * var(--u));
+  height: calc(var(--h) * var(--u));
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+}
+
+.puzzle .key:hover {
+  border-color: var(--glow);
+}
+
+.puzzle .key.lit {
+  background: rgb(240 192 112 / 60%);
+  border-color: var(--glow);
+  transition: none;
+}
+
+.puzzle .key img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.puzzle .record {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.8em;
+}
+
+.puzzle .record .main {
+  min-height: 44px;
+}
+
+.puzzle .record .main:disabled {
+  opacity: 0.4;
+}
+
+.puzzle .played {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5em;
+  min-width: calc(500 * var(--u));
+  min-height: calc(60 * var(--u));
+  padding: 0 0.6em;
+  border-bottom: 2px solid rgb(230 220 200 / 35%);
+}
+
+.puzzle .played img {
+  height: calc(50 * var(--u));
+}
+
 /* A line for writing what to do, above the picture in the middle. */
 
 .write-line {
@@ -764,6 +974,28 @@ button {
 
 .hud-journal {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='none' stroke='%23e6dcc8' stroke-width='2'%3E%3Cpath d='M16 8c-3-2-8-2-12-1v18c4-1 9-1 12 1 3-2 8-2 12-1V7c-4-1-9-1-12 1zM16 8v18'/%3E%3C/svg%3E");
+}
+
+.hud-notes {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='none' stroke='%23e6dcc8' stroke-width='2'%3E%3Cpath d='M8 4h16v24H8zM12 10h8M12 15h8M12 20h5M5 8h5M5 14h5M5 20h5'/%3E%3C/svg%3E");
+}
+
+/* Something in it that nobody has looked at yet. */
+.hud-notes.new {
+  position: relative;
+  border-color: var(--glow);
+}
+
+.hud-notes.new::after,
+.notebook .note.fresh::after {
+  content: "";
+  position: absolute;
+  inset-inline-end: calc(-8 * var(--u));
+  top: calc(-8 * var(--u));
+  width: calc(20 * var(--u));
+  height: calc(20 * var(--u));
+  background: var(--glow);
+  border-radius: 50%;
 }
 
 .hud-settings {
@@ -1067,6 +1299,7 @@ html:not(.still) .captions .more {
 }
 
 .captions .options button {
+  min-height: 44px;
   text-align: left;
   border: 1px solid rgb(230 220 200 / 25%);
 }
@@ -1082,6 +1315,187 @@ html:not(.still) .captions .more {
 
 .captions .options button:hover {
   border-color: var(--glow);
+}
+
+/* What can be asked about and shown, below the answers. */
+.captions .topics {
+  display: flex;
+  align-items: flex-end;
+  gap: calc(8 * var(--u));
+  width: calc(1100 * var(--u));
+  max-width: 100%;
+}
+
+.captions .topics:empty {
+  display: none;
+}
+
+.captions .topics details {
+  flex: 1;
+  margin: 0;
+  background: var(--veil);
+  border-radius: calc(8 * var(--u));
+  pointer-events: auto;
+}
+
+.captions .topics summary {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  min-height: 44px;
+  padding: 0 1em;
+  color: var(--dim);
+  font-size: 0.85em;
+}
+
+.captions .topics summary::before {
+  content: "\25b8";
+}
+
+.captions .topics details[open] > summary::before {
+  content: "\25be";
+}
+
+.captions .chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(8 * var(--u));
+  max-height: calc(330 * var(--u));
+  padding: 0 calc(12 * var(--u)) calc(12 * var(--u));
+  overflow: auto;
+  scrollbar-width: thin;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  box-sizing: border-box;
+  min-height: max(44px, calc(64 * var(--u)));
+  min-width: 44px;
+  padding: 0.1em 0.8em;
+  background: rgb(230 220 200 / 10%);
+  border: 1px solid rgb(230 220 200 / 30%);
+  border-radius: calc(8 * var(--u));
+  text-align: start;
+}
+
+.chip:has(> img) {
+  padding-inline-start: 0.3em;
+}
+
+.chip > img {
+  width: calc(56 * var(--u));
+  height: calc(56 * var(--u));
+  object-fit: contain;
+}
+
+.chip:hover:not(:disabled) {
+  border-color: var(--glow);
+}
+
+.chip.tried {
+  color: var(--dim);
+}
+
+.chip.tried::after {
+  content: "\2713";
+}
+
+/* A narrow page at the edge, on which what has been said stays above what is said now. */
+.captions.in-column {
+  left: auto;
+  /* The buttons of the game stay in sight below it. */
+  height: auto;
+  bottom: calc(max(44px, 84 * var(--u)) + 40 * var(--u));
+  width: calc(660 * var(--u));
+  padding: calc(24 * var(--u));
+  padding-left: calc(84 * var(--u));
+  align-items: stretch;
+}
+
+.captions.in-column .topics {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.stage:has(.captions.in-column) .notices {
+  right: calc(640 * var(--u));
+}
+
+.captions.in-column:has(> .line:not([hidden]), > .options > button, > .topics > details) {
+  background: linear-gradient(to left, rgb(10 8 6 / 90%) 90%, transparent);
+}
+
+.captions:dir(rtl).in-column {
+  left: auto;
+  right: 0;
+}
+
+.captions .earlier {
+  display: none;
+}
+
+.captions.in-column:has(> .line:not([hidden]), > .options > button, > .topics > details) .earlier {
+  display: block;
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow: auto;
+  pointer-events: auto;
+  scrollbar-width: thin;
+}
+
+.captions .earlier p {
+  margin: 0 0 0.6em;
+  color: var(--dim);
+}
+
+.captions .earlier .you {
+  padding-inline-start: 1em;
+  border-inline-start: 2px solid var(--dim);
+}
+
+.captions.in-column .line,
+.captions.in-column .options button,
+.captions.in-column .topics {
+  width: auto;
+  max-width: 100%;
+}
+
+.captions .line.at-column {
+  padding: 0;
+  background: none;
+  border: 0;
+}
+
+.captions.in-column > :not(.earlier) {
+  flex: none;
+}
+
+/* A sign that has to be learned, and below it what the player thinks that it means. */
+.sign {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  margin: 0 0.12em;
+  vertical-align: middle;
+  line-height: 1.1;
+}
+
+.sign img {
+  width: 1.7em;
+  height: 1.7em;
+  object-fit: contain;
+}
+
+.sign small {
+  font-size: 0.6em;
+  font-style: italic;
+  opacity: 0.85;
+}
+
+.sign.known small {
+  font-style: normal;
 }
 
 /* While a scene is skipped nothing of it flickers past. */
@@ -1776,7 +2190,169 @@ summary {
   color: var(--ink);
 }
 
+/* What the player has found out */
+
+.notebook ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(360 * var(--u))), 1fr));
+  gap: calc(12 * var(--u));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.notebook ul + ul {
+  margin-top: 1em;
+}
+
+.notebook h3 {
+  margin: 1em 0 0.4em;
+  font-weight: normal;
+  color: var(--dim);
+}
+
+.notebook .note {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  min-height: 44px;
+  padding: 0.4em 0.7em;
+  background: rgb(230 220 200 / 7%);
+  border: 2px solid rgb(230 220 200 / 22%);
+  border-radius: calc(8 * var(--u));
+  text-align: start;
+}
+
+.notebook button.note {
+  touch-action: pan-y;
+}
+
+.notebook button.note:hover {
+  border-color: rgb(240 200 130 / 70%);
+}
+
+.notebook .note.fresh {
+  position: relative;
+}
+
+.notebook .note[aria-pressed="true"] {
+  background: rgb(240 192 112 / 25%);
+  border-color: var(--glow);
+}
+
+.notebook .note b {
+  font-weight: normal;
+}
+
+.notebook .note small {
+  display: block;
+  color: var(--dim);
+}
+
+.notebook .note img {
+  flex: none;
+  width: calc(80 * var(--u));
+  height: calc(80 * var(--u));
+  object-fit: contain;
+  pointer-events: none;
+}
+
+/* What is said about two of them stays in sight, however long the page is. */
+.notebook .follows {
+  position: sticky;
+  bottom: calc(-50 * var(--u));
+  min-height: 3em;
+  margin-top: calc(24 * var(--u));
+  padding: 0.6em 0;
+  background: #14110e;
+  border-top: 1px solid rgb(230 220 200 / 25%);
+}
+
+.notebook .follows p {
+  margin: 0 0 0.3em;
+}
+
+.notebook .help {
+  color: var(--dim);
+}
+
+.notebook .follows.refused {
+  animation: shakes 450ms;
+}
+
+.notebook .signs {
+  grid-template-columns: repeat(auto-fill, minmax(max(120px, calc(200 * var(--u))), 1fr));
+}
+
+.notebook .sign-card {
+  display: grid;
+  justify-items: center;
+  gap: 0.3em;
+  text-align: center;
+}
+
+.notebook .sign-card img {
+  width: calc(110 * var(--u));
+  height: calc(110 * var(--u));
+  object-fit: contain;
+}
+
+.notebook .sign-card input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 0.5em;
+  background: rgb(230 220 200 / 10%);
+  border: 1px solid rgb(230 220 200 / 35%);
+  border-radius: calc(8 * var(--u));
+  color: var(--ink);
+  font: max(16px, 0.9em) var(--font-text);
+  text-align: center;
+  user-select: text;
+}
+
+.levels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4em 2em;
+  margin: 1em 0;
+  padding: 0;
+  border: 0;
+}
+
+.levels legend {
+  padding: 0;
+  color: var(--dim);
+}
+
+.levels label {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  min-height: 44px;
+}
+
+.levels input {
+  flex: none;
+  width: 1em;
+  height: 1em;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  font: inherit;
+  accent-color: var(--glow);
+}
+
+.levels small {
+  display: block;
+  color: var(--dim);
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .notebook .follows.refused,
   .item.new,
   .item.changed,
   .puzzle-board.wrong .puzzle,
@@ -1803,9 +2379,5 @@ summary {
   .settings .sizes label {
     align-items: center;
     padding: 0;
-  }
-
-  .captions .options button {
-    min-height: 44px;
   }
 }

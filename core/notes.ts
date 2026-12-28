@@ -46,6 +46,10 @@ export function topicsFor<F extends Flags>(
   };
 }
 
+/** Whether a note stands in the notebook. Words that only fill gaps do not. */
+export const inNotebook = <F extends Flags>({ notes = {} }: GameDef<F>, id: string): boolean =>
+  notes[id] !== undefined && !(notes[id].quiet && notes[id].text === undefined);
+
 const conclusionKey = (of: readonly string[]): string => `concluded:${[...of].sort().join()}`;
 
 /** What follows from two notes now. Nothing if it has been found out already. */
@@ -123,8 +127,10 @@ export function noteFaults<F extends Flags>(def: GameDef<F>): string[] {
   const need = (id: string, where: string) => {
     if (!notes[id]) faults.push(`there is no note ${id}: ${where}`);
   };
-  for (const { of, makes, drops = [] } of conclusions)
+  for (const { of, makes, drops = [] } of conclusions) {
     for (const id of [...of, ...(makes === undefined ? [] : [makes]), ...drops]) need(id, 'a conclusion');
+    for (const id of of) if (notes[id] && !inNotebook(def, id)) faults.push(`${id} is not in the notebook`);
+  }
   for (const [talk, { nodes }] of Object.entries(talks))
     for (const [node, { ask = {}, show = {} }] of Object.entries(nodes)) {
       for (const id of Object.keys(ask)) need(id, `${talk}/${node}`);
