@@ -32,22 +32,24 @@ export function carriedItems<F extends Flags>(
 /** A movement that began then, and is not to begin again. */
 const goingOn = (since: number): string => `animation-delay: ${Math.round(since - performance.now())}ms`;
 
-/** Click an item to hold it, click it again to look at it. */
+/**
+ * Click an item to hold it, click it again to look at it. A click on another one uses the two on each other if they are
+ * meant for that, and takes the other one in the hand if they are not.
+ */
 export class InventoryBar {
   readonly root = el('div', { class: 'inventory', role: 'toolbar', 'aria-label': 'Carried things' });
   private items: CarriedItem[] = [];
   /** What has come in or changed, and when: the bar is made anew all the time, and a movement goes on in the next one. */
   private readonly news = new Map<string, { how: 'new' | 'changed'; since: number }>();
-  /** One thing lies on another for as long as it is talked about. */
-  private pair: { item: string; on: string; since: number } | undefined;
   held: CarriedItem | undefined;
 
   constructor(
     private readonly events: {
       hold: (item: CarriedItem | undefined) => void;
       look: (id: string) => void;
-      /** One thing used on another. Without this a click on another thing takes it in the hand instead. */
-      combine?: (item: string, on: string) => void;
+      /** Whether two things are meant to be used on each other. */
+      fits: (item: string, on: string) => boolean;
+      combine: (item: string, on: string) => void;
       point: (label: string | undefined) => void;
     },
   ) {}
@@ -59,10 +61,6 @@ export class InventoryBar {
       const old = before(id);
       if (old?.icon !== icon) this.news.set(id, { how: old ? 'changed' : 'new', since: performance.now() });
     }
-    // Two things that have become something else say so themselves.
-    const { pair } = this;
-    const same = (id: string) => items.some((i) => i.id === id && i.icon === before(id)?.icon);
-    if (pair && !(same(pair.item) && same(pair.on))) this.pair = undefined;
     const buttons = items.map((item) => {
       const news = this.news.get(item.id);
       return el(
@@ -84,35 +82,7 @@ export class InventoryBar {
     this.items = items;
     this.root.replaceChildren(...buttons);
     this.root.classList.toggle('empty', items.length === 0);
-    this.showPair();
     if (this.held && !items.some((i) => i.id === this.held?.id && !i.blocked)) this.hold(undefined);
-  }
-
-  /** Lays one thing on another, until they are taken apart. */
-  together(item: string, on: string): void {
-    this.pair = { item, on, since: performance.now() };
-    this.showPair();
-  }
-
-  apart(): void {
-    if (!this.pair) return;
-    this.pair = undefined;
-    this.showPair();
-  }
-
-  private showPair(): void {
-    const { pair } = this;
-    for (const button of this.root.children) {
-      const id = button.getAttribute('data-id');
-      button.classList.toggle('lent', id === pair?.item);
-      const laid = button.querySelector('.laid');
-      if (id !== pair?.on) laid?.remove();
-      else if (!laid) {
-        const src = this.items.find((i) => i.id === pair.item)?.icon ?? '';
-        const style = goingOn(pair.since);
-        button.append(el('img', { class: 'laid', src, alt: '', draggable: 'false', style }));
-      }
-    }
   }
 
   hold(item: CarriedItem | undefined): void {
@@ -124,14 +94,14 @@ export class InventoryBar {
   }
 
   private labelFor(item: CarriedItem): string {
-    if (this.held?.id === item.id) return `Look at ${item.name}`;
-    return this.held && this.events.combine ? `Use ${this.held.name} on: ${item.name}` : item.name;
+    const { held } = this;
+    if (held?.id === item.id) return `Look at ${item.name}`;
+    return held && this.events.fits(held.id, item.id) ? `Use ${held.name} on: ${item.name}` : item.name;
   }
 
   private pick(item: CarriedItem): void {
     const { held } = this;
-    this.apart();
-    if (held && held.id !== item.id && this.events.combine) {
+    if (held && this.events.fits(held.id, item.id)) {
       this.hold(undefined);
       this.events.combine(held.id, item.id);
     } else if (item.blocked || this.held?.id === item.id) {

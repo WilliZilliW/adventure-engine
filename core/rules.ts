@@ -5,6 +5,7 @@ import type {
   Flags,
   GameDef,
   GameState,
+  Handler,
   HotspotDef,
   Line,
   Reply,
@@ -66,6 +67,14 @@ export function triedOptions<F extends Flags>(def: GameDef<F>, state: Readonly<G
 const triedKey = (talk: { id: string; node: string }, option: number): string =>
   `tried:${talk.id}/${talk.node}/${option}`;
 
+/** What happens when one carried thing is used on another. Undefined if the two have nothing to do with each other. */
+const pairOf = <F extends Flags>(def: GameDef<F>, item: string, on: string): Handler<F> | undefined =>
+  item === on ? undefined : (def.items[on]?.use?.[item] ?? def.items[item]?.use?.[on]);
+
+/** Only things that are meant for each other can be used on each other. */
+export const canCombine = <F extends Flags>(def: GameDef<F>, item: string, on: string): boolean =>
+  pairOf(def, item, on) !== undefined;
+
 /** Every action the player could take now. */
 export function possibleActions<F extends Flags>(def: GameDef<F>, state: Readonly<GameState<F>>): Action[] {
   if (state.talk) {
@@ -77,8 +86,8 @@ export function possibleActions<F extends Flags>(def: GameDef<F>, state: Readonl
     ...state.items.flatMap((item) => [
       { type: 'look', item } as Action,
       ...spots.map((h): Action => ({ type: 'use', item, hotspot: h.id })),
-      ...(def.combineAnything ? state.items : [])
-        .filter((on) => on !== item)
+      ...state.items
+        .filter((on) => canCombine(def, item, on))
         .map((on): Action => ({ type: 'combine', item, on })),
     ]),
     ...Object.entries(def.actions ?? {})
@@ -119,10 +128,9 @@ function act<F extends Flags>(def: GameDef<F>, turn: Turn<F>, action: Action): v
       const { item, on } = action;
       const [held, other] = [findItem(def, state, item), findItem(def, state, on)];
       const blocked = held.blocked?.(state) ?? other.blocked?.(state);
-      if (!def.combineAnything || item === on) throw new Error(`Cannot be combined: ${item}, ${on}`);
-      const reply = blocked ?? other.use?.[item] ?? held.use?.[on];
-      if (reply) reply(turn);
-      else def.combineAnything(turn, item, on);
+      const reply = pairOf(def, item, on);
+      if (!reply) throw new Error(`Cannot be combined: ${item}, ${on}`);
+      (blocked ?? reply)(turn);
       return;
     }
     case 'look': {

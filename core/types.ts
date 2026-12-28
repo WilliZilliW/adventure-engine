@@ -64,7 +64,10 @@ export interface HotspotDef<F extends Flags = Flags> {
 export interface ItemDef<F extends Flags = Flags> {
   name: Text<F>;
   look: Handler<F>;
-  /** Replies for another carried item used on this one. It does not matter which of the two is in the hand. */
+  /**
+   * What happens when another carried item is used on this one. It does not matter which of the two is in the hand. Only
+   * things that are named here can be used on each other.
+   */
   use?: Record<string, Handler<F>>;
   /** If this returns a handler, the item cannot be used now and the handler says why. */
   blocked?: (state: Readonly<GameState<F>>) => Handler<F> | undefined;
@@ -126,11 +129,6 @@ export interface GameDef<F extends Flags = Flags> {
   actions?: Record<string, { when?: (state: Readonly<GameState<F>>) => boolean; run: Handler<F> }>;
   /** The reply when an item has no reply of its own on a hotspot. */
   useAnything: (turn: Turn<F>, item: string, hotspot: HotspotDef<F>) => void;
-  /**
-   * The reply when two carried items have nothing to do with each other. Without this, items cannot be used on each
-   * other at all: a click on another item takes it in the hand instead.
-   */
-  combineAnything?: (turn: Turn<F>, item: string, on: string) => void;
   /** Answers that have been given are remembered, so that the screen can show which ones are new. */
   marksTried?: boolean;
   /** Runs after every player action. The place for events that follow progress. */

@@ -5,7 +5,15 @@ import { apart } from '../core/apart';
 import { emphasis } from '../core/emphasis';
 import { explore } from '../core/explore';
 import { hintEntries } from '../core/hints';
-import { hotspotsFor, newGame, perform, possibleActions, talkOptions, triedOptions } from '../core/rules';
+import {
+  canCombine,
+  hotspotsFor,
+  newGame,
+  perform,
+  possibleActions,
+  talkOptions,
+  triedOptions,
+} from '../core/rules';
 import { type SaveStore, saveSlot } from '../core/save';
 import { DEFAULT_SETTINGS, loadSettings, storeSettings } from '../core/settings';
 import type { Action, GameState, Turn } from '../core/types';
@@ -155,7 +163,6 @@ describe('two carried items', () => {
       glue: { ...thing('glue'), use: { coin: (turn: Turn<RoomFlags>) => turn.say('It sticks.') } },
       hat: thing('hat'),
     },
-    combineAnything: (turn: Turn<RoomFlags>, item: string, on: string) => turn.say(`${item}, ${on}`),
   };
   const said = (item: string, on: string, variant = 'day') =>
     perform(def, { ...both, variant }, { type: 'combine', item, on }).effects.map((e) =>
@@ -165,19 +172,20 @@ describe('two carried items', () => {
   it('have a reply, whichever is in the hand', () => {
     expect(said('coin', 'glue')).toEqual(['It sticks.']);
     expect(said('glue', 'coin')).toEqual(['It sticks.']);
-    expect(said('hat', 'glue')).toEqual(['hat, glue']);
   });
 
   it('cannot be combined when one of them cannot be used', () => {
-    expect(said('hat', 'coin', 'night')).toEqual(['Too dark to find it in the pocket.']);
+    expect(said('glue', 'coin', 'night')).toEqual(['Too dark to find it in the pocket.']);
   });
 
-  it('are tried in every order, but only in a game that has replies for them', () => {
-    const pairs = (d: typeof room) => possibleActions(d, both).filter((a) => a.type === 'combine');
-    expect(pairs(def)).toHaveLength(6);
-    const { combineAnything: _, ...without } = def;
-    expect(pairs(without)).toEqual([]);
-    expect(() => perform(without, both, { type: 'combine', item: 'hat', on: 'glue' })).toThrow('combined');
+  it('are used on each other only when they are meant to be', () => {
+    const pairs = possibleActions(def, both).flatMap((a) =>
+      a.type === 'combine' ? [`${a.item}+${a.on}`] : [],
+    );
+    expect(pairs).toEqual(['coin+glue', 'glue+coin']);
+    expect([canCombine(def, 'glue', 'coin'), canCombine(def, 'hat', 'glue')]).toEqual([true, false]);
+    expect(() => perform(def, both, { type: 'combine', item: 'hat', on: 'glue' })).toThrow('combined');
+    expect(() => perform(def, both, { type: 'combine', item: 'glue', on: 'glue' })).toThrow('combined');
   });
 });
 

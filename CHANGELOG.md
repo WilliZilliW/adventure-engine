@@ -4,10 +4,10 @@ What each version means for a game that uses the engine. Newest first.
 
 ## v0.4.0 (28 December 2026)
 
-What happens to carried things is seen in the inventory. A game has to change nothing.
+What happens to carried things is seen in the inventory, and only things that are meant for each other can be used on each other.
 
+- Changed: a carried item can be used on another only when one of them names the other in `use`. A click on any other item takes that one in the hand, and the label beside the cursor offers nothing. `combineAnything` is gone. A game that has it has to take it away, and nothing else.
 - New: a picture in `icons` can be a function of the state, like the name of an item. A bitten apple looks bitten, and the change draws the eye to it.
-- New: when one carried thing is used on another, it lies on the other one for as long as the first line of the reply is on the screen, and its own place is empty. When one of them has got another picture, or is gone, that is shown instead.
 - Fixed: something new in the inventory comes in to the end. Before, the movement broke off when the text was over.
 
 ## v0.3.1 (28 December 2026)

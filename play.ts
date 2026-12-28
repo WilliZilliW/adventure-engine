@@ -1,5 +1,13 @@
 import { type HintEntry, hintEntries } from './core/hints';
-import { hotspotsFor, newGame, perform, possibleActions, talkOptions, triedOptions } from './core/rules';
+import {
+  canCombine,
+  hotspotsFor,
+  newGame,
+  perform,
+  possibleActions,
+  talkOptions,
+  triedOptions,
+} from './core/rules';
 import { type SaveSlot, type SaveStore, saveSlot } from './core/save';
 import { loadSettings, type Settings, storeSettings } from './core/settings';
 import type { Action, Effect, Flags, GameDef, GameState, HotspotDef, Line } from './core/types';
@@ -235,7 +243,8 @@ class Player<F extends Flags> implements Running<F> {
         this.cursor.set('idle');
       },
       look: (id) => this.act({ type: 'look', item: id }),
-      combine: def.combineAnything && ((item, on) => this.act({ type: 'combine', item, on })),
+      fits: (item, on) => canCombine(def, item, on),
+      combine: (item, on) => this.act({ type: 'combine', item, on }),
       point: (label) => this.cursor.set(label ? 'act' : 'idle', label),
     });
     this.hud.append(
@@ -291,7 +300,6 @@ class Player<F extends Flags> implements Running<F> {
     if (this.working || !this.started) return;
     this.stopWalking();
     this.quiet();
-    if (action.type === 'combine') this.inventory.together(action.item, action.on);
     const result = perform(this.def, this.state, action);
     await this.perform(result.state, result.effects);
   }
@@ -301,12 +309,8 @@ class Player<F extends Flags> implements Running<F> {
     // Saved before the show, so that closing the page in the middle loses nothing.
     this.save.write(state);
     this.setBusy(true);
-    let said = false;
     try {
       for (const [i, effect] of effects.entries()) {
-        // Two things that have been laid together are apart again when the talk goes on.
-        if (effect.type === 'say' && said) this.inventory.apart();
-        said ||= effect.type === 'say';
         // The last line stays on the screen without waiting for a click.
         const last = effects.slice(i + 1).every((later) => later.type === 'show');
         if (effect.type === 'show') await this.showState(effect.state);
@@ -392,10 +396,9 @@ class Player<F extends Flags> implements Running<F> {
     return speaker;
   }
 
-  /** Makes room for the next thing: no text, ordinary faces, and carried things each in its own place. */
+  /** Makes room for the next thing: no text, and ordinary faces. */
   private quiet(): void {
     this.captions.clear();
-    this.inventory.apart();
     this.picture.figures.calmDown();
   }
 

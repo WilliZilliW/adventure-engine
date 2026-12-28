@@ -164,8 +164,4 @@ export const yard: GameDef<YardFlags> = {
   ],
   useAnything: (turn, item, hotspot) =>
     turn.say(`The ${item} has nothing to do with a ${String(hotspot.id)}.`),
-  combineAnything: (turn, item, on) =>
-    item === 'nail' || on === 'nail'
-      ? turn.say(`The ${item} is in the ${on}.`, 'And out again.')
-      : turn.say(`The ${item} and the ${on} go on being two things.`),
 };
