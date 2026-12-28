@@ -251,7 +251,7 @@ Only when the maker wants one, and after the texts are finished: every line that
 3. Write it anew, and do not translate word for word. How each person speaks (step 1 above) holds in every language: a joke that lives on a word gets another joke in the same place, a rhyme gets a rhyme. A hint must still say what the picture and the puzzle say: look at the puzzle first when it is about words.
 4. A name that stands inside other sentences gets the forms that they need: `{ name: 'lamppu', all: 'lampulle' }` with `{item:all}`. `phrase` in the texts of the game makes that possible. A sentence that is glued together from pieces can not be translated ([W3C](https://www.w3.org/International/articles/composite-messages/)).
 5. No word that matters is painted into a picture. A sign that has to be read is a text on top of it, or `shows` of a page tells what it says.
-6. `npm run texts -- fi --check` has to be silent, and a test of the game keeps it so. Then play the game through in that language and look at every place: a word of ten letters may need three times the room ([W3C](https://www.w3.org/International/articles/article-text-size)).
+6. `npm run texts -- fi --check` has to be silent, and a test of the game keeps it so. Then play the game through in that language, `LANGUAGE=fi npm run playtest`, and look at the picture of every place: a word of ten letters may need three times the room ([W3C](https://www.w3.org/International/articles/article-text-size)).
 7. Somebody who speaks the language as their own reads it before it is called done.
 
 A dialect, plain words for whoever finds long sentences hard, or the language of another country is a language with `like`: only what is different is written, and the rest comes from the one that it names.
