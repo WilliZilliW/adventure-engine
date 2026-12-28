@@ -6,7 +6,7 @@ import { facesOf, filmed, headIn, headOf, poseOf, shotNamed, shotsOf } from '../
 import { person } from '../core/person';
 import { layOut, missingIn, mouthsOf, type Puppet, poseAt, together } from '../core/puppet';
 import { largestScale, layOutSheets, spread } from '../core/sheet';
-import { jobsOf, wordsToThinkOf } from '../view/art-plan';
+import { type Detail, jobsOf, wordsTooLong, wordsToThinkOf } from '../view/art-plan';
 
 describe('colours', () => {
   it('come back as they were', () => {
@@ -353,6 +353,38 @@ describe('what is asked of whoever paints', () => {
     for (const one of all) expect(one).toMatch(/details.*: three brass buttons; plain wool on the chest\./);
     // Whoever has nothing to say about them says nothing.
     for (const one of ask()) expect(one).not.toMatch(/details/);
+  });
+
+  it('tells from which side a detail is seen, and leaves it out where that side is not', () => {
+    const ask = (sides: ('front' | 'back' | undefined)[], details: Detail[]) =>
+      jobsOf(
+        {
+          folder: 'a',
+          out: 'o',
+          cut: 'c',
+          style: 'an ink drawing',
+          films: { ann: { words: 'Ann.', details } },
+        },
+        {
+          looks: { ann: sides.map((side) => ({ name: 'rest', move: 'rest', at: 0, ...(side && { side }) })) },
+        },
+      )[0]?.prompt;
+    const pocket: Detail = { words: 'one pocket on the chest', seen: ['side', 'front'] };
+    const bow: Detail = { words: 'a bow', seen: ['back'] };
+    expect(ask([undefined, 'front', 'back'], [pocket, bow, 'brown shoes'])).toContain(
+      'one pocket on the chest, which is seen only from the side and from the front; a bow, which is seen only from behind; brown shoes.',
+    );
+    // What is named is painted, so nobody hears of a bow that no figure on the picture shows.
+    expect(ask([undefined], [pocket, bow])).not.toContain('a bow');
+    expect(ask([undefined], [bow])).not.toContain('details');
+  });
+
+  it('are told when they are longer than a painter reads', () => {
+    const job = { out: 'paintings/a.webp', images: [], w: 16, h: 16, seed: 1 };
+    expect(wordsTooLong([{ ...job, prompt: 'word '.repeat(400) }])).toEqual([]);
+    expect(wordsTooLong([{ ...job, prompt: 'word '.repeat(500) }])).toEqual([
+      expect.stringContaining('paintings/a.webp: 2500 letters'),
+    ]);
   });
 
   it('tells what somebody is made of who is not of flesh and blood', () => {

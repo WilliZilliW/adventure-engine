@@ -142,6 +142,8 @@ export interface Art<F extends Flags> {
    * same object again if nothing has changed.
    */
   puppets?: () => Record<string, DrawnPuppet>;
+  /** The address of a drawing of a carried thing that has no picture in `icons` yet. The engine draws one without this. */
+  icon?: (id: string) => string | undefined;
 }
 
 /** How somebody who speaks is shown. */

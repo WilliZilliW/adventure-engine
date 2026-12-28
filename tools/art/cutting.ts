@@ -280,6 +280,7 @@ export async function cutItems({ made, cut, notes }: Out): Promise<void> {
     const raw = await painting(`items-${i + 1}`);
     if (!raw) {
       notes.push(`items-${i + 1} is not painted yet`);
+      cut.open?.push(...ids.map((id) => `item-${id}`));
       continue;
     }
     const by = raw.width / W;
@@ -317,6 +318,7 @@ export async function cutPlaces({ made, cut, notes }: Out): Promise<void> {
     const base = await finishedPlace(name);
     if (!base) {
       notes.push(`place-${name} is not painted yet`);
+      cut.open?.push(`place-${name}`);
       continue;
     }
     const big = larger(base, w, h);
@@ -340,6 +342,7 @@ export async function cutPlaces({ made, cut, notes }: Out): Promise<void> {
       const more = await painting(`things-${name}-${i + 1}`);
       if (!more) {
         notes.push(`things-${name}-${i + 1} is not painted yet: ${ids.join(', ')}`);
+        cut.open?.push(...ids.map((id) => `thing-${name}-${id}`));
         continue;
       }
       const mask = canvasOf(base.width, base.height, draw);

@@ -2029,10 +2029,11 @@ html {
   flex: 1;
 }
 
+/* The choices stand together beside their name, also when they take two rows, or all below it if there is no room. */
 .settings .sizes {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.3em 0.8em;
+  gap: 0.3em 0.6em;
   margin: 0;
   padding: 0;
   border: 0;
@@ -2040,8 +2041,20 @@ html {
 
 .settings .sizes legend {
   float: left;
-  margin-right: 1em;
-  white-space: nowrap;
+  min-width: 7em;
+  padding: 0;
+}
+
+.settings .sizes div {
+  display: flex;
+  flex: 1 1 11em;
+  flex-wrap: wrap;
+  gap: 0.3em 0.8em;
+}
+
+/* The languages stand above the others on the opening screen, as one row more of the same list. */
+.settings + :is(.all-settings, .more-settings) {
+  margin-top: 0.6em;
 }
 
 /* Always in sight, also when the text is large and the rest scrolls. */
