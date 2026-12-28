@@ -134,7 +134,7 @@ const FEELINGS: Record<string, string> = {
   glad: 'glad, with a warm smile',
   merry: 'laughing heartily, with half-shut eyes and a broad grin',
   cross: 'angry, with the brows pulled down and together, a hard look and the corners of the mouth down',
-  sad: 'sad, with the inner ends of the brows raised, tired eyes and the corners of the mouth down',
+  sad: 'sad, with the inner ends of the brows raised, lowered eyes and the corners of the mouth down',
   afraid: 'terrified, with eyes wide open, raised brows and a small round mouth',
   amazed: 'astonished, with eyes wide open, brows high up and a round mouth',
   sly: 'sly, with a crooked smile, narrowed eyes and one raised brow',
@@ -285,15 +285,12 @@ export function jobsOf(
         one,
         `One and the same figure is seen in several positions, like the pictures of a film. The first one is finished, and the others are only simple flat dolls. Paint every doll as well, as ${plan.style}${even}, with ${alive}, so that it is the same one as the finished one, with ${same}. ${bare ? 'Every spike, spot and claw that is drawn on a doll is painted there, in the same place and of the same size.' : 'Every pocket, button, collar and cuff that is drawn on a doll is painted there, in the same place and of the same size, and the cloth between them is plain.'} ${words}${care}`,
       );
-    for (const { name: one, face } of heads[name] ?? [])
+    // The calm one is the finished head itself. Whoever paints it once more paints somebody else.
+    for (const { name: one, face } of (heads[name] ?? []).filter((head) => head.face.name !== 'rest'))
       jobs.push({
         out: `paintings/film-${one}.webp`,
         images: [`sources/film-${name}-face.png`],
-        prompt: `${
-          face.name === 'rest'
-            ? `Paint this head once more, as ${plan.style}${even}, in finer detail. It is calm, looks ahead with open eyes and has a shut mouth.`
-            : `Change only the expression of this face. ${faceIn(face)} It stays ${plan.style}.`
-        } Everything else stays exactly as it is: ${bare ? 'the nose, the ears' : 'the hair, the nose, the ears, the clothes'}, the skin with every spot and wrinkle in it, the outline, the size and the place of the head. The background stays empty.`,
+        prompt: `Change only the expression of this face. ${faceIn(face)} It is the very same one: ${words}${face.shut ? '' : ' The eyes have the same size, shape and colour as in the picture.'} Everything else stays exactly as it is and as it is painted: ${bare ? 'the nose, the ears' : 'the hair, the nose, the ears, the clothes'}, the smoothness and the colour of the skin, the outline, the size and the place of the head. The background stays empty.`,
         w: CLOSE,
         h: CLOSE,
         seed,
