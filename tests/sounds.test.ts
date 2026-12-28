@@ -2,8 +2,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
-  bigSoundBank,
   fileOf,
+  freesound,
   licenceProblem,
   mayFetch,
   momentsIn,
@@ -220,7 +220,9 @@ describe('the plan', () => {
 });
 
 describe('recordings', () => {
-  const door = bigSoundBank(302, 'Creaking Door #1');
+  const door = freesound('dev/302', 'Creaking door', 'Joe', 'CC0');
+  /** What the maker has recorded. */
+  const kettle = { ...door, file: '0302' };
   const birds = {
     page: 'https://example.org/birds',
     title: 'Birds in May',
@@ -248,15 +250,17 @@ describe('recordings', () => {
 
   it('are left alone by tools where the library asks for that', () => {
     expect(mayFetch(birds.file)).toBe(true);
-    expect(mayFetch(door.file)).toBe(false);
+    expect(mayFetch(door.file)).toBe(true);
+    expect(mayFetch(kettle.file)).toBe(false);
     expect(mayFetch('https://bigsoundbank.com/UPLOAD/mp3/0302.mp3')).toBe(false);
     expect(mayFetch('https://www.opengameart.org/x.ogg')).toBe(false);
   });
 
   it('are found by how their name begins', () => {
-    expect(fileOf(door, ['03021.mp3', '0302.wav'])).toBe('0302.wav');
-    expect(fileOf(door, ['0302-creaking-door.mp3'])).toBe('0302-creaking-door.mp3');
-    expect(fileOf(door, ['03021.mp3'])).toBeUndefined();
+    expect(fileOf(kettle, ['03021.mp3', '0302.wav'])).toBe('0302.wav');
+    expect(fileOf(kettle, ['0302-kettle.mp3'])).toBe('0302-kettle.mp3');
+    expect(fileOf(kettle, ['03021.mp3'])).toBeUndefined();
+    expect(fileOf(door, ['302.wav'])).toBe('302.wav');
     expect(fileOf(birds, ['Birds in May.ogg'])).toBe('Birds in May.ogg');
   });
 
@@ -326,10 +330,7 @@ describe('recordings', () => {
 
   it('name those first who have to be named, and everybody once', () => {
     const made = { a: { from: door }, b: { from: birds }, c: { from: door }, d: {} };
-    expect(soundCredits(made)).toEqual([
-      '“Birds in May” by Ann, CC BY 4.0, shortened',
-      'Joseph Sardin, BigSoundBank.com',
-    ]);
+    expect(soundCredits(made)).toEqual(['“Birds in May” by Ann, CC BY 4.0, shortened', 'Joe']);
   });
 });
 

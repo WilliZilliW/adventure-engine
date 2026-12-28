@@ -13,8 +13,8 @@ export interface Recording {
   /** `CC0`, `public domain` or `CC BY 4.0`. No other will do. */
   licence: string;
   /**
-   * The file as it came, in the folder `recordings` beside the plan: its name, or how the name begins. An address of a
-   * library that lets tools fetch is loaded into that folder.
+   * The address of the file. `tools/sound.mjs` loads it into the folder `recordings` beside the plan. What the maker has
+   * recorded lies there already, and then this is its name, or how its name begins.
    */
   file: string;
 }
@@ -44,7 +44,7 @@ export function licenceProblem({ licence, by, page, title }: Recording): string 
   return undefined;
 }
 
-/** Libraries that ask tools to keep their hands off the files. A person takes them from the page. */
+/** Libraries that ask tools to keep their hands off the files. */
 const BY_HAND = ['bigsoundbank.com', 'lasonotheque.org', 'opengameart.org', 'freesound.org'];
 
 /** Whether a tool may load the file. */
@@ -54,13 +54,30 @@ export function mayFetch(file: string): boolean {
   return !BY_HAND.some((host) => hostname === host || hostname.endsWith(`.${host}`));
 }
 
-/** One out of BigSoundBank, whose files have the number of the sound as their name. */
-export const bigSoundBank = (id: number, title: string): Recording => ({
-  page: `https://bigsoundbank.com/s${id}.html`,
+/**
+ * One out of FSD50K, fifty thousand recordings from Freesound that a university has collected with their makers and licences,
+ * and that may be loaded by tools. `clip` is where it is there: `dev/425873`. The number is that of the sound at Freesound.
+ */
+export const freesound = (
+  clip: string,
+  title: string,
+  by: string,
+  licence: 'CC0' | 'CC BY 3.0',
+): Recording => ({
+  page: `https://freesound.org/s/${clip.split('/')[1]}/`,
   title,
-  by: 'Joseph Sardin, BigSoundBank.com',
-  licence: 'CC0',
-  file: String(id).padStart(4, '0'),
+  by,
+  licence,
+  file: `https://huggingface.co/datasets/Fhrozen/FSD50k/resolve/main/clips/${clip}.wav`,
+});
+
+/** Music by Kevin MacLeod. He is named in every game that uses it. */
+export const incompetech = (title: string): Recording => ({
+  page: 'https://incompetech.com/music/royalty-free/music.html',
+  title,
+  by: 'Kevin MacLeod (incompetech.com)',
+  licence: 'CC BY 4.0',
+  file: `https://incompetech.com/music/royalty-free/mp3-royaltyfree/${encodeURIComponent(title)}.mp3`,
 });
 
 /** The one of these files that is meant. The name can go on after what the plan says, but not with another number. */
@@ -128,11 +145,13 @@ export function trimmed(
   return looped(taken, overlap);
 }
 
-/** Everybody whose recordings are in a game, each once, with those first who have to be named. */
+/** Every recording in a game, each once, with those first whose makers have to be named. */
 export const sourcesIn = (made: Record<string, { from?: Recording }>): Recording[] => {
   const all = Object.values(made).flatMap(({ from }) => (from ? [from] : []));
   return all
-    .filter(({ page }, i) => all.findIndex((other) => other.page === page) === i)
+    .filter(
+      ({ page, title }, i) => all.findIndex((other) => other.page === page && other.title === title) === i,
+    )
     .sort((a, b) => Number(/^cc by/i.test(b.licence)) - Number(/^cc by/i.test(a.licence)));
 };
 

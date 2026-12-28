@@ -19,8 +19,8 @@ import { politely } from './politely.mjs';
  *
  * With `--alone` the page has the sounds in itself, so that it can be sent to somebody as one file.
  *
- * The recordings are in the folder `recordings` beside the plan. What a library lets tools load is loaded there, and what a
- * person has to fetch stands on the page with its address. `recordings/SOURCES.md` tells where everything is from.
+ * The recordings are loaded into the folder `recordings` beside the plan. What the maker has recorded is put there by hand.
+ * `recordings/SOURCES.md` tells where everything is from.
  *
  * Needs ffmpeg. Beside the plan it writes a page on which one can hear all of them and write what is wrong with each:
  * no tool can tell whether a sound is good, only somebody who listens.
@@ -220,7 +220,7 @@ if (sources.length > 0)
       .map(
         ({ page: at, title, by, licence }) =>
           `| [${title}](${at}) | ${by} | ${licence} | ${Object.entries(all)
-            .filter(([, { from }]) => from?.page === at)
+            .filter(([, { from }]) => from?.page === at && from.title === title)
             .map(([name]) => name)
             .join(', ')} |`,
       )
@@ -230,7 +230,7 @@ const drafts = jobs.filter(({ from }) => !from).map(({ name }) => name);
 if (drafts.length > 0) console.log(`Only calculated, as a draft: ${drafts.join(', ')}`);
 if (wanted.length > 0)
   console.log(
-    `Somebody has to fetch these into ${kept}:\n${wanted.map(([name, { page: at, title }]) => `- ${name}: ${title}, ${at}`).join('\n')}`,
+    `These are not in ${kept} yet:\n${wanted.map(([name, { page: at, title }]) => `- ${name}: ${title}, ${at}`).join('\n')}`,
   );
 
 const page = resolve(plan.page ?? join(dirname(file), 'sounds.html'));
@@ -251,7 +251,7 @@ td,th{padding:.4rem .8rem .4rem 0;text-align:left;vertical-align:middle}input{wi
 <h1>Sounds</h1><p>Listen, and write beside a sound what is wrong with it. The button copies what you have written.</p>
 ${
   wanted.length > 0
-    ? `<h2>Still to be fetched</h2><p>These libraries ask tools not to load their files. Open each page, download the sound, and put it into <code>${safe(kept)}</code>.</p><ul>${wanted
+    ? `<h2>Missing</h2><p>These recordings are not in <code>${safe(kept)}</code> yet.</p><ul>${wanted
         .map(
           ([name, { page: at, title }]) =>
             `<li><b>${safe(name)}</b>: <a href="${safe(at)}">${safe(title)}</a></li>`,

@@ -1,18 +1,28 @@
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { politely } from './politely.mjs';
 
 /**
- * Looks for recordings in libraries whose licences let a game use them, and prints what goes into `art/sounds.ts`:
+ * Looks for recordings in libraries that let a tool load them and a game use them, and prints what goes into `art/sounds.ts`:
  *
- *   node src/engine/tools/find-sound.mjs "creaking door"         what there is, with its length, its maker and its licence
- *   node src/engine/tools/find-sound.mjs "creaking door" --under 5   nothing longer than five seconds
- *   node src/engine/tools/find-sound.mjs 3211 3205                whether these of BigSoundBank are really free
+ *   node src/engine/tools/find-sound.mjs door creak            what there is, with its length, its maker and its licence
+ *   node src/engine/tools/find-sound.mjs door creak --under 5  nothing longer than five seconds
+ *   node src/engine/tools/find-sound.mjs door creak --free     only where nobody has to be named
+ *   node src/engine/tools/find-sound.mjs medieval flute --music
  *
- * BigSoundBank is searched on its pages, and its files are fetched by a person, because it asks for that. Wikimedia Commons
- * lets a tool load them. It has rules about how often one may ask, so a search can take a minute: see `politely.mjs`.
+ * The libraries: FSD50K, which has fifty thousand recordings from Freesound, Wikimedia Commons, and for music Incompetech.
+ * Their lists are loaded once and kept in `node_modules/.cache`. Commons counts how often one asks, so it can take a minute.
  */
 const rest = process.argv.slice(2);
-const under = rest.includes('--under') ? Number(rest[rest.indexOf('--under') + 1]) : Number.POSITIVE_INFINITY;
-const words = rest.filter((word, i) => !word.startsWith('--') && rest[i - 1] !== '--under');
+const numberAfter = (name, other) => (rest.includes(name) ? Number(rest[rest.indexOf(name) + 1]) : other);
+const [under, over, most] = [
+  numberAfter('--under', Number.POSITIVE_INFINITY),
+  numberAfter('--over', 0),
+  numberAfter('--most', 12),
+];
+const words = rest
+  .filter((word, i) => !word.startsWith('--') && !['--under', '--over', '--most'].includes(rest[i - 1]))
+  .flatMap((word) => word.toLowerCase().split(/\s+/));
 if (words.length === 0) throw new Error('What are you looking for?');
 
 const plain = (html) =>
@@ -27,41 +37,105 @@ const plain = (html) =>
 const seconds = (length) => length.split(':').reduce((sum, part) => sum * 60 + Number(part), 0);
 const said = (one) => `'${one.replaceAll('\\', '\\\\').replaceAll("'", "\\'")}'`;
 
-if (words.every((word) => /^\d+$/.test(word))) {
-  for (const id of words) {
-    const page = await (await politely(`https://bigsoundbank.com/s${id}.html`)).text();
-    const free = /Free and Royalty Free/i.test(plain(page));
-    const title = plain(page.match(/<h1[^>]*>(.*?)<\/h1>/s)?.[1]);
-    console.log(`${id} ${title}: ${free ? 'free and royalty free' : 'NOT free for a game'}`);
+const cache = join('node_modules', '.cache', 'find-sound');
+/** A list of a library, loaded once. */
+async function list(name, address) {
+  const file = join(cache, name);
+  if (!existsSync(file)) {
+    mkdirSync(cache, { recursive: true });
+    writeFileSync(file, await (await politely(address)).text());
   }
-  process.exit(0);
+  return readFileSync(file, 'utf8');
 }
 
-async function bigSoundBank(what) {
-  const page = await (await politely(`https://bigsoundbank.com/search?q=${encodeURIComponent(what)}`)).text();
-  return [
-    ...page.matchAll(
-      /<h2[^>]*><a href='\/[^']*-s(\d+)\.html'>(.*?)<\/a>.*?<\/button><\/div><\/div><div>(.*?)<\/div>/gs,
-    ),
-  ].map(([, id, title, about]) => {
-    const text = plain(about);
-    return {
-      title: plain(title),
-      about: text.replace(/ ?UCS Category.*/, ''),
-      seconds: seconds(text.match(/Length: ([\d:]+)/)?.[1] ?? '0'),
-      licence: 'CC0',
-      page: `https://bigsoundbank.com/s${id}.html`,
-      as: `bigSoundBank(${Number(id)}, ${said(plain(title))})`,
-    };
-  });
+/** How well something is described by the words. A title counts more than a tag, and a tag more than a description. */
+function match(texts) {
+  let points = 0;
+  for (const word of words) {
+    // The beginning of a word: `creak` finds `creaking`, but not `bull` the `bullet`.
+    const is = new RegExp(`(^|[^a-z])${word.replace(/[^\w]/g, '.')}(s|es|ed|ing|y|ling)?([^a-z]|$)`, 'i');
+    const best = texts.findIndex((text) => is.test(text));
+    if (best < 0) return 0;
+    points += [6, 4, 2, 1][best] ?? 1;
+  }
+  return points;
 }
 
-async function commons(what) {
+const FSD = 'https://huggingface.co/datasets/Fhrozen/FSD50k/resolve/main';
+async function fsd50k() {
+  const all = [];
+  for (const part of ['dev', 'eval']) {
+    const clips = JSON.parse(await list(`${part}.json`, `${FSD}/metadata/${part}_clips_info_FSD50K.json`));
+    const labels = new Map(
+      (await list(`${part}.csv`, `${FSD}/labels/${part}.csv`))
+        .split('\n')
+        .slice(1)
+        .map((line) => [
+          line.slice(0, line.indexOf(',')),
+          line.match(/"([^"]*)"/)?.[1] ?? line.split(',')[1],
+        ]),
+    );
+    for (const [id, { title, tags, description, license, uploader }] of Object.entries(clips)) {
+      const licence = /zero/.test(license) ? 'CC0' : /\/by\/3/.test(license) ? 'CC BY 3.0' : undefined;
+      if (!licence) continue;
+      const heard = (labels.get(id) ?? '').replaceAll('_', ' ');
+      const points = match([title.replace(/[_-]/g, ' '), heard, tags.join(' '), description]);
+      if (points > 0) all.push({ id, part, title, description, licence, uploader, heard, points });
+    }
+  }
+  // Where nobody has to be named comes first, if both are as good.
+  const best = all
+    .sort((a, b) => b.points - a.points || a.licence.localeCompare(b.licence) * -1)
+    .slice(0, 500);
+  // How long they are is seen from the size of the files.
+  const sizes = new Map();
+  if (best.length > 0) {
+    const answer = await fetch('https://huggingface.co/api/datasets/Fhrozen/FSD50k/paths-info/main', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ paths: best.map(({ part, id }) => `clips/${part}/${id}.wav`) }),
+    });
+    if (!answer.ok) throw new Error(`${answer.status} from huggingface.co, asked how long the sounds are`);
+    for (const { path, size } of await answer.json()) sizes.set(path, size);
+  }
+  return best.map(({ id, part, title, description, licence, uploader, heard }) => ({
+    title,
+    about: `${heard}. ${plain(description).slice(0, 140)}`,
+    // 44 100 numbers of two bytes a second, after a head of 44 bytes.
+    seconds: Math.round((sizes.get(`clips/${part}/${id}.wav`) - 44) / 8820) / 10,
+    licence,
+    page: `https://freesound.org/s/${id}/`,
+    as: `freesound('${part}/${id}', ${said(title)}, ${said(uploader)}, '${licence}')`,
+  }));
+}
+
+async function incompetech() {
+  const all = JSON.parse(
+    await list('incompetech.json', 'https://incompetech.com/music/royalty-free/pieces.json'),
+  );
+  return all
+    .map((one) => ({
+      ...one,
+      points: match([one.title, one.feel ?? '', one.instruments ?? '', one.description ?? '']),
+    }))
+    .filter(({ points }) => points > 0)
+    .sort((a, b) => b.points - a.points)
+    .map(({ title, feel, instruments, bpm, description, length }) => ({
+      title,
+      about: `${feel}. ${instruments}. ${bpm} beats a minute. ${plain(description).slice(0, 160)}`,
+      seconds: seconds(length),
+      licence: 'CC BY 4.0',
+      page: 'https://incompetech.com/music/royalty-free/music.html',
+      as: `incompetech(${said(title)})`,
+    }));
+}
+
+async function commons() {
   const ask = new URLSearchParams({
     action: 'query',
     format: 'json',
     generator: 'search',
-    gsrsearch: `filetype:audio ${what}`,
+    gsrsearch: `filetype:audio ${words.join(' ')}`,
     gsrnamespace: '6',
     gsrlimit: '20',
     prop: 'imageinfo',
@@ -96,19 +170,25 @@ async function commons(what) {
     });
 }
 
-for (const [library, search] of [
-  ['BigSoundBank', bigSoundBank],
-  ['Wikimedia Commons', commons],
-]) {
+const libraries = rest.includes('--music')
+  ? { Incompetech: incompetech, 'Wikimedia Commons': commons }
+  : { 'Freesound, in FSD50K': fsd50k, 'Wikimedia Commons': commons };
+for (const [library, search] of Object.entries(libraries)) {
   console.log(`\n${library}`);
-  const found = await search(words.join(' ')).catch((error) => {
+  const found = await search().catch((error) => {
     console.log(`  ${error.message}`);
     return [];
   });
-  const short = found.filter((one) => one.seconds <= under);
-  if (short.length === 0) console.log('  nothing');
-  for (const one of short)
+  const fit = found.filter(
+    (one) =>
+      !(one.seconds > under) &&
+      !(one.seconds < over) &&
+      !(rest.includes('--free') && /^CC BY/.test(one.licence)),
+  );
+  if (fit.length === 0) console.log('  nothing');
+  for (const one of fit.slice(0, most))
     console.log(
       `  ${one.title}, ${one.seconds} s, ${one.licence}. ${one.about}\n    ${one.page}\n    is: ${one.as},`,
     );
+  if (fit.length > most) console.log(`  and ${fit.length - most} more: --most ${fit.length}`);
 }

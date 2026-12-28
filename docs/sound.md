@@ -8,18 +8,18 @@ A game needs no sound to begin with, and a game without any has no settings for 
 
 **The sounds of a finished game are recordings.** Calculated ones sound like a drawing of the thing, and are only a draft that can be heard until the recording is there. Decided by Vili on 28 December 2026.
 
-| Library | What it allows | How the files come |
+**These let a tool load their files**, so Claude finds and fetches everything by itself, and nobody has to download anything:
+
+| Library | What is there | Licences |
 |---|---|---|
-| [BigSoundBank](https://bigsoundbank.com/licenses.html) | About everything, recorded by one person, Joseph Sardin, who gives it away as CC0: also for games that are sold, and nobody has to be named. Only what says "Free and Royalty Free" on its page | **A person downloads them.** [It asks tools](https://bigsoundbank.com/ai.txt) to search its pages, but to leave the files alone. All results of one search come as one zip, without an account |
-| [Wikimedia Commons](https://commons.wikimedia.org/wiki/Commons:Licensing) | Every file has its own licence. Birds, machines, old recordings, classical music played by orchestras and by musicians of the American army | The tool loads them, slowly: Commons [counts how often one asks](https://www.mediawiki.org/wiki/Wikimedia_APIs/Rate_limits) |
-| [Freesound](https://freesound.org/help/faq/) | CC0, CC BY and CC BY-NC, sound by sound. The last one is not for a game that is ever sold | A person with an account |
-| [OpenGameArt](https://opengameart.org/) | Sounds and music made for games, each with its own licence | A person. It lets no tools in |
-| [Incompetech](https://incompetech.com/music/royalty-free/licenses/) | Much music in many moods. Free if the maker is named | A person: the words of the credit are on the page of each piece |
+| [Freesound](https://freesound.org/help/faq/), as [FSD50K](https://zenodo.org/records/4060432) | About 43 000 recordings that a game may use, from a third of a second to half a minute: things, people, animals, weather, instruments. A university has collected them, with the maker and the licence of each | CC0 for nearly half of them, CC BY for the others |
+| [Wikimedia Commons](https://commons.wikimedia.org/wiki/Commons:Licensing) | Longer ones: birds, machines, places, old recordings, classical music | Every file its own |
+| [Incompetech](https://incompetech.com/music/royalty-free/faq.html) | Music in every mood, by Kevin MacLeod, with instruments and beats a minute in the list | CC BY: he is named where the player finds it |
 | **The maker's telephone** | A voice, the kettle at home, a real door | Everybody who is heard must have agreed |
 
-Looked up on 28 December 2026. FreePD has closed.
+Looked up on 28 December 2026. Others ask tools to stay away, and that is respected: OpenGameArt lets none in, Pixabay did not answer one, Freesound itself wants an account, and [BigSoundBank](https://bigsoundbank.com/ai.txt) lets them search but not load. FreePD has closed.
 
-**Believe a licence only if it is given by whoever made the recording.** In the [Internet Archive](https://archive.org/developers/metadata-schema/index.html) anybody who uploads something fills in the licence, and the sounds of well-known animated films stand there as free. Take from there only what somebody has clearly recorded themselves. The same goes for every collection whose maker is not named.
+**Believe a licence only if it is given by whoever made the recording.** In the [Internet Archive](https://archive.org/developers/metadata-schema/index.html) anybody who uploads something fills in the licence, and the sounds of well-known animated films stand there as free. Take from there only what somebody has clearly recorded themselves. The same goes for every other library: read the description. "From C-Span" or "from the film" means that it was not theirs to give.
 
 **Music has two rights**, the tune and the recording, and both have to be free. An old recording is free in the United States a hundred years after it was published, if that was from 1923 to 1946 ([US Copyright Office](https://www.copyright.gov/music-modernization/pre1972-soundrecordings/)): in 2026 those until 1925. Other countries have their own terms.
 
@@ -30,39 +30,40 @@ What a game can use: `CC0`, `public domain` and `CC BY`, for which the maker, th
 First look for them. Take more than one of each to choose from:
 
 ```sh
-npm run find-sound -- "creaking door" --under 5   # what there is, how long, by whom, and the line for the plan
-npm run find-sound -- 3205 1703                    # whether these of BigSoundBank are really free
+npm run find-sound -- door creak --under 5      # what there is, how long, by whom, and the line for the plan
+npm run find-sound -- birds village --over 20 --free   # long enough to go round, and nobody has to be named
+npm run find-sound -- medieval flute --music
 ```
 
 A plan, `art/sounds.ts`, tells what the game uses. It is not shipped with the game.
 
 ```ts
-import { bigSoundBank } from '../src/engine/core/recordings';
+import { freesound, incompetech } from '../src/engine/core/recordings';
 import type { SoundPlan } from '../src/engine/core/sound-plan';
 
 export const plan: SoundPlan = {
   out: 'public/sounds',
   made: 'src/show/sounds.json',
   sounds: {
-    door: { is: bigSoundBank(3205, 'Creaking Door #2'), draft: 'door opens', words: 'a door creaks' },
+    door: { is: freesound('dev/12345', 'Old door', 'somebody', 'CC0'), words: 'a door creaks' },
     // Single steps out of a walk: grass-1, grass-2, grass-3.
-    grass: { is: bigSoundBank(1234, 'Steps in grass'), draft: 'steps', cuts: [[0.4, 0.8], [1.1, 1.5], [1.8, 2.2]] },
+    grass: { is: freesound('eval/23456', 'Walking in grass', 'somebody', 'CC0'), cuts: [[0.4, 0.8], [1.1, 1.5], [1.8, 2.2]] },
     // A minute that goes round without a seam.
     street: { is: { page: 'https://...', title: '...', by: '...', licence: 'CC BY 4.0', file: 'https://....ogg' }, cuts: [[10, 72]], overlap: 2 },
   },
-  music: { morning: { is: { ... }, cuts: [[0, 48]], overlap: 0.5 } },
+  music: { morning: { is: incompetech('The Britons'), beat: 180, cuts: [[0, 64]], overlap: 0.05 } },
 };
 ```
 
 ```sh
-npm run sounds                      # loads what a tool may load, makes what is new, and tells what a person has to fetch
+npm run sounds                      # loads the recordings, cuts them, and makes them equally loud
 npm run sounds -- --moments grass   # where something is heard in a recording: for cuts
 npm run sounds -- knock             # only this one, again
 npm run sounds -- --alone           # the page to listen to as one file, for sending
 ```
 
-- **What a person has to fetch** stands with its links at the top of `art/sounds.html`. The files go as they are into `art/recordings/`. Their names are found by how they begin, so nothing has to be renamed. Ask for all of them at once, not one by one.
-- As long as a recording is missing, its `draft` is heard, and the tool names the drafts every time.
+- The recordings lie in `art/recordings/` as they came. What the maker has recorded is put there by hand, with its name as `file`.
+- `draft` is a calculated sound that is heard as long as the recording is missing. The tool names the drafts every time.
 - Without `cuts` the silence before and after a sound goes by itself.
 - `art/recordings/SOURCES.md` is written by the tool: every page, maker and licence, and where it is heard. `CREDITS.md` of the game points to it. `soundCredits(made)` gives the lines for `credits` of the presentation.
 - A library may want to know how the user of a tool can be reached. Nothing is sent about them unless they say so: `CONTACT=... npm run sounds`.
@@ -79,7 +80,7 @@ loops: ({ view }) => (view === 'street' ? { street: 1 } : {}),
 music: () => ({ name: 'morning' }),
 ```
 
-**What to look for.** What touches what: what it is made of, how large it is, how hard it is hit. The recording should have nothing else in it: no voices, no cars, no birds in a cellar. All sounds of one place should come from rooms of the same kind, or the door is in a church and the lamp in a cupboard. A recording that is too long can be cut, but one with an echo can not be dried.
+**What to look for.** Take three that could do, and read their descriptions. What touches what: what it is made of, how large it is, how hard it is hit. The recording should have nothing else in it: no voices, no cars, no birds in a cellar. All sounds of one place should come from rooms of the same kind, or the door is in a church and the lamp in a cupboard. A recording that is too long can be cut, but one with an echo can not be dried.
 
 ## Calculated sounds, for a draft
 
