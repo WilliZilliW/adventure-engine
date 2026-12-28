@@ -168,7 +168,7 @@ export interface Presentation<F extends Flags> {
   icons?: Record<string, Icon<F>>;
   sounds?: Record<string, SoundFile>;
   /** Background sounds and their levels. */
-  loops?: (state: Readonly<GameState<F>>) => Record<string, number>;
+  loops?: (state: Readonly<GameState<F>>) => Partial<Record<string, number>>;
   /** The music of this state. The same one goes on from place to place, and another one comes softly. */
   music?: (state: Readonly<GameState<F>>) => string | Music | undefined;
   /** The files in which a line is said aloud, in the order in which they are tried. Not every line needs one. */

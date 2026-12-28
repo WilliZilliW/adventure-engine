@@ -72,7 +72,7 @@ const running = await play(
       wood1: { urls: [thud(120)] },
       wood2: { urls: [thud(105)] },
     },
-    loops: ({ view }) => ({ crowd: view === 'stage' ? 0.5 : 0 }),
+    loops: ({ view }) => (view === 'stage' ? { crowd: 0.5 } : {}),
     music: ({ view, flags }) =>
       view === 'loft'
         ? undefined

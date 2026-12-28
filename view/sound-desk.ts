@@ -53,7 +53,7 @@ export class SoundDesk {
   private readonly voices = new Map<string, Promise<AudioBuffer | undefined>>();
   private readonly buffers = new Map<string, AudioBuffer>();
   private readonly loops = new Map<string, Loop>();
-  private wantedLoops: Record<string, number> = {};
+  private wantedLoops: Partial<Record<string, number>> = {};
   /** Whether a sound is left out now, because the player has skipped what it belongs to. */
   passedOver?: () => boolean;
 
@@ -222,7 +222,7 @@ export class SoundDesk {
   }
 
   /** Says which loops should be heard and how loud. All others fade out. */
-  setLoops(wanted: Record<string, number>, seconds = 1.2): void {
+  setLoops(wanted: Partial<Record<string, number>>, seconds = 1.2): void {
     this.wantedLoops = wanted;
     if (!this.context || !this.buses) return;
     const now = this.context.currentTime;
@@ -233,7 +233,7 @@ export class SoundDesk {
       loop.source.stop(now + seconds * 2);
       this.loops.delete(name);
     }
-    for (const [name, level] of Object.entries(wanted)) {
+    for (const [name, level = 0] of Object.entries(wanted)) {
       const buffer = this.buffers.get(name);
       if (!buffer || level <= 0) continue;
       let loop = this.loops.get(name);
