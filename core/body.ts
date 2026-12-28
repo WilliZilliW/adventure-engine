@@ -16,6 +16,8 @@ export interface Bone {
   turn?: number;
   front?: number;
   box: { w: number; h: number; joint: [number, number] };
+  /** How far round the box something may stick out of it: a long nose, a hat, a bag, the skirts of a coat. */
+  room?: number;
   /** The drawings that it needs. The first one is seen when nothing says anything else. */
   shows: string[];
 }

@@ -910,6 +910,25 @@ const artChecks = {
     assert.equal(told.length, 2, told.join('; '));
     await look();
   },
+  async 'a long nose is cut off only where there is no room for it'(game) {
+    const seen = await game.run(`(async () => {
+      const { dressed, stamp } = await import('/view/plain.ts');
+      const nose = (room) => {
+        const box = { w: 20, h: 20, joint: [10, 20] };
+        const body = { tall: 20, moves: {}, bones: [{ id: 'head', at: [0, 0], box, shows: ['plain'], room }] };
+        const puppet = dressed(body, (ctx, { box }) => ctx.fillRect(0, box.h / 2 - 2, box.w + 8, 4));
+        const canvas = document.createElement('canvas');
+        const ctx = canvas.getContext('2d');
+        stamp(ctx, puppet, {}, 50, 60);
+        return [45, 57, 64, 70].map((x) => ctx.getImageData(x, 50, 1, 1).data[3]);
+      };
+      return [nose(undefined), nose(10)];
+    })()`);
+    assert.deepEqual(seen, [
+      [255, 255, 0, 0],
+      [255, 255, 255, 0],
+    ]);
+  },
   async 'a shining forehead stays on the head, and one sees through under an arm'(game) {
     const seen = await game.run(`(async () => {
       const { canvasOf, cutOut } = await import('/tools/art/paint-over.ts');
@@ -1155,12 +1174,12 @@ const words = process.env.CHECKS?.split(',') ?? [''];
 const wanted = Object.entries(checks).filter(([name]) => words.some((w) => name.includes(w)));
 /** All at the same time, unless `AT_ONCE` says how many. A computer without a graphics card needs a small number. */
 const atOnce = Math.max(Number(process.env.AT_ONCE) || wanted.length, 1);
-const results = [];
 let next = 0;
 const worker = async () => {
   while (next < wanted.length) {
     const i = next++;
-    results[i] = await runCheck(wanted[i], i);
+    // As they are done, so that a long run tells at once what has gone wrong.
+    console.log(await runCheck(wanted[i], i));
   }
 };
 const runCheck = async ([name, check], i) => {
@@ -1187,4 +1206,3 @@ const runCheck = async ([name, check], i) => {
 };
 await Promise.all(Array.from({ length: Math.min(atOnce, wanted.length) }, worker));
 await server?.close();
-console.log(results.join('\n'));

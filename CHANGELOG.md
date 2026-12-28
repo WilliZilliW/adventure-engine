@@ -75,6 +75,7 @@ What a player of an older game can notice: a click on nothing is answered with a
 - New: `bar` of a sound with music tells where it may go over into another: it waits for the end of the bar. `along` goes on from the same place in the tune, for the same music on other instruments.
 - Fixed: `loops` that give another sound in every place, as in the example of `docs/sound.md`, did not get past TypeScript.
 - Fixed: the sounds of a scene that is skipped were all heard at once. Now none of them is, and when a click cuts a cue short, only the first one after it.
+- Fixed: on a slow computer the same tune on other instruments came in half a second late. It catches up while it can hardly be heard.
 - Fixed: on a busy computer music could change beside the bar. It looks again where the tune is when the time is up.
 - New: `voices` for lines. The mouth follows the voice, the text stays as long as it lasts, and everything else is quieter meanwhile. Whoever wants to can put away the text of what is heard.
 - New: `steps` tells what the feet sound like on each ground. `lands` of a puppet tells when a foot comes down.
@@ -158,6 +159,7 @@ What a player of an older game can notice: a click on nothing is answered with a
 - New: `node src/engine/tools/review.mjs src/game/game.ts chart.md` reads a whole game by playing it in every order. It draws the puzzle chart, and tells what is never used, where nobody comes to the end, which texts are too long, said twice or missing, where there is no hint, and how many tries end in the same reply. `core/review.ts` and `core/chart.ts` do the same in a test.
 - New: `node src/engine/tools/playthrough.mjs src/game/game.ts screenshots` plays any game to its end on the screen, with a mouse. After everything it does it compares the screen with the rules, looks whether everything can be hit and read, and takes a picture of every place. A game no longer has to write its own.
 - New: bodies that can already move. `person`, `beast` and `bird` in `core/person.ts` and `core/animals.ts` give the joints and the moves of somebody of any size and shape: people from three sides, also in a gown, animals on four legs, and birds. The feet stay where they stand, however long the legs are. `dressed` in `view/plain.ts` gives them their drawings, and `plain` draws them in flat colours until a game has its own.
+- New: `room` of a bone lets a drawing stick out of its box: a nose, a hat, a bag.
 - New: a part of a puppet has `turn`, how it is turned when nothing bends it, and a move has `flows`, for one that does not stop at each of its positions.
 - New: `stamp` in `view/plain.ts` draws a figure in one position onto any canvas, for a portrait or a sheet.
 - New: `tools/try.mjs`, `npm run try` in a new game. It does single things with the mouse, told on the command line, and writes down everything that is said.

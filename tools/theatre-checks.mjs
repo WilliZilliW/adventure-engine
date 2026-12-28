@@ -286,17 +286,30 @@ export const theatreChecks = (folder) => ({
         const at = old.currentTime;
         change.call(this);
         const now = this.decks[this.at].element;
-        now.addEventListener('seeked', () => changes.push([at, now.currentTime - old.currentTime]), { once: true });
+        // Where the tune would be if nothing had changed.
+        const begun = performance.now();
+        const look = () => {
+          const apart = now.currentTime - at - (performance.now() - begun) / 1000;
+          if (!now.paused && !now.seeking && now.currentTime > 0) changes.push([at, apart - Math.round(apart / now.duration) * now.duration]);
+          if (performance.now() - begun < 6000) setTimeout(look, 50);
+          else window.looked = true;
+        };
+        look();
       }; }`);
     await game.spot('piper');
     await game.until('running.sound.music.playing === "high"');
-    await game.until('window.changes.length === 1');
+    await game.until('window.looked');
     assert.equal(await game.run('running.sound.music.heard.name'), 'high');
-    const [[at, apart]] = await game.run('window.changes');
-    // Nobody hears a tenth of a second here, and a slow computer needs a little more.
+    const changes = await game.run('window.changes');
+    const [at] = changes[0];
+    const apart = Math.abs(changes.at(-1)[1]);
     const off = Math.min(at % 1.2, 1.2 - (at % 1.2));
     assert.ok(off < 0.25, `It changed ${off} s beside the bar`);
-    assert.ok(Math.abs(apart) < 0.25, `The tunes are ${apart} s apart`);
+    // Nobody hears a tenth of a second here, and a slow computer needs a little more.
+    assert.ok(
+      apart < 0.15,
+      `The tunes are ${apart} s apart: ${changes.map((one) => one.map((n) => n.toFixed(2)))}`,
+    );
     // Somebody who changes their mind before the bar hears nothing of it.
     await game.settle();
     await game.run(`{ const { music } = running.sound; const slow = { name: 'slow', along: true };
