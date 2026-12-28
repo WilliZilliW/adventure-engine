@@ -9,6 +9,8 @@ What the first game that was made with the guide has shown. Nothing has to be ch
 - New: `drawings` of `painted` shows a place, its things and the carried things as they were drawn for the painter until they are painted, and not as the areas of what can be clicked. `cut` writes down what is still open, and the plan is not fetched any more when nothing is. `Art` has `icon` for the same in a look of its own, and `unpainted` of a `Picture` tells the play-through about it.
 - New: `details` of a film can tell from which sides they are seen, `{ words, seen: ['side', 'front'] }`. What is told to the painter no longer asks for the same pockets on every side.
 - New: `face` of a film names what the face has. It is told with every single expression, so that freckles stay and nobody grows old by being angry.
+- Mended: whoever nods has no gap in the collar any more. A painted collar can stand higher than the drawn one, so the head is told from the clothes by its colours, and it goes on a little under them. Cut the paintings again for it.
+- Changed: `art.mjs cut` takes about a third of the time.
 - New: `art.mjs sources` tells when a picture asks for more words than the painter reads. `paint.py` does not begin with such a one, takes more names out of `queue.txt` while it works, and stops after a picture when there is a file `stop`.
 - New: `texts.mjs fi --read` prints only the translation, and `--fill` takes a file of the same kind in. In the table stands which thing was used, or what was asked about, beside who says it.
 - Changed: `playthrough.mjs` builds the game and plays that, so that one can go on working at it. With an address it is as before. It tells in which talk a text lay over a face.
