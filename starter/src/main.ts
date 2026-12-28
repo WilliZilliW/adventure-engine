@@ -1,6 +1,6 @@
-import './engine/engine.css';
+import '../../engine.css';
 import './style.css';
-import { play } from './engine/play';
+import { play } from '../../play';
 import { game } from './game/game';
 import { presentation } from './show/presentation';
 

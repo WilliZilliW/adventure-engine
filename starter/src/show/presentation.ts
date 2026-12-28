@@ -1,8 +1,8 @@
-import { BEASTS, beast } from '../engine/core/animals';
-import { person } from '../engine/core/person';
-import type { Floor } from '../engine/core/walk';
-import type { Presentation } from '../engine/play';
-import type { Cast } from '../engine/view/figures';
+import { BEASTS, beast } from '../../../core/animals';
+import { person } from '../../../core/person';
+import type { Floor } from '../../../core/walk';
+import type { Presentation } from '../../../play';
+import type { Cast } from '../../../view/figures';
 import type { Facts, State } from '../game/state';
 
 /** The ground of a place: where one can walk, and how large somebody is near and far. */

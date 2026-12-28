@@ -17,12 +17,5 @@
     "noEmit": true
   },
   "include": ["src", "tests", "art", "tools/**/*.ts", "vite.config.ts"],
-  "exclude": [
-    "node_modules",
-    "src/engine/node_modules",
-    "src/engine/tests",
-    "src/engine/starter",
-    "src/engine/examples",
-    "src/engine/vite.config.ts"
-  ]
+  "exclude": ["node_modules", "src/engine/node_modules", "src/engine/tests", "src/engine/vite.config.ts"]
 }

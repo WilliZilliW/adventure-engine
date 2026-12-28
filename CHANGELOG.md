@@ -125,7 +125,7 @@ What a player of an older game can notice: a click on nothing is answered with a
 
 ### For whoever makes the game
 
-- **To do in a game:** the engine has two new folders, `starter/` and `examples/`, that are not part of it. Add `"src/engine/starter"` and `"src/engine/examples"` to `exclude` in the `tsconfig.json` of the game.
+- The engine has two new folders, `starter/` and `examples/`, that a game does not use. They are left out of a build by themselves.
 - New: whatever has no picture is drawn by the engine, from the areas, the names and the bodies in the game: places, figures, carried things. `arts` can be left out altogether, `paint` of an art can return nothing for a place that is not painted yet, and `bodies` tells how those are built who have no drawings. `running.drafts`, the panel behind F2 and the play-through tell what is still drawn so.
 - New: `tools/new-game.mjs` begins a game from `starter/`: a small story in two places that can be played at once, with tests, a plan to fill in and a CLAUDE.md.
 - New: `tools/publish.mjs` puts any game on GitHub Pages, and refuses what has not been pushed, words that must not be there, and paths of a computer.

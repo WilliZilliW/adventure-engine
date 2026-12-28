@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { missingInBody } from '../src/engine/core/body';
-import { explore } from '../src/engine/core/explore';
-import { person } from '../src/engine/core/person';
-import { review } from '../src/engine/core/review';
-import { onFloor } from '../src/engine/core/walk';
-import { hardToHit } from '../src/engine/view/targets';
+import { missingInBody } from '../../core/body';
+import { explore } from '../../core/explore';
+import { person } from '../../core/person';
+import { review } from '../../core/review';
+import { onFloor } from '../../core/walk';
+import { hardToHit } from '../../view/targets';
 import { game } from '../src/game/game';
 import { presentation } from '../src/show/presentation';
 

@@ -699,7 +699,9 @@ const artChecks = {
     };
     const first = await round();
     assert.deepEqual(first, ['place-hall', 'items-1', 'sheet-ann', 'film-ann-look', 'film-ann-1']);
-    assert.match(await game.run('made.notes'), /run `sources` again/);
+    const said = await game.run('made.notes');
+    assert.match(said, /run `sources` again/);
+    assert.doesNotMatch(said, /colour of the paper/);
     assert.deepEqual(
       (await round()).filter((name) => !first.includes(name)),
       ['things-hall-1', 'things-hall-2'],

@@ -1,4 +1,4 @@
-import { apartFrom, type Lab, toLab } from '../../core/colour';
+import { apartFrom, type Lab } from '../../core/colour';
 import type { DrawnPuppet } from '../../view/figures';
 import { fromFilm, SPARE } from '../../view/films';
 import type { Cut } from '../../view/painted';
@@ -9,8 +9,8 @@ import {
   filmsOf,
   finishedPlace,
   itemsOf,
+  PAPER,
   painting,
-  paper,
   placeOf,
   plan,
   ROUND,
@@ -41,9 +41,6 @@ export interface Out {
   notes: string[];
 }
 
-const PAPER = toLab(
-  ...([1, 3, 5].map((i) => Number.parseInt(paper.slice(i, i + 2), 16)) as [number, number, number]),
-);
 export const png = (canvas: HTMLCanvasElement) => canvas.toDataURL('image/png');
 const webp = (canvas: HTMLCanvasElement) => canvas.toDataURL('image/webp', 0.86);
 

@@ -1,3 +1,4 @@
+import { apartFrom, toLab } from '../../core/colour';
 import { type Shot, shotsOf } from '../../core/film';
 import type { ArtPlan, FilmPlan, SheetPlan } from '../../view/art-plan';
 import type { DrawnPuppet } from '../../view/figures';
@@ -75,6 +76,23 @@ export const placeOf = (name: string) => {
   return { ...place, w, h, layers, drawn: draw, whole };
 };
 
+export const PAPER = toLab(
+  ...([1, 3, 5].map((i) => Number.parseInt(paper.slice(i, i + 2), 16)) as [number, number, number]),
+);
+
+/** How much of what is drawn has the colour of the paper. It would be cut away with it. */
+export function likePaper(mask: HTMLCanvasElement): number {
+  const pixels = pixelsOf(mask);
+  let [same, all] = [0, 0];
+  for (let i = 0; i < pixels.length; i += 4) {
+    if ((pixels[i + 3] as number) < 200) continue;
+    all++;
+    if (apartFrom(toLab(pixels[i] as number, pixels[i + 1] as number, pixels[i + 2] as number), PAPER) < 9)
+      same++;
+  }
+  return same / Math.max(all, 1);
+}
+
 /** The smallest box round everything that is drawn. */
 export function boundsOf(canvas: HTMLCanvasElement): [number, number, number, number] | undefined {
   const pixels = pixelsOf(canvas);
@@ -129,6 +147,10 @@ export function thingsOf(
   }));
 }
 
+/** So many carried things go on one sheet, and still have some detail. */
+const MOST = 15;
+const cell = (across: number, count: number) => Math.min(W / across, H / Math.ceil(count / across));
+
 /** Carried things on sheets, in a grid. */
 export function itemsOf(): {
   ids: string[];
@@ -137,10 +159,13 @@ export function itemsOf(): {
   mask: HTMLCanvasElement;
 }[] {
   const all = Object.entries(plan.items ?? {});
-  const [across, down] = [5, 3];
-  const [cw, ch] = [W / across, H / down];
-  return Array.from({ length: Math.ceil(all.length / (across * down)) }, (_, n) => {
-    const some = all.slice(n * across * down, (n + 1) * across * down);
+  return Array.from({ length: Math.ceil(all.length / MOST) }, (_, n) => {
+    const some = all.slice(n * MOST, (n + 1) * MOST);
+    // As large as they go.
+    const across = Array.from({ length: some.length }, (_one, i) => i + 1).reduce((best, wide) =>
+      cell(wide, some.length) > cell(best, some.length) ? wide : best,
+    );
+    const [cw, ch] = [W / across, H / Math.ceil(some.length / across)];
     const boxes = some.map((_one, i) => ({
       x: Math.round((i % across) * cw),
       y: Math.round(Math.floor(i / across) * ch),

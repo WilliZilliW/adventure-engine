@@ -1,4 +1,4 @@
-import type { GameDef, GameState, HotspotDef, ItemDef, TalkDef, Turn } from '../engine/core/types';
+import type { GameDef, GameState, HotspotDef, ItemDef, TalkDef, Turn } from '../../../core/types';
 
 /** Everything that the story remembers, besides where the hero is and what they carry. */
 export type Facts = {
