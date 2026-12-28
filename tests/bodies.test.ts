@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { BEASTS, BIRDS, beast, bird } from '../core/animals';
 import { type Body, missingInBody, undrawn } from '../core/body';
@@ -93,7 +94,7 @@ describe.each(Object.entries(BODIES))('%s', (_, body) => {
 });
 
 it('the guide tells what the bodies can do, all of it and nothing else', () => {
-  const guide = readFileSync('docs/from-a-book.md', 'utf8');
+  const guide = readFileSync(join(import.meta.dirname, '../docs/from-a-book.md'), 'utf8');
   const told = (name: string) =>
     (guide.split('\n').find((line) => line.startsWith(`| \`${name}()\``)) ?? '').split('|').slice(2, 4);
   for (const [name, body] of [
