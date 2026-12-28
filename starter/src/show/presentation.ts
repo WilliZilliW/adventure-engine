@@ -40,6 +40,12 @@ function cast({ view, flags }: State, from?: string): Cast[] {
 export const presentation: Presentation<Facts> = {
   title: 'My Adventure',
   tagline: 'A small story to begin from',
+  ending: () => ({
+    text: 'The baker bakes until it is dark. The dog has found another sack to sleep on.',
+    stays: true,
+  }),
+  // Who made it, and everything from CREDITS.md whose licence asks to be named.
+  credits: [{ lines: ['Made with Phaser, https://phaser.io'] }],
   bodies: {
     hero: person({ heads: 5.4 }),
     baker: person({ gown: true, wide: 0.32, heads: 4.8 }),

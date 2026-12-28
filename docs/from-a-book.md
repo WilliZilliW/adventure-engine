@@ -219,8 +219,9 @@ Read the chapters Responses, Talk, Hints and Teaching in [game-design.md](game-d
 2. Replies for wrong tries, from the nearest to the farthest: what almost works, then what is sensible, then what is only funny, then the general ones. `useAny` of the item, `useAny` of the place, and `useAnything` of the game catch the rest, each with several.
 3. Every text again after the world has changed (R3).
 4. Three to five hints for each problem, written together with it (H3, H6).
-5. Read it all aloud, in your head at least, from `texts.ts`. Cut a third.
-6. `npm run review` again. It lists what is never used, said twice, too long, or heard all too often. Aim for few tries that end in a general reply where the player is likely to try something. In our own opening scene it is 3 of a hundred. The story in the starter has 68: it shows how a game is laid out, and not how much there is to say in a good one.
+5. The last page, `ending`: what became of everybody, in two or three sentences, and `credits`.
+6. Read it all aloud, in your head at least, from `texts.ts`. Cut a third.
+7. `npm run review` again. It lists what is never used, said twice, too long, or heard all too often. Aim for few tries that end in a general reply where the player is likely to try something. In our own opening scene it is 3 of a hundred. The story in the starter has 68: it shows how a game is laid out, and not how much there is to say in a good one.
 
 Things to watch in your own writing, because they come by themselves:
 
