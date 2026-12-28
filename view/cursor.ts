@@ -20,6 +20,8 @@ export class Cursor {
   private readonly label = el('div', { class: 'label' });
   private readonly item = el('img', { class: 'held', alt: '', hidden: true });
   readonly root = el('div', { class: 'cursor', 'aria-hidden': 'true' }, this.shape, this.item, this.label);
+  /** The player last used a finger. */
+  finger = false;
   private drawn = '';
   private kind = 'idle';
   private way = 'right';
@@ -30,12 +32,17 @@ export class Cursor {
     this.set('idle');
     for (const type of ['pointermove', 'pointerdown'] as const)
       window.addEventListener(type, (event) => {
-        this.root.classList.toggle('touch', event.pointerType === 'touch');
+        this.finger = event.pointerType === 'touch';
+        this.root.classList.toggle('touch', this.finger);
+        this.root.classList.remove('lifted');
         this.root.hidden = false;
         this.move(event.clientX, event.clientY);
       });
-    document.documentElement.addEventListener('pointerleave', () => {
-      this.root.hidden = true;
+    for (const type of ['pointerup', 'pointercancel'] as const)
+      window.addEventListener(type, () => this.root.classList.toggle('lifted', this.finger));
+    document.documentElement.addEventListener('pointerleave', ({ pointerType }) => {
+      // A name stays when the finger is gone.
+      if (pointerType !== 'touch') this.root.hidden = true;
     });
   }
 
@@ -86,5 +93,7 @@ export class Cursor {
   private move(x: number, y: number): void {
     this.root.style.transform = `translate(${x}px, ${y}px)`;
     this.root.classList.toggle('near-right', x > window.innerWidth * 0.75);
+    this.root.classList.toggle('near-left', x < window.innerWidth * 0.25);
+    this.root.classList.toggle('near-top', y < 90);
   }
 }

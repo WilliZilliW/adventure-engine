@@ -16,6 +16,8 @@ export const WORDS = {
   look: 'Look at',
   /** The name the first times, while the player may not know that the right button does something too. */
   alsoRight: '{on} (right button: {verb})',
+  /** The same for a finger. */
+  alsoHold: '{on} (press long: {verb})',
   goOn: 'Go on',
   loading: 'Loading',
   slowLoading: 'Loading. The connection is slow',
@@ -67,6 +69,39 @@ export const WORDS = {
   newReward: 'You earned: {title}',
   /** One that nobody knows of yet. */
   secret: 'A secret',
+
+  // Writing what to do. Words that mean the same have a line between them
+  write: 'What do you do?',
+  typeLook: 'look at|look|examine|inspect|read|check|search|describe',
+  typeTake: 'take|get|grab|pick up|steal|collect',
+  typeGo: 'go to|go|walk to|walk|run|enter|leave|climb|climb up|climb down',
+  typeUse: 'use|give|put|place|insert|throw|show|combine|join|tie|attach|connect|hit|cut|fill',
+  typeAct:
+    'open|close|shut|push|pull|press|turn|turn on|turn off|move|lift|knock|touch|start|stop|light|talk to|talk|speak to|speak|ask|greet|wake',
+  typeSkip:
+    'a|an|the|to|at|on|in|into|onto|with|of|from|and|out|under|behind|over|around|up|down|please|i|my|some|it|this|that|want|would|like|then',
+  unknown: 'Nobody here knows what “{word}” is.',
+  whichOne: 'Which one: {things}?',
+  notThat: '{thing}: not like that.',
+  holding: '{item}: use it on what?',
+  around: 'Here: {things}.',
+
+  // Puzzles
+  leavePuzzle: 'Leave it as it is',
+  passPuzzle: 'Go on without solving it',
+  puzzleSolved: 'Solved',
+  /** For those who can not see it: something that turns, and one step of it there and back. */
+  dial: 'Dial {number}',
+  turnOn: '{dial}: next',
+  turnBack: '{dial}: before',
+  place: 'Place {number}',
+  looseHere: 'Loose',
+  turned: 'turned {turn} of {turns}',
+  fits: 'It fits',
+  turnIt: 'Turn it',
+  writeIt: 'That is it',
+  now: 'Now',
+  hits: '{count} of {all}',
 
   // Saved games
   theGame: 'The game',
@@ -124,12 +159,18 @@ export const WORDS = {
   noHurryHelp: 'Nothing has to be done or answered in time.',
   touchNames: 'First touch shows the name',
   touchNamesHelp: 'With a finger. The second touch does something.',
+  fingerFirst: 'The first touch tells what a thing is, the second does something with it.',
+  fingerHelp: 'Slide a finger over the picture to see what is there. Press long for more.',
+  turnPhone: 'The picture is larger if you turn your phone.',
+  padHelp:
+    'Gamepad: {does} does it, {back} goes back, {other} tells more, {reveal} shows what can be touched.',
   fullscreen: 'Whole screen',
   keys: 'Keys',
   key_reveal: 'What can be touched',
   key_journal: 'Journal',
   key_look: 'Another look',
   key_settings: 'Settings',
+  key_write: 'Write what to do',
   key_next: 'Next thing',
   key_previous: 'Previous thing',
   key_fullscreen: 'Whole screen',

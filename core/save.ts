@@ -112,6 +112,7 @@ function mended<F extends Flags>(def: GameDef<F>, state: unknown): unknown {
     box: null,
     seen,
     given: [],
+    puzzles: {},
     ...state,
     boxes,
     flags,
@@ -121,6 +122,7 @@ function mended<F extends Flags>(def: GameDef<F>, state: unknown): unknown {
   // A conversation that is no longer there, or has other questions now, would leave the player without an answer to give.
   return {
     ...all,
+    puzzle: typeof state.puzzle === 'string' && def.puzzles?.[state.puzzle] ? state.puzzle : null,
     talk: isRecord(state.talk) && !talks(def, all as unknown as GameState<F>) ? null : state.talk,
   };
 }
@@ -140,8 +142,10 @@ function isState<F extends Flags>(def: GameDef<F>, value: unknown): value is Gam
   if (typeof view !== 'string' || typeof variant !== 'string') return false;
   if (!isRecord(flags) || ![amounts, counts, hints].every(isRecord)) return false;
   if (!Array.isArray(had) || !isRecord(boxes) || !Object.values(boxes).every(isRecord)) return false;
-  const { seen, given, hero, others } = value;
+  const { seen, given, hero, others, puzzles } = value;
   if (
+    !isRecord(puzzles) ||
+    !Object.values(puzzles).every((one) => isRecord(one) && 'at' in one) ||
     !Array.isArray(given) ||
     !Array.isArray(seen) ||
     !isRecord(others) ||

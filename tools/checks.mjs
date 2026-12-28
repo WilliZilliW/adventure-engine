@@ -3,7 +3,9 @@ import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
+import { atticChecks, atticPages, atticWindows } from './attic-checks.mjs';
 import { openGame } from './browser.mjs';
+import { handsChecks, handsWindows } from './hands-checks.mjs';
 import { theatreChecks, theatrePages, theatreWindows } from './theatre-checks.mjs';
 import { workshopChecks, workshopPages } from './workshop-checks.mjs';
 import { worldChecks, worldPages } from './world-checks.mjs';
@@ -620,7 +622,14 @@ const bareChecks = {
     const names = await game.run(
       '[...document.querySelectorAll(".settings b, .settings legend")].map((e) => e.textContent)',
     );
-    assert.deepEqual(names, ['Text goes on by itself', 'Still picture', 'Normal cursor', 'Text size']);
+    assert.deepEqual(names, [
+      'Text size',
+      'Text goes on by itself',
+      'It stays',
+      'Dark behind text',
+      'Still picture',
+      'Normal cursor',
+    ]);
     assert.equal(await game.run('document.querySelectorAll(".slider").length'), 0);
     await game.shot(`${folder}/bare-settings.png`);
   },
@@ -628,8 +637,9 @@ const bareChecks = {
 
 const things = workshopChecks(folder);
 const places = worldChecks(folder);
-const stage = theatreChecks(folder);
-Object.assign(checks, yardChecks, things, places, stage, bareChecks);
+const stage = { ...theatreChecks(folder), ...handsChecks(folder) };
+const attic = atticChecks(folder);
+Object.assign(checks, yardChecks, things, places, stage, attic, bareChecks);
 
 const settings = (values) => ({ 'test-room.settings': values });
 /** The guard has been paid and the door can be opened. */
@@ -649,7 +659,9 @@ const paid = {
   },
 };
 const windows = {
+  ...atticWindows,
   ...theatreWindows,
+  ...handsWindows,
   'text goes on without a click': { stored: paid },
   'text waits if the player wants that': {
     width: 1200,
@@ -677,6 +689,7 @@ const pageOf = (name) => {
   if (name in things) return new URL(`workshop.html${workshopPages[name] ?? ''}`, url).href;
   if (name in stage) return new URL(`theatre.html${theatrePages[name] ?? ''}`, url).href;
   if (name in places) return new URL(`world.html${worldPages[name] ?? ''}`, url).href;
+  if (name in attic) return new URL(`attic.html${atticPages[name] ?? ''}`, url).href;
   if (name in bareChecks) return new URL('bare.html', url).href;
   return name in yardChecks ? new URL('yard.html', url).href : url;
 };
@@ -696,9 +709,12 @@ const worker = async () => {
 const runCheck = async ([name, check], i) => {
   const game = await openGame(pageOf(name), windows[name] ?? {});
   try {
-    await game.until('!!document.querySelector(".title-screen .main:not(:disabled)")');
-    await game.begin();
-    await game.settle();
+    if (pageOf(name).includes('?begin=')) await game.until('!!window.running?.started && !running.busy');
+    else {
+      await game.until('!!document.querySelector(".title-screen .main:not(:disabled)")');
+      await game.begin();
+      await game.settle();
+    }
     await check(game);
     assert.deepEqual(game.problems, []);
     return `ok      ${name}`;

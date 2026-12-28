@@ -1,4 +1,5 @@
 import { apart } from './apart';
+import { beginOf, isRight, isTried, solutionOf } from './puzzle';
 import type {
   Action,
   ClockDef,
@@ -13,6 +14,9 @@ import type {
   Lines,
   OpenTalk,
   PaperDef,
+  Plain,
+  PuzzleDef,
+  PuzzleState,
   Recipe,
   RegionDef,
   Reply,
@@ -42,6 +46,8 @@ export function newGame<F extends Flags>(def: GameDef<F>): Result<F> {
     given: [],
     ...castOf(def, start.view),
     talk: null,
+    puzzle: null,
+    puzzles: {},
     counts: {},
     hints: {},
   };
@@ -235,6 +241,18 @@ export function possibleActions<F extends Flags>(def: GameDef<F>, state: Readonl
       ...(silenceOf(def, state) ? [{ type: 'silence' } as const] : []),
     ];
   }
+  if (state.puzzle !== null) {
+    const [, puzzle] = openPuzzle(def, state);
+    const at = solutionOf(puzzle, state);
+    const tried = isTried(puzzle);
+    return [
+      ...(at === undefined ? [] : [{ type: tried ? 'try' : 'arrange', at } as Action]),
+      // Not tried in vain in every way there is. One is enough to hear the reply.
+      ...(tried ? [{ type: 'try', at: beginOf(puzzle) } as const] : []),
+      { type: 'pass' },
+      { type: 'leave' },
+    ];
+  }
   if (state.box !== null) {
     const inside = Object.keys(state.boxes[state.box] ?? {});
     return [
@@ -416,6 +434,36 @@ function act<F extends Flags>(def: GameDef<F>, turn: Turn<F>, action: Action): v
       else runner.resume(def, talk.back);
       return;
     }
+    case 'arrange': {
+      const [id, puzzle] = openPuzzle(def, state);
+      const runner = turn as TurnRunner<F>;
+      runner.arrange(id, { at: action.at });
+      if (!isTried(puzzle) && isRight(puzzle, action.at, state)) finish(turn, id, puzzle.solved);
+      return;
+    }
+    case 'try': {
+      const [id, puzzle] = openPuzzle(def, state);
+      const at = action.at ?? standOf(state, id, puzzle).at;
+      if (isRight(puzzle, at, state)) {
+        (turn as TurnRunner<F>).arrange(id, { at });
+        finish(turn, id, puzzle.solved);
+        return;
+      }
+      if (!puzzle.wrong) throw new Error(`Nothing is said when it is wrong: ${id}`);
+      const tried = (state.puzzles[id]?.tried ?? 0) + 1;
+      (turn as TurnRunner<F>).arrange(id, { at, tried });
+      puzzle.wrong(turn, tried, at);
+      return;
+    }
+    case 'pass': {
+      const [id, puzzle] = openPuzzle(def, state);
+      finish(turn, id, puzzle.passed ?? puzzle.solved);
+      return;
+    }
+    case 'leave':
+      openPuzzle(def, state);
+      (turn as TurnRunner<F>).leave();
+      return;
     case 'hint':
       return;
   }
@@ -493,6 +541,46 @@ function openBox<F extends Flags>(
   return [box, found];
 }
 
+function openPuzzle<F extends Flags>(
+  def: GameDef<F>,
+  { puzzle }: Readonly<GameState<F>>,
+): [string, PuzzleDef<F>] {
+  const found = puzzle === null ? undefined : def.puzzles?.[puzzle];
+  if (puzzle === null || !found) throw new Error('No puzzle is open');
+  return [puzzle, found];
+}
+
+/** The state of one of the `situations` of a game. */
+export function situation<F extends Flags>(def: GameDef<F>, name: string): GameState<F> {
+  const told = def.situations?.[name];
+  if (!told) throw new Error(`Unknown situation: ${name}`);
+  const { state } = newGame(def);
+  const items = told.items ?? state.items;
+  return {
+    ...state,
+    talk: null,
+    // Whoever carries something has had it.
+    had: [...new Set([...state.had, ...items])],
+    seen: def.places ? [...new Set([...state.seen, told.view ?? state.view])] : [],
+    ...told,
+    flags: { ...state.flags, ...told.flags },
+  };
+}
+
+/** How a puzzle stands now, also if nobody has touched it yet. */
+export const standOf = <F extends Flags>(
+  state: Readonly<GameState<F>>,
+  id: string,
+  puzzle: PuzzleDef<F>,
+): PuzzleState => state.puzzles[id] ?? { at: beginOf(puzzle) };
+
+function finish<F extends Flags>(turn: Turn<F>, id: string, then: Handler<F>): void {
+  const runner = turn as TurnRunner<F>;
+  runner.arrange(id, { done: true });
+  runner.leave();
+  then(turn);
+}
+
 function run<F extends Flags>(
   def: GameDef<F>,
   state: Readonly<GameState<F>>,
@@ -519,6 +607,7 @@ function clone<F extends Flags>(state: Readonly<GameState<F>>): GameState<F> {
       ]),
     ),
     talk: state.talk && structuredClone(state.talk),
+    puzzles: { ...state.puzzles },
     given: [...state.given],
     counts: { ...state.counts },
     hints: { ...state.hints },
@@ -796,6 +885,27 @@ class TurnRunner<F extends Flags> implements Turn<F> {
     if (!this.def.papers?.[paper]) throw new Error(`Unknown paper: ${paper}`);
     this.show();
     this.effects.push({ type: 'read', paper });
+  }
+
+  puzzle(id: string): void {
+    if (!this.def.puzzles?.[id]) throw new Error(`Unknown puzzle: ${id}`);
+    this.current.puzzle = id;
+    this.stale = true;
+  }
+
+  solved(puzzle: string): boolean {
+    return this.current.puzzles[puzzle]?.done === true;
+  }
+
+  arrange(id: string, changes: { at?: Plain; tried?: number; done?: boolean }): void {
+    const puzzle = this.def.puzzles?.[id] as PuzzleDef<F>;
+    this.current.puzzles[id] = { ...standOf(this.current, id, puzzle), ...changes };
+    this.stale = true;
+  }
+
+  leave(): void {
+    this.current.puzzle = null;
+    this.stale = true;
   }
 
   cue(name: string): void {

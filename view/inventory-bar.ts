@@ -1,5 +1,5 @@
 import type { Flags, GameDef, GameState } from '../core/types';
-import { el } from './dom';
+import { el, keyed } from './dom';
 import { dragFrom } from './drag';
 import type { Tongue } from './tongue';
 
@@ -252,7 +252,7 @@ export class InventoryBar {
     const { activeElement } = document;
     const at = [...this.row.children].indexOf(activeElement as Element);
     const id = activeElement?.getAttribute('data-id');
-    this.place = at >= 0 && id && activeElement?.matches(':focus-visible') ? { id, at } : undefined;
+    this.place = at >= 0 && id && keyed(activeElement) ? { id, at } : undefined;
   }
 
   /** The bar has been made anew. The keyboard goes on from the same thing, or from what took its place. */

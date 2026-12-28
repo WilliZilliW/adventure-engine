@@ -4,9 +4,11 @@ export const KEYS = {
   journal: 'j',
   look: 'l',
   settings: 'o',
-  /** The next thing that can be touched, the nearest one first, and the one before. */
+  /** The next thing in the picture, from left to right, and the one before. */
   next: '.',
   previous: ',',
+  /** To the line in which the player writes, in a game that has one. */
+  write: '/',
   fullscreen: 'f',
 };
 

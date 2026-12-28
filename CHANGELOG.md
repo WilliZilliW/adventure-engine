@@ -82,6 +82,32 @@ What a player of an older game can notice: a click on nothing is answered with a
 - New: `running.pretend` shows every text in strange letters and longer than it is, to find what does not fit.
 - New: words of the engine that name a key follow the keys of the player.
 
+### Fingers, keys and gamepads
+
+- New: with a finger the first touch of a thing tells its name and the second does it. The player can turn that off. A finger that slides tells the names of what it comes to, one that rests on a thing is the right button, and one that rests on the ground makes the hero follow. A touch that misses a little still hits. A game has to change nothing.
+- New: somebody who holds a phone upright is asked to turn it.
+- New: the arrows go to the nearest thing in their direction, and two keys go through everything from left to right.
+- New: a gamepad does everything that a keyboard does, and its stick walks.
+- New in `tools/browser.mjs`: `touch`, `slide` and `rest`, with `touch: true` for `openGame`.
+
+### Puzzles
+
+- New: `puzzles` in the rules, and `turn.puzzle` opens one. There are five kinds. `dials` are turned: numbers of a lock, levers, switches, also such that turn others with them. A `word` is written. `pieces` are carried or dragged to their `places`, and turned. `timing` stops something at the right moment. An `own` puzzle has the rules and the drawing of the game, in `puzzles` of the `Presentation`.
+- New: a puzzle that is left stands as it was when the player comes back, also after a save. `turn.solved` tells whether it has been solved.
+- New: after three tries in vain or two minutes a button goes past a puzzle. `patience` changes the numbers, `pass` the words and `passed` what happens then.
+- New: everything in a puzzle can be done with clicks, a finger, the keyboard and a gamepad. A word can be put together from letters on the screen. Without a hurry, a thing that has to be stopped waits where it has to be stopped.
+- New: `puzzleFaults` in `core/puzzle.ts` finds puzzles that can not be solved or are solved from the start, and `puzzlesTooSmall` in `view/targets.ts` finds parts that are too small. `explore` solves and passes them.
+
+### Writing what to do
+
+- New: with `typing` in `Presentation` the player can write what to do: "use the key on the door", "look at the lamp". It is another way beside the clicks and does the same things. `also` gives other names to a place, a thing or a verb. A word that nobody knows gets an answer that says which word it was.
+
+### For whoever makes the game
+
+- New: F2 opens a panel while the game is being made. It goes anywhere, gives and takes things, changes facts, opens talks and puzzles, plays sounds and shows, draws everything that can be clicked and walked on, and pretends another language. A finished game has none of it: the build leaves it out.
+- New: `situations` in the rules are places in the story by name. `?begin=` and the name in the address begin from there, `situation` does the same in a test, and the panel copies the one that is on the screen as code.
+- New in `tools/browser.mjs`: `type`.
+
 ### Saves and settings
 
 - New: `saves` in `Presentation` gives places to save in, with a picture and a title. A save can be written into a file and opened from one, also in a game without places.

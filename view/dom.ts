@@ -24,6 +24,12 @@ export function svgEl(tag: string, attributes: Record<string, string | number> =
   return node;
 }
 
+/** Whether this one has been chosen with keys or a gamepad, so that the player has to see it. */
+export const keyed = (element: Element | null | undefined): boolean =>
+  !!element &&
+  (element.matches(':focus-visible') ||
+    (element === document.activeElement && document.documentElement.classList.contains('by-keys')));
+
 /** The pieces of a text in which *stars* mark what is said with more weight. */
 export const spoken = (text: string): (Node | string)[] =>
   emphasis(text).map((piece, i) => (i % 2 ? el('em', {}, piece) : piece));

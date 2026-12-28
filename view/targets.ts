@@ -1,5 +1,5 @@
 import { hotspotsFor } from '../core/rules';
-import type { Flags, GameDef, GameState, HotspotDef } from '../core/types';
+import type { Flags, GameDef, GameState, HotspotDef, PuzzleDef } from '../core/types';
 import { boundsOf } from './hotspots';
 import { STAGE_HEIGHT, STAGE_WIDTH } from './stage-size';
 
@@ -61,4 +61,42 @@ export function hardToHit<F extends Flags>(
   }
   const heroes = Object.keys(def.heroes ?? {}).length;
   return [...new Set([...sets.values()].flatMap(({ spots, size }) => problemsOf(spots, size, heroes)))];
+}
+
+/** The largest table of a puzzle. There is room below it for what is said, and above it for its name. */
+const TABLE: Size = { w: 1600, h: 660 };
+
+/** For tests: puzzles that are too large for the screen, and what is too small in them or outside. Must be empty. */
+export function puzzlesTooSmall<F extends Flags>(puzzles: Record<string, PuzzleDef<F>>): string[] {
+  return Object.entries(puzzles).flatMap(([id, puzzle]) => {
+    const { size } = puzzle;
+    const things = Object.entries<Partial<Box>>(
+      'dials' in puzzle
+        ? Object.fromEntries(
+            puzzle.dials.filter(({ x }) => x !== undefined).map((dial, i) => [`dial ${i}`, dial]),
+          )
+        : 'pieces' in puzzle
+          ? {
+              ...puzzle.places,
+              // One that stays is where its place is.
+              ...Object.fromEntries(
+                Object.entries(puzzle.pieces).map(([one, { stays, begin, ...piece }]) => {
+                  const { x, y } = (stays && puzzle.places[begin?.in ?? '']) || piece;
+                  return [one, { ...piece, x, y }];
+                }),
+              ),
+            }
+          : {},
+    );
+    if (things.length > 0 && !size) return [`${id} needs a size`];
+    const { w: width, h: height } = size ?? TABLE;
+    return [
+      ...(width > TABLE.w || height > TABLE.h ? [`${id} is larger than ${TABLE.w} x ${TABLE.h}`] : []),
+      ...things.flatMap(([name, { x = 0, y = 0, w = 110, h = 110 }]) => {
+        if (Math.min(w, h) < MIN) return [`${id}: ${name} is only ${w} x ${h}`];
+        const out = x < w / 2 || y < h / 2 || x > width - w / 2 || y > height - h / 2;
+        return out ? [`${id}: ${name} is outside`] : [];
+      }),
+    ];
+  });
 }

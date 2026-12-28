@@ -33,12 +33,22 @@ export interface SettingsOptions {
   tongue: Tongue;
   /** The keys that do something in this game. */
   keys: KeyName[];
+  /** What the buttons of a gamepad do, once one has been used. */
+  pad?: string;
   /** On the opening screen a long list is shut, and only the languages are in sight. */
   short?: boolean;
 }
 
 /** The settings, used both on the opening screen and during the game. */
-export function settingsForm({ settings, change, only, tongue, keys, short }: SettingsOptions): HTMLElement {
+export function settingsForm({
+  settings,
+  change,
+  only,
+  tongue,
+  keys,
+  pad,
+  short,
+}: SettingsOptions): HTMLElement {
   const { word } = tongue;
   const has = (name: keyof Settings) => only.includes(name);
   const slider = (name: Numeric) =>
@@ -151,6 +161,7 @@ export function settingsForm({ settings, change, only, tongue, keys, short }: Se
         )
       : [el('div', { class: 'settings' }, ...shown.flatMap(({ inside }) => inside))]),
     has('keys') && keys.length > 0 && keyList({ settings, change, tongue, keys }),
+    pad !== undefined && el('p', { class: 'pad' }, pad),
   );
   if (!short) return all;
   return el(

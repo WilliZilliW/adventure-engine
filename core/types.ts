@@ -32,6 +32,10 @@ export interface GameState<F extends Flags = Flags> {
   others: Record<string, Absent>;
   /** The open conversation, if any. */
   talk: OpenTalk | null;
+  /** The puzzle that is open, if any. */
+  puzzle: string | null;
+  /** How the puzzles stand that somebody has touched. */
+  puzzles: Record<string, PuzzleState>;
   /** Answers that can be given only once, and have been. */
   given: string[];
   /** How often a varied reply has been given. Never used by rules. */
@@ -85,6 +89,8 @@ export interface HotspotDef<F extends Flags = Flags> {
   on?: string;
   stand?: Stand;
   label: Text<F>;
+  /** Other names of it, for whoever writes what to do: `lamp|lantern`. */
+  also?: Text<F>;
   kind: HotspotKind;
   /** The sensible thing to do here. */
   click: Handler<F>;
@@ -173,6 +179,8 @@ export interface ClockDef<F extends Flags = Flags> {
 export interface VerbDef<F extends Flags = Flags> {
   /** As it stands before a name: "Push" or "Look at". */
   label: Text<F>;
+  /** Other words for it, for whoever writes what to do: `shove|press`. */
+  also?: Text<F>;
   /** The reply where there is no other. Without one, the verb is offered only where there is something to do. */
   other?: (turn: Turn<F>, on: { label: string; hotspot?: string; item?: string }) => void;
 }
@@ -217,6 +225,8 @@ export interface Recipe<F extends Flags = Flags> {
 
 export interface ItemDef<F extends Flags = Flags> {
   name: Text<F>;
+  /** Other names of it, for whoever writes what to do: `lamp|lantern`. */
+  also?: Text<F>;
   look: Handler<F>;
   /**
    * What happens when another carried item is used on this one. It does not matter which of the two is in the hand. Only
@@ -316,6 +326,113 @@ export interface PaperPage<F extends Flags = Flags> {
   shows?: Text<F>;
 }
 
+/** Whatever can be written into a save. */
+export type Plain = string | number | boolean | null | Plain[] | { [name: string]: Plain };
+
+export interface PuzzleState {
+  at: Plain;
+  /** How often it has been tried in vain. */
+  tried?: number;
+  done?: boolean;
+}
+
+interface PuzzleBase<F extends Flags> {
+  /** What it is. */
+  title: Text<F>;
+  /** What stands above it: what is asked, or what is written on the lid. */
+  text?: Text<F>;
+  /** The look, for the style sheet of the game: `class="puzzle chest"`. */
+  kind?: string;
+  /** What lies behind it: the name of one of the `icons`. It is as large as `size`. */
+  picture?: string;
+  /** The size of the table, in units of the stage. Needed when anything on it has a place. */
+  size?: { w: number; h: number };
+  /**
+   * What stands on the button with which the player says that it is ready: "Pull the handle". Without this it opens by
+   * itself when it stands right. A word and a quick reaction always have one.
+   */
+  tries?: Text<F>;
+  /** What happens when it is solved. It is shut by then. */
+  solved: Handler<F>;
+  /** The reply when it was not right. Needed where the player says that it is ready. `tried` tells how often. */
+  wrong?: (turn: Turn<F>, tried: number, at: Plain) => void;
+  /** What stands on the button that goes past it, and what happens then. The same as when it is solved without this. */
+  pass?: Text<F>;
+  passed?: Handler<F>;
+  /** When the way past is offered: after so many tries in vain, or so many seconds. 3 and 120 without this. */
+  patience?: { tries?: number; seconds?: number };
+  /** What is heard: names of the `sounds`. */
+  sounds?: { move?: string; right?: string; wrong?: string; solved?: string };
+}
+
+/** Something that can be turned to one of its faces: a number of a lock, a lever, a switch, a hand of a clock. */
+export interface DialDef<F extends Flags = Flags> {
+  /** Letters, numbers or words, or pictures out of the `icons`, and what they show for those who can not see it. */
+  faces: (string | { picture: string; shows: Text<F> })[];
+  /** Which face is seen first. The first one without this. */
+  begin?: number;
+  label?: Text<F>;
+  /** Others that turn with it, by their numbers, and how far: `{ 2: 1 }`. */
+  turns?: Record<number, number>;
+  /** The middle of it on the table, and its size. Without this they stand in a row. */
+  x?: number;
+  y?: number;
+  w?: number;
+  h?: number;
+}
+
+export interface PieceDef<F extends Flags = Flags> {
+  label: Text<F>;
+  /** The name of one of the `icons`. */
+  picture: string;
+  w: number;
+  h: number;
+  /** The middle of it while it lies loose. Not needed for one that `stays` where it is. */
+  x?: number;
+  y?: number;
+  /** It can be turned, and has gone round after so many steps: 4 for quarters. The picture is the right way up. */
+  turns?: number;
+  /** It can not be taken from where it is, but a click turns it. */
+  stays?: boolean;
+  /** Where it is in the beginning, and how it lies there. */
+  begin?: { in?: string; turn?: number };
+  /** Whether it is there now. */
+  when?: (state: Readonly<GameState<F>>) => boolean;
+}
+
+/** Small games inside the game. There is always a way past one, and nothing in it has to be dragged or done quickly. */
+export type PuzzleDef<F extends Flags = Flags> = PuzzleBase<F> &
+  (
+    | { dials: DialDef<F>[]; answer: number[] | ((state: Readonly<GameState<F>>) => number[]) }
+    /** The word that has to be written. More than one is right: `lamp|lantern`. A language can have others. */
+    | { word: Text<F> }
+    | {
+        pieces: Record<string, PieceDef<F>>;
+        /** Where they can be laid. A place holds one piece, unless it has `many`. */
+        places: Record<
+          string,
+          { x: number; y: number; w?: number; h?: number; label?: Text<F>; many?: boolean }
+        >;
+        /**
+         * Where every piece belongs: a place, or any of several. All that are named here are needed. A piece that is
+         * not may be anywhere.
+         */
+        answer: Record<string, string | string[]>;
+        /** A piece that lies right stays there and is seen to be right. */
+        keeps?: boolean;
+      }
+    /** Something goes to and fro, and is stopped between `from` and `to`, 0 to 1. `ms` is one way across. */
+    | { timing: { ms: number; from: number; to: number; times?: number } }
+    /** A puzzle that only this game has. What it looks like is in `puzzles` of the `Presentation`. */
+    | {
+        own: {
+          begin: Plain;
+          answer: Plain;
+          right: (at: Plain, state: Readonly<GameState<F>>) => boolean;
+        };
+      }
+  );
+
 /** Something that is given for finding or doing something out of the ordinary. It changes nothing in the game. */
 export interface RewardDef<F extends Flags = Flags> {
   title: Text<F>;
@@ -329,6 +446,11 @@ export interface RewardDef<F extends Flags = Flags> {
 /** What a varied reply says: one line, or several after each other. */
 export type Reply = string | Line | (string | Line)[];
 
+/** How a game stands somewhere in the story. */
+export type Situation<F extends Flags = Flags> = Partial<Omit<GameState<F>, 'flags'>> & {
+  flags?: Partial<F>;
+};
+
 export interface GameDef<F extends Flags = Flags> {
   id: string;
   /** Raise this when a change makes old saves wrong, and handle the old ones in `migrate`. */
@@ -336,6 +458,11 @@ export interface GameDef<F extends Flags = Flags> {
   start: () => { view: string; variant: string; flags: F; items?: string[] };
   /** What happens when a new game begins. */
   opening?: Handler<F>;
+  /**
+   * Places in the story by name, for whoever makes the game: the beginning of a chapter, or what is hard to get to. Told
+   * is only what is different from a new game. Used in tests, with `situation`, and in the panel for makers.
+   */
+  situations?: Record<string, Situation<F>>;
   hotspots: HotspotDef<F>[];
   items: Record<string, ItemDef<F>>;
   /** What happens on coming and going, by the names of the views. */
@@ -362,6 +489,8 @@ export interface GameDef<F extends Flags = Flags> {
   talks?: Record<string, TalkDef<F>>;
   /** What `turn.read` opens. */
   papers?: Record<string, PaperDef<F>>;
+  /** What `turn.puzzle` opens. */
+  puzzles?: Record<string, PuzzleDef<F>>;
   rewards?: Record<string, RewardDef<F>>;
   hints: HintTopic<F>[];
   /** Things the player can do that are not hotspots, for example buttons on a panel. */
@@ -395,6 +524,11 @@ export type Action =
   | { type: 'do'; name: string }
   | { type: 'choose'; option: number }
   | { type: 'silence' }
+  /** The puzzle that is open: something in it is moved, it is tried, passed by, or left as it is. */
+  | { type: 'arrange'; at: Plain }
+  | { type: 'try'; at?: Plain }
+  | { type: 'pass' }
+  | { type: 'leave' }
   | { type: 'hint'; topic: string };
 
 /** What the screen should do, in order. */
@@ -446,6 +580,10 @@ export interface Turn<F extends Flags = Flags> {
   vary(id: string, replies: Reply[], after?: 'stay' | 'again' | 'chance'): void;
   /** Opens something to read. What comes after it waits until the player has put it away. */
   read(paper: string): void;
+  /** Opens a puzzle. The player can leave it and come back, and it stands as it was. */
+  puzzle(id: string): void;
+  /** Whether a puzzle has been solved, or passed by. */
+  solved(puzzle: string): boolean;
   /** Asks the presentation to play a sound or an animation by name. */
   cue(name: string): void;
   talk(id: string): void;

@@ -36,7 +36,7 @@ const SLOW = Math.max(Number(process.env.SLOW) || 1, 1);
 const KEYS = { Enter: 13, Escape: 27, Tab: 9, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40 };
 const codeOf = (key) => KEYS[key] ?? (key.length === 1 ? key.toUpperCase().charCodeAt(0) : 0);
 
-export async function openGame(url, { width = 1920, height = 1080, stored = {} } = {}) {
+export async function openGame(url, { width = 1920, height = 1080, stored = {}, touch = false } = {}) {
   const profile = mkdtempSync(join(tmpdir(), 'adventure-'));
   const chrome = spawn(
     CHROME,
@@ -96,6 +96,7 @@ export async function openGame(url, { width = 1920, height = 1080, stored = {} }
     problems.push(p.exceptionDetails.exception?.description ?? p.exceptionDetails.text),
   );
   listeners.set('Runtime.consoleAPICalled', (p) => {
+    if (process.env.LOUD && p.type === 'log') console.log(p.args.map((a) => a.value).join(' '));
     if (p.type === 'error' || p.type === 'warning')
       problems.push(p.args.map((a) => a.value ?? a.description).join(' '));
   });
@@ -107,6 +108,7 @@ export async function openGame(url, { width = 1920, height = 1080, stored = {} }
   await send('Network.enable');
   await send('Page.enable');
   await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+  if (touch) await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 2 });
 
   const run = async (expression) => {
     const { result, exceptionDetails } = await send('Runtime.evaluate', {
@@ -151,6 +153,8 @@ export async function openGame(url, { width = 1920, height = 1080, stored = {} }
     await mouse('mousePressed', x, y, button);
     await mouse('mouseReleased', x, y, button);
   };
+  const finger = (type, x, y) =>
+    send('Input.dispatchTouchEvent', { type, touchPoints: x === undefined ? [] : [{ x, y }] });
   /** Where an element can be hit with the mouse. */
   const findSpot = async (selector) => {
     const spot = await run(`(() => {
@@ -231,6 +235,40 @@ export async function openGame(url, { width = 1920, height = 1080, stored = {} }
       await during();
       await mouse('mouseReleased', x, y);
     },
+    /** Touches with a finger: an element, or a place. Needs `touch: true`. */
+    async touch(where) {
+      const [x, y] = Array.isArray(where) ? where : await findSpot(where);
+      await finger('touchStart', x, y);
+      await finger('touchEnd');
+      // The browser waits a moment to see whether it is more than a touch, and then for a frame.
+      await sleep(60);
+      await run('new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))');
+    },
+    /** Slides a finger from one place to the next. `during` is asked at every one of them. */
+    async slide(places, during = async () => {}) {
+      const at = await Promise.all(places.map((p) => (Array.isArray(p) ? p : findSpot(p))));
+      await finger('touchStart', ...at[0]);
+      // A finger that stays here for long is another thing.
+      await during(0);
+      for (const [i, [x, y]] of at.entries()) {
+        if (i === 0) continue;
+        const [fx, fy] = at[i - 1];
+        for (const t of [0.34, 0.67, 1]) await finger('touchMove', fx + (x - fx) * t, fy + (y - fy) * t);
+        // The browser looks at movements once in every frame.
+        await run('new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))');
+        await during(i);
+      }
+      await finger('touchEnd');
+      await sleep(60);
+    },
+    /** Keeps a finger where it is for a while, or as long as something else lasts. */
+    async rest(where, during = () => sleep(800)) {
+      const [x, y] = Array.isArray(where) ? where : await findSpot(where);
+      await finger('touchStart', x, y);
+      await during();
+      await finger('touchEnd');
+      await sleep(60);
+    },
     async wheel(selector, deltaY) {
       const [x, y] = await findSpot(selector);
       await send('Input.dispatchMouseEvent', { type: 'mouseWheel', x, y, deltaX: 0, deltaY });
@@ -283,6 +321,10 @@ export async function openGame(url, { width = 1920, height = 1080, stored = {} }
         });
         await sleep(30);
       }
+    },
+    /** Writes letters where the keyboard is. */
+    async type(text) {
+      for (const letter of text) await this.press(letter);
     },
     async reload() {
       await send('Page.reload');

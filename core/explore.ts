@@ -171,6 +171,9 @@ function keyOf<F extends Flags>(state: GameState<F>): string {
   if (state.hero !== null) parts.push('hero', state.hero, sorted(state.others));
   parts.push(talk?.id, talk?.node);
   if (talk?.given || talk?.back) parts.push(sorted(talk.given), sorted(talk.back));
+  // How a puzzle stands in the middle of it makes no difference to anything else.
+  const done = Object.keys(state.puzzles).filter((id) => state.puzzles[id]?.done);
+  if (state.puzzle !== null || done.length > 0) parts.push('puzzle', state.puzzle, ...done.sort());
   if (state.given.length > 0) parts.push('given', ...[...state.given].sort());
   for (const name in flags) parts.push(flags[name]);
   return parts.join('|');

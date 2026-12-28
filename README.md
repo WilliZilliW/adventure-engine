@@ -160,6 +160,24 @@ The test theatre, `tests/room/theatre.ts` and `theatre-main.ts`, has a small exa
 | Places to save in                                            | `saves` in `Presentation`                                                                          |
 | What has happened, for somebody who comes back               | `recap` in `Presentation`                                                                          |
 
+### Puzzles
+
+A puzzle lies on a table of its own over the picture. Most puzzles of an adventure are not of this kind: they are made of hotspots, things and talk. The test attic, `tests/room/attic.ts`, has one of each kind.
+
+| What                                             | How                                                                            |
+| ------------------------------------------------ | ------------------------------------------------------------------------------ |
+| A lock, a row of levers, a clock                 | `dials` of the puzzle. `turns` for those that turn others with them            |
+| A word or a name to write                        | `word`                                                                         |
+| Pieces to lay in place, to sort or to turn       | `pieces`, `places` and `answer`                                                |
+| Something to stop at the right moment            | `timing`                                                                       |
+| Something that only this game has                | `own`, and its drawing in `puzzles` in `Presentation`                          |
+| When the player may go past it, and what is said | `patience`, `pass` and `passed`                                                |
+| The player writes what to do                     | `typing` in `Presentation`. `also` for other names of places, things and verbs |
+
+### While a game is made
+
+`npm run dev` shows the game with a panel behind F2: go anywhere, take anything, set any fact, and see what can be clicked and where one can walk. Give the beginnings of chapters names in `situations`, and `?begin=` with a name in the address begins there. A finished game has none of this in it.
+
 ## What is where
 
 | Folder                | What                                                                                            |
@@ -167,7 +185,7 @@ The test theatre, `tests/room/theatre.ts` and `theatre-main.ts`, has a small exa
 | `core/`               | Rules, saves, settings, hints, walking and the joints of figures. No screen                     |
 | `view/`               | Picture, figures, hotspots, texts, cursor, panels and sound                                     |
 | `play.ts`             | Puts the two together and runs the game                                                         |
-| `tests/`              | Tests, the test room, the yard, the workshop, the world and the theatre                         |
+| `tests/`              | Tests, the test room, the yard, the workshop, the world, the theatre and the attic              |
 | `tools/`              | Plays a game in Chrome with a real mouse, checks the engine in the test room and counts flashes |
 | `docs/game-design.md` | Design rules for any point-and-click adventure                                                  |
 
@@ -176,7 +194,9 @@ A game can use these in its own tests:
 - `core/explore.ts` plays the game in every order.
 - `core/texts.ts` collects every text of the game, and tells what is missing from the table of a language.
 - `core/puppet.ts` finds moves and moods that use parts or drawings that do not exist, with `missingIn`.
-- `view/targets.ts` finds hotspots that are too small, outside the picture or behind something.
+- `view/targets.ts` finds hotspots that are too small, outside the picture or behind something, and parts of puzzles that are too small.
+- `core/puzzle.ts` finds puzzles that can not be solved, with `puzzleFaults`.
+- `core/rules.ts` makes the state of a named beginning, with `situation`.
 - `tools/browser.mjs` opens the game in Chrome, also in the middle, and clicks, reads and photographs it.
 - `tools/film.mjs` counts how often a film of the game flashes. Needs `ffmpeg`.
 
@@ -189,7 +209,7 @@ npm install
 npm run dev
 ```
 
-`npm run dev` opens the test room. The test yard, where somebody walks, is at `/tests/room/yard.html`, the test world, with large places and people who live in them, at `/tests/room/world.html`, the workshop, with everything that can be done with things, at `/tests/room/workshop.html`, and the theatre, with talk, words and sounds, at `/tests/room/theatre.html`. `npm run check` checks types, lint and tests. `npm run check:browser` checks the engine in the test room with a real mouse and keyboard, in Chrome without a window. Set `CHROME` if Chrome is somewhere else than in its usual place. On a computer without a graphics card `SLOW=4 AT_ONCE=4` gives the checks more time and runs four of them at once.
+`npm run dev` opens the test room. The test yard, where somebody walks, is at `/tests/room/yard.html`, the test world, with large places and people who live in them, at `/tests/room/world.html`, the workshop, with everything that can be done with things, at `/tests/room/workshop.html`, the theatre, with talk, words and sounds, at `/tests/room/theatre.html`, and the attic, with puzzles, at `/tests/room/attic.html`. `npm run check` checks types, lint and tests. `npm run check:browser` checks the engine in the test room with a real mouse and keyboard, in Chrome without a window. Set `CHROME` if Chrome is somewhere else than in its usual place. On a computer without a graphics card `SLOW=4 AT_ONCE=4` gives the checks more time and runs four of them at once.
 
 In a game that has the engine as a submodule, all of these except `npm install` work in `src/engine` as well. They use the packages of the game.
 

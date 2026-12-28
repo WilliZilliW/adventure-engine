@@ -55,7 +55,7 @@ Three groups, decided on 28 December 2026. Nobody has published such a division.
 | Rewards | A question of where it is published | 15 of 16 |
 | Touch and gamepad | A question of where it is published | 13 of 13, 6 of 7 |
 
-**What is basic and still missing here:** a finger instead of a mouse. It is in step 3.
+Everything in the first two groups is built. What is still missing is in the third, and in the roadmap.
 
 **How far to trust this.** The hints and the key that shows everything rest mostly on one article [FL]. The sixteen games: The Secret of Monkey Island SE, Day of the Tentacle Remastered, Broken Sword Reforged, Grim Fandango Remastered, Machinarium, Samorost 3, Deponia, Thimbleweed Park, Return to Monkey Island, The Excavation of Hob's Barrow, Unavowed, Kathy Rain, The Procession to Calvary, Lost in Play, Rusty Lake Hotel and Primordia, from their pages at Steam and Wikipedia and from reviews. About half of the cells of that table could not be filled.
 
@@ -99,7 +99,7 @@ Three groups, decided on 28 December 2026. Nobody has published such a division.
 | Left does, right looks | A's and P's usual way, C's default | ✓ the usual way | |
 | Verbs in a small menu at the cursor | A, V and C. Verbs that would do nothing are left out | ✓ `verbs` | |
 | Verbs in a bar, as in the early nineties | A and P as templates, V | ✓ every verb needs a reply for everything | |
-| Typing what to do | A and P: words that mean the same, and words that are passed over | ✗ | 3: with writing a word |
+| Typing what to do | A and P: words that mean the same, and words that are passed over | ✓ `typing`, beside the clicks. `also` for words that mean the same | |
 | Walk there, turn to it, do it. Called off by another click | All. V keeps what is about to be done as data | ✓ | |
 | Looked at again when the hero gets there: is it still so? | T, and its "can not reach it" | ✓ whether the thing is still there and still carried | |
 | The hero walks while the button is held down | T | ✓ the further away the pointer, the faster | |
@@ -107,9 +107,9 @@ Three groups, decided on 28 December 2026. Nobody has published such a division.
 | A second click is faster, exits at once | A, C | ✓ the hero is there at once | |
 | Show everything that can be touched | V, C | ✓ | |
 | A map to travel by | An ordinary room in A and C | ✓ a place with hotspots, example in the test world | |
-| Touch | A: a second finger is the right button. C: the first tap shows, the second does | ◐ a tap does it, and the name is not seen first | 3 |
-| Keys | C, partly P. T and W step through what can be touched, the nearest first | ✓ everything | |
-| Gamepad | V, C, P | ✗ | 3 |
+| Touch | A: a second finger is the right button. C: the first tap shows, the second does | ✓ the first touch tells the name, the second does it. A finger that slides sees everything, a long press is the right button. Not yet tried on a real phone | |
+| Keys | C, partly P. T and W step through what can be touched, the nearest first | ✓ everything. The arrows go to the nearest thing | |
+| Gamepad | V, C, P | ✓ the direction buttons go to the nearest thing, the stick walks. Not yet tried with a real one | |
 
 ## People
 
@@ -206,19 +206,20 @@ Three groups, decided on 28 December 2026. Nobody has published such a division.
 
 | What | How the others do it | Here | Plan |
 |---|---|---|---|
-| Pieces to drag, turn and lay in place | C along a line, a curve or a hinge. The others by script | ✗ | 3: always with a way to do it by clicks (I5) |
-| Number locks, dials, levers | None ready, all made of buttons | ◐ made of hotspots | 3: an example in the test room |
-| Writing a word or a name | A, C | ✗ | 3 |
-| Quick reactions | C | ✗ | 3: a game turns it on, and it can always be passed by |
-| A puzzle can be passed by | Lost in Play, for some of them | ✗ | 3 |
+| Pieces to drag, turn and lay in place | C along a line, a curve or a hinge. The others by script | ✓ `pieces`, also by clicks and keys | |
+| Number locks, dials, levers | None ready, all made of buttons | ✓ `dials` | |
+| Writing a word or a name | A, C | ✓ `word`, also from letters on the screen | |
+| Quick reactions | C | ✓ `timing`. Whoever wants no hurry gets none | |
+| A puzzle of the game's own | All by script | ✓ `own`: the game draws it, and the engine sees to the rest | |
+| A puzzle can be passed by | None of them | ✓ after three tries or two minutes | |
 
 ## For whoever makes the game
 
 | What | How the others do it | Here | Plan |
 |---|---|---|---|
-| Go anywhere, take anything, set anything while it runs | A, V, P, E, W | ✗ only from the tools | 3 |
-| Show where one can walk and click | A | ◐ hotspots | 3 |
-| Begin from a named situation | P | ◐ from the tools | 3 |
+| Go anywhere, take anything, set anything while it runs | A, V, P, E, W | ✓ F2 | |
+| Show where one can walk and click | A | ✓ F2: hotspots, floor, regions, where the hero stands | |
+| Begin from a named situation | P | ✓ `situations`, and `?begin=` in the address | |
 | Every order of actions is tried by a machine | None of them | ✓ `explore` | |
 | A machine plays the game through on the screen | T: by chance, all night | ◐ every game writes its own | 4 |
 | Templates for a new game | All | ✗ | 4 |

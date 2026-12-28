@@ -1,5 +1,6 @@
 import type { Area, Flags, GameState, HotspotDef } from '../core/types';
-import { svgEl } from './dom';
+import { keyed, svgEl } from './dom';
+import { LONG } from './fingers';
 import { STAGE_HEIGHT, STAGE_WIDTH } from './stage-size';
 
 export interface PointedAt {
@@ -46,6 +47,7 @@ export class HotspotLayer {
 
   /** The hotspot a keyboard player was on, so that they do not lose their place. */
   private place: string | null = null;
+  private readonly points = new Map<string, () => void>();
   private following: { shape: SVGElement; on: string }[] = [];
   private box = '';
   private seen = { x: 0, y: 0, w: STAGE_WIDTH, h: STAGE_HEIGHT };
@@ -65,8 +67,12 @@ export class HotspotLayer {
         at = next;
       };
       const begun = performance.now();
+      // A finger that slides at once looks for names. One that rests first wants to go somewhere.
+      const finger = event.pointerType === 'touch';
       const timer = window.setInterval(() => {
-        if (performance.now() - begun < HELD) return;
+        const slides = Math.hypot(at.clientX - event.clientX, at.clientY - event.clientY) > 12;
+        if (finger && slides && !this.drove) end();
+        if (performance.now() - begun < (finger ? LONG : HELD)) return;
         this.drove = true;
         this.events.drive?.(...this.inPicture(at));
       }, DRIVE);
@@ -98,6 +104,7 @@ export class HotspotLayer {
   render<F extends Flags>(hotspots: HotspotDef<F>[], state: Readonly<GameState<F>>): void {
     this.events.point(undefined);
     this.following = [];
+    this.points.clear();
     // Those that belong to a figure lie under the others, so that a figure never covers something else.
     const order = [
       ...hotspots.filter((h) => h.on !== undefined),
@@ -122,6 +129,7 @@ export class HotspotLayer {
           });
         };
         if (h.on !== undefined) this.following.push({ shape, on: h.on });
+        this.points.set(h.id, () => point(false));
         shape.setAttribute('class', `hotspot hotspot-${h.kind}`);
         shape.setAttribute('role', 'button');
         shape.setAttribute('tabindex', '0');
@@ -152,7 +160,7 @@ export class HotspotLayer {
         shape.addEventListener('pointerenter', () => point(false));
         shape.addEventListener('pointerleave', () => this.events.point(undefined));
         shape.addEventListener('focus', () => {
-          if (shape.matches(':focus-visible')) point(true);
+          if (keyed(shape)) point(true);
         });
         shape.addEventListener('blur', () => this.events.point(undefined));
         return shape;
@@ -171,6 +179,15 @@ export class HotspotLayer {
     }
   }
 
+  /** Tells the name of a hotspot and marks it, as for a finger that has touched it. */
+  tell(id: string | undefined): void {
+    for (const shape of this.root.children)
+      shape.classList.toggle('told', shape.getAttribute('data-id') === id);
+    const point = id === undefined ? undefined : this.points.get(id);
+    if (point) point();
+    else this.events.point(undefined);
+  }
+
   revealAll(on: boolean): void {
     this.root.classList.toggle('reveal', on);
   }
@@ -178,7 +195,7 @@ export class HotspotLayer {
   setActive(on: boolean): void {
     const focused = document.activeElement;
     if (!on && focused instanceof SVGElement && this.root.contains(focused)) {
-      this.place = focused.matches(':focus-visible') ? focused.getAttribute('data-id') : null;
+      this.place = keyed(focused) ? focused.getAttribute('data-id') : null;
       // Otherwise the hotspot would swallow the key that moves the text on.
       focused.blur();
     }

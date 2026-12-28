@@ -102,7 +102,9 @@ export const theatreChecks = (folder) => ({
     assert.equal(await label(game, spot('teller')), 'Teller');
     await settings(game);
     await choose(game, 'language', 'fi');
-    await game.until('document.querySelector(".settings-panel h2").textContent === "Asetukset"');
+    await game.until(
+      '[...document.querySelectorAll(".settings-panel :is(h2, h3)")].some((h) => h.textContent === "Asetukset")',
+    );
     // Nobody loses their place by it.
     assert.equal(await game.run('document.querySelector(".stage").lang'), 'fi');
     await game.press('Escape');

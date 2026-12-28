@@ -8,15 +8,18 @@ import {
   pagesOf,
   perform,
   possibleActions,
+  type Result,
   regionsFor,
   rewardsIn,
   silenceOf,
+  situation,
   talkOptions,
   triedOptions,
   verbsFor,
 } from './core/rules';
 import type { SaveStore } from './core/save';
 import { loadSettings, type Settings, storeSettings } from './core/settings';
+import { type Understood, understand } from './core/typed';
 import type {
   Action,
   Effect,
@@ -38,6 +41,7 @@ import { Cursor } from './view/cursor';
 import { Curtain, type Passing } from './view/curtain';
 import { el, spoken } from './view/dom';
 import { type Cast, type DrawnPuppet, type Figures, type Glide, speakingTime } from './view/figures';
+import { Fingers, turnPhone } from './view/fingers';
 import { HeroesBar } from './view/heroes-bar';
 import { boundsOf, HotspotLayer, type PointedAt } from './view/hotspots';
 import { type CarriedItem, carriedItems, type Icon, InventoryBar } from './view/inventory-bar';
@@ -45,18 +49,22 @@ import { type Goal, type JournalPage, journal } from './view/journal';
 import type { Music } from './view/music';
 import { Notices } from './view/notices';
 import { Overhead } from './view/overhead';
+import { namesOf, type PadPress, Pads } from './view/pad';
 import { Panels } from './view/panel';
 import { paper } from './view/paper';
 import { createPictureGame, type Look, type Picture, type PictureScene } from './view/picture';
+import { type DrawPuzzle, PuzzleBoard } from './view/puzzle-board';
 import { type SavedGame, savesPage, sureButton } from './view/saves-page';
 import { ALL_KEYS, keyName, settingsForm } from './view/settings-form';
 import { Shelf } from './view/shelf';
 import { SoundDesk, type SoundFile, type Voice } from './view/sound-desk';
 import { fitStage } from './view/stage-size';
+import { type Direction, nudge, ownArrows, stepOn, stepTo } from './view/steer';
 import { type Language, Tongue } from './view/tongue';
 import { VerbBar } from './view/verb-bar';
 import { type MenuChoice, VerbMenu } from './view/verb-menu';
 import type { Words } from './view/words';
+import { WriteLine } from './view/write-line';
 
 export type { TextPlace } from './view/captions';
 export type { Goal, JournalPage } from './view/journal';
@@ -179,6 +187,8 @@ export interface Presentation<F extends Flags> {
   speakers?: Record<string, Speaker>;
   /** With `false` no name stands beside the cursor, as in a game without words. Whoever can not see hears them still. */
   names?: boolean;
+  /** How those `puzzles` look that only this game has. */
+  puzzles?: Record<string, DrawPuzzle>;
   /** Pictures of the heroes, for the buttons with which the player becomes another one. */
   portraits?: Record<string, Icon<F>>;
   /**
@@ -198,6 +208,8 @@ export interface Presentation<F extends Flags> {
    * - `bar`: all of them are in sight. One is taken first, and then a thing. Every verb needs a reply for everything.
    */
   verbs?: 'button' | 'menu' | 'bar';
+  /** There is also a line in which the player can write what to do. Its words are `type...` in `words`. */
+  typing?: boolean;
   /** How many carried things are in sight at a time. The rest is behind arrows. */
   pocket?: number;
   /** The words of the engine that this game says in its own way. */
@@ -225,6 +237,8 @@ const CAMERA = 420;
 const PASSES = 480;
 /** How many times the name also tells that the right button does something. */
 const RIGHT = 4;
+/** How far ahead of the hero a stick that is pushed to the edge points. */
+const PUSH = 520;
 /** How many times the cursor also says in words that a click moves the text on. */
 const TOLD = 5;
 /** Milliseconds from the end of a voice to the next line. */
@@ -293,6 +307,8 @@ class Player<F extends Flags> implements Running<F> {
   private readonly inventory: InventoryBar;
   private readonly menu = new VerbMenu();
   private readonly box: ContainerBox;
+  private readonly board?: PuzzleBoard<F>;
+  private readonly line?: WriteLine;
   /** The player uses the keyboard now, and not the mouse. */
   private byKeyboard = false;
   private readonly verbBar?: VerbBar;
@@ -328,8 +344,13 @@ class Player<F extends Flags> implements Running<F> {
   private unanswered = 0;
   /** The player has been told that nothing can be saved. */
   private toldNoSave = false;
+  private readonly fingers: Fingers;
+  /** What is written on the buttons of the gamepad, once one has been used. */
+  private pad?: Record<string, string>;
   /** Writes the names of the buttons again, in the language that is spoken now. */
   private readonly relabel: (() => void)[] = [];
+  /** Tells the panel for makers that something has changed. */
+  private changed?: () => void;
   /** Makes the page that is open anew. */
   private redraw?: () => void;
   private shown: GameState<F>;
@@ -387,7 +408,8 @@ class Player<F extends Flags> implements Running<F> {
         hold: (item) => {
           if (item) this.verbBar?.take(undefined);
           this.cursor.hold(item?.icon);
-          this.cursor.set('idle');
+          // A finger does not hover, so it would never see the name.
+          this.cursor.set('idle', item && this.cursor.finger ? say(item.name) : '');
         },
         look: (id) => this.act({ type: 'look', item: id }),
         other: (id, at) => this.handle(id, at),
@@ -436,6 +458,32 @@ class Player<F extends Flags> implements Running<F> {
       },
       this.tongue,
     );
+    if (def.puzzles)
+      this.board = new PuzzleBoard(
+        def.puzzles,
+        show.puzzles ?? {},
+        {
+          arrange: (at) => this.act({ type: 'arrange', at }),
+          ready: (at) => this.act({ type: 'try', at }),
+          pass: () => this.act({ type: 'pass' }),
+          leave: () => this.act({ type: 'leave' }),
+          sound: (name) => name !== undefined && this.sound.play(name),
+          icon: (name) => this.iconOf(name) ?? '',
+          hold: (icon) => this.cursor.hold(icon),
+          point,
+          noHurry: () => this.settings.noHurry,
+        },
+        this.tongue,
+      );
+    if (show.typing)
+      this.line = new WriteLine(
+        {
+          write: (text) => this.write(text),
+          around: () => [...new Set(hotspotsFor(def, this.state).map(({ label }) => this.now(label)))],
+          nameOf: (item) => this.now(def.items[item]?.name ?? item),
+        },
+        this.tongue,
+      );
     if (show.verbs === 'bar') {
       const mute = Object.entries(def.verbs ?? {}).filter(([, { other }]) => !other);
       // A bar offers every verb for everything, and the player always gets an answer.
@@ -480,6 +528,8 @@ class Player<F extends Flags> implements Running<F> {
     this.hud.append(
       ...(this.verbBar ? [this.verbBar.root] : []),
       this.box.root,
+      ...(this.line ? [this.line.root] : []),
+      ...(this.board ? [this.board.root] : []),
       this.inventory.root,
       el(
         'div',
@@ -522,7 +572,11 @@ class Player<F extends Flags> implements Running<F> {
       this.panels.root,
       this.notices.root,
     );
-    parent.replaceChildren(this.stage, this.cursor.root);
+    const turn = turnPhone();
+    this.relabel.push(() => {
+      turn.textContent = word('turnPhone');
+    });
+    parent.replaceChildren(this.stage, turn, this.cursor.root);
     this.shield.addEventListener('click', ({ clientX, clientY }) => this.moveOn({ x: clientX, y: clientY }));
     // The right button belongs to the game. Where there is nothing else for it, it empties the hand.
     this.stage.addEventListener('contextmenu', (event) => {
@@ -530,7 +584,43 @@ class Player<F extends Flags> implements Running<F> {
       this.emptyHand();
     });
     for (const type of ['keydown', 'pointerdown'])
-      window.addEventListener(type, () => (this.byKeyboard = type === 'keydown'), { capture: true });
+      window.addEventListener(
+        type,
+        () => {
+          this.byKeyboard = type === 'keydown';
+          document.documentElement.classList.toggle('by-keys', this.byKeyboard);
+        },
+        { capture: true },
+      );
+    const walks = () => this.free && this.hero !== undefined && this.picture.figures.floor !== undefined;
+    this.fingers = new Fingers(this.stage, {
+      asksFirst: () => this.settings.touchNames && show.names !== false,
+      tell: (id) => this.hotspots.tell(id),
+      walks,
+      first: () => {
+        const both = this.settings.touchNames && show.names !== false;
+        this.notices.tell(both ? `${word('fingerFirst')} ${word('fingerHelp')}` : word('fingerHelp'), {
+          ms: 15_000,
+        });
+      },
+    });
+    new Pads({
+      press: (name) => this.press(name),
+      walks,
+      walk: (way) => {
+        if (!way) this.stopWalking();
+        const at = this.hero === undefined ? undefined : picture.figures.placeOf(this.hero);
+        if (way && at) this.drive(at.x + way.x * PUSH, at.y + way.y * PUSH);
+      },
+      look: (way) => {
+        picture.camera.pointer = way && 0.5 + way.x / 2;
+      },
+      first: (id) => {
+        this.pad = namesOf(id);
+        this.notices.tell(word('padHelp', this.pad), { ms: 15_000 });
+        this.board?.withoutLetters();
+      },
+    });
     window.addEventListener('keydown', (event) => this.key(event));
     window.addEventListener('resize', () => this.fit());
     window.addEventListener('pointermove', (event) => this.look(event));
@@ -544,6 +634,45 @@ class Player<F extends Flags> implements Running<F> {
     };
     picture.onFrame = (ms) => this.live(ms);
     this.openTitle();
+    // What helps whoever makes the game. `begin=` and the name of a situation in the address begin from there.
+    // A finished game has none of this in it: the build leaves the whole block out.
+    if (import.meta.env.DEV) {
+      void import('./view/maker').then(({ Maker }) => {
+        const { def, show, stage } = this;
+        const maker = new Maker<F>({
+          def,
+          stage,
+          sounds: Object.keys(show.sounds ?? {}),
+          cues: Object.keys(show.cues ?? {}),
+          state: () => this.state,
+          put: (state) => this.jump(state),
+          act: (action) => this.act(action),
+          pretend: (on) => this.pretend(on),
+          sound: (name) => this.sound.play(name),
+          cue: (name) => this.perform(this.state, [{ type: 'cue', name }]),
+          floor: () => this.picture.figures.floor,
+          box: () => this.picture.camera.box,
+        });
+        this.changed = () => maker.draw();
+        const name = new URLSearchParams(window.location.search).get('begin');
+        if (name !== null) void this.jump(situation(def, name));
+      });
+    }
+  }
+
+  /** Into another state at once, whatever is going on. */
+  private async jump(state: GameState<F>): Promise<void> {
+    while (this.working) {
+      this.skipScene();
+      this.panels.close();
+      await pause(30);
+    }
+    this.stopWalking();
+    this.quiet();
+    this.captions.clear();
+    this.redraw = undefined;
+    this.panels.close();
+    await this.open(state);
   }
 
   // Playing
@@ -583,7 +712,8 @@ class Player<F extends Flags> implements Running<F> {
   /** Nothing is being shown or chosen, and no page is open. The world lives its own life. */
   private get free(): boolean {
     const { state } = this;
-    return this.started && !this.working && !this.panels.open && !state.talk && state.box === null;
+    if (!this.started || this.working || this.panels.open) return false;
+    return !state.talk && state.box === null && state.puzzle === null;
   }
 
   /** What goes on in every frame. */
@@ -596,6 +726,7 @@ class Player<F extends Flags> implements Running<F> {
     this.overhead.step(this.panels.open ? 0 : ms);
     this.captions.step();
     this.waitForAnswer(ms);
+    if (!this.working && !this.panels.open && !document.hidden) this.board?.step(ms);
     if (!free) return;
     this.feelGround();
     if (this.walking || this.working || this.menu.open || this.captions.reading) return;
@@ -689,8 +820,32 @@ class Player<F extends Flags> implements Running<F> {
     this.stopWalking();
     this.quiet();
     const result = perform(this.def, this.state, action);
+    if (this.state.puzzle !== null && (await this.playPuzzle(this.state.puzzle, action, result))) return;
     if (action.type === 'choose' || action.type === 'silence') this.captions.choose([], () => {});
     await this.perform(result.state, result.effects);
+  }
+
+  /** What is seen of a puzzle before anything else. True if that was all. */
+  private async playPuzzle(id: string, action: Action, { state, effects }: Result<F>): Promise<boolean> {
+    const { board } = this;
+    if (action.type !== 'arrange' && action.type !== 'try') return false;
+    if (state.puzzles[id]?.done) {
+      this.setBusy(true);
+      await board?.celebrate(state.puzzles[id].at, (ms) => pause(ms));
+      return false;
+    }
+    if (action.type === 'try') board?.refuse();
+    // Most moves change nothing else, and the next one can come at once.
+    const { view, variant } = this.shown;
+    const flags = Object.entries(state.flags).every(([name, value]) => this.shown.flags[name] === value);
+    const same = flags && state.view === view && state.variant === variant && state.puzzle === id;
+    if (!same || effects.some(({ type }) => type !== 'show')) return false;
+    this.state = state;
+    this.shown = state;
+    this.keep(state);
+    this.renderHud(state);
+    this.reward(state);
+    return true;
   }
 
   private async perform(state: GameState<F>, effects: Effect<F>[]): Promise<void> {
@@ -778,17 +933,18 @@ class Player<F extends Flags> implements Running<F> {
     }, AGAIN);
   }
 
+  /** The address of one of the `icons`, as it is now. */
+  private iconOf(name: string, state: Readonly<GameState<F>> = this.state): string | undefined {
+    const icon = this.show.icons?.[name];
+    return typeof icon === 'function' ? icon(state) : icon;
+  }
+
   /** Something to read lies on top of everything until the player puts it away. */
   private async readPaper(id: string): Promise<void> {
     const def = this.def.papers?.[id];
     if (!def || this.skipsAll) return;
     const { say } = this.tongue;
     const { shown } = this;
-    const { icons = {} } = this.show;
-    const picture = (name: string | undefined) => {
-      const icon = name === undefined ? undefined : icons[name];
-      return typeof icon === 'function' ? icon(shown) : icon;
-    };
     const title = typeof def.title === 'function' ? def.title(shown) : def.title;
     this.captions.clear();
     await new Promise<void>((done) => {
@@ -799,7 +955,7 @@ class Player<F extends Flags> implements Running<F> {
             kind: def.kind,
             pages: pagesOf(def, shown).map((page) => ({
               text: page.text && say(page.text),
-              picture: picture(page.picture),
+              picture: page.picture && this.iconOf(page.picture, shown),
               shows: page.shows && say(page.shows),
             })),
           },
@@ -831,10 +987,9 @@ class Player<F extends Flags> implements Running<F> {
     } catch {}
     for (const id of all.slice(had.length)) {
       const title = rewards[id]?.title;
-      const picture = this.show.icons?.[id];
       this.notices.tell(
         this.tongue.word('newReward', { title: (typeof title === 'function' ? title(state) : title) ?? id }),
-        { kind: 'reward', picture: typeof picture === 'function' ? picture(state) : (picture ?? '') },
+        { kind: 'reward', picture: this.iconOf(id, state) ?? '' },
       );
     }
   }
@@ -1128,6 +1283,7 @@ class Player<F extends Flags> implements Running<F> {
 
   /** Puts back what is in the hand, or the verb that has been taken. */
   private emptyHand(): void {
+    this.board?.letGo();
     this.verbBar?.take(undefined);
     if (this.inventory.held) this.inventory.hold(undefined);
   }
@@ -1174,7 +1330,9 @@ class Player<F extends Flags> implements Running<F> {
     const use = hotspot?.person ? 'giveTo' : 'useOn';
     // Players forget the right button, so the name tells about it the first times.
     const other = !held && !verb && !spot.keyboard && hotspot && this.rightDoes(hotspot);
-    const on = other ? word('alsoRight', { on: spot.label, verb: other }) : say(spot.label);
+    const on = other
+      ? word(this.cursor.finger ? 'alsoHold' : 'alsoRight', { on: spot.label, verb: other })
+      : say(spot.label);
     const label = held
       ? word(use, { item: held.name, on: spot.label })
       : verb
@@ -1245,6 +1403,39 @@ class Player<F extends Flags> implements Running<F> {
   }
 
   /** The right button on a carried thing. A look is always possible. */
+  /** A text of the game that may depend on the state, in the language of the player. */
+  private now(text: Text<F>): string {
+    return this.tongue.say(typeof text === 'function' ? text(this.state) : text);
+  }
+
+  /** Does what the player has written, if it is clear what that is. */
+  private write(text: string): Understood {
+    const { word, say } = this.tongue;
+    const { state } = this;
+    const lexicon = {
+      look: word('typeLook'),
+      take: word('typeTake'),
+      go: word('typeGo'),
+      use: word('typeUse'),
+      act: word('typeAct'),
+      skip: word('typeSkip'),
+    };
+    if (state.talk || state.box !== null || state.puzzle !== null || this.working) return { unknown: text };
+    const meant = understand(this.def, state, text, lexicon, say);
+    const hold = (item: string) =>
+      this.inventory.hold(carriedItems(this.def, state, this.show.icons ?? {}).find(({ id }) => id === item));
+    if ('hold' in meant) hold(meant.hold);
+    if (!('action' in meant)) return meant;
+    const { action } = meant;
+    this.inventory.hold(undefined);
+    if (action.type === 'use') hold(action.item);
+    // The hero walks there first, as after a click.
+    if (action.type === 'click' || action.type === 'use') this.approach(action.hotspot);
+    else if (action.type === 'verb') this.approach(action.hotspot, action.verb);
+    else this.act(action);
+    return meant;
+  }
+
   private handle(item: string, at: Point): void {
     if (this.working || !this.started) return;
     const def = this.def.items[item];
@@ -1354,6 +1545,10 @@ class Player<F extends Flags> implements Running<F> {
       await this.act({ type: 'shut' });
       return;
     }
+    if (this.state.puzzle !== null) {
+      if (!this.board?.letGo()) await this.act({ type: 'leave' });
+      return;
+    }
     const { floor } = this.picture.figures;
     const onIt = floor !== undefined && this.hero !== undefined && onFloor(floor, { x, y });
     if (this.way && (this.way.hotspot !== undefined || !onIt)) this.hurry();
@@ -1421,8 +1616,11 @@ class Player<F extends Flags> implements Running<F> {
 
   private refresh(): void {
     const { state } = this;
+    this.changed?.();
     this.renderHud(state);
-    this.hotspots.render(state.talk || state.box !== null ? [] : hotspotsFor(this.def, state), state);
+    this.fingers.forget();
+    const away = state.talk || state.box !== null || state.puzzle !== null;
+    this.hotspots.render(away ? [] : hotspotsFor(this.def, state), state);
     this.inventory.backToPlace();
     this.captions.choose(
       this.answers,
@@ -1448,6 +1646,9 @@ class Player<F extends Flags> implements Running<F> {
       ),
       this.byKeyboard,
     );
+    this.board?.render(state, this.byKeyboard);
+    this.line?.render();
+    this.stage.classList.toggle('puzzling', state.puzzle !== null);
     this.verbBar?.render(
       this.tongue.word('whatToDo'),
       Object.keys(this.def.verbs ?? {}).map((verb) => ({ verb, label: this.verbOf(verb) ?? verb })),
@@ -1473,7 +1674,7 @@ class Player<F extends Flags> implements Running<F> {
 
   /** The others whom the player can become. */
   private heroChoices(state: GameState<F>): { id: string; name: string; icon?: string }[] {
-    if (state.talk || state.box !== null) return [];
+    if (state.talk || state.box !== null || state.puzzle !== null) return [];
     return heroesFor(this.def, state).map((id) => {
       const name = this.def.heroes?.[id]?.name ?? id;
       const icon = this.show.portraits?.[id];
@@ -1540,9 +1741,13 @@ class Player<F extends Flags> implements Running<F> {
 
   private key(event: KeyboardEvent): void {
     if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
-    const { key } = event;
+    const { key, target } = event;
+    // Whoever writes a word writes it, and does nothing else.
+    if (writes(target) && key !== 'Escape' && !/^Arrow(Up|Down)$/.test(key)) return;
+    const arrow = /^Arrow(Left|Right|Up|Down)$/.exec(key)?.[1]?.toLowerCase() as Direction | undefined;
     if (this.panels.open) {
       if (key === 'Escape') this.panels.dismiss();
+      else if (arrow) this.steer(arrow, event);
       return;
     }
     if (this.working) {
@@ -1556,21 +1761,68 @@ class Player<F extends Flags> implements Running<F> {
     const meant = meantBy(key, this.settings.keys);
     if (meant === 'fullscreen') this.fillScreen();
     if (!this.started) return;
-    if (key === 'Escape') {
+    if (arrow) this.steer(arrow, event);
+    else if (key === 'Escape') {
       if (this.menu.open) this.menu.close();
       else if (this.state.box !== null) this.act({ type: 'shut' });
-      else if (this.inventory.held || this.verbBar?.taken) this.emptyHand();
+      else if (this.state.puzzle !== null) {
+        if (!this.board?.letGo()) this.act({ type: 'leave' });
+      } else if (this.inventory.held || this.verbBar?.taken) this.emptyHand();
       else if (!this.backButton.hidden) this.act({ type: 'do', name: BACK });
       else this.openSettings();
     } else if (meant === 'reveal') this.reveal();
     else if (meant === 'journal') this.openJournal();
     else if (meant === 'look') this.nextArt();
     else if (meant === 'settings') this.openSettings();
+    else if (meant === 'write' && this.line) {
+      // The key itself is not written.
+      event.preventDefault();
+      this.line.focus();
+    } else if (meant === 'next' || meant === 'previous')
+      stepOn(meant === 'next' ? 1 : -1, this.hotspots.root, this.middle);
     else if (this.def.heroes && /^[1-9]$/.test(key)) {
       const hero = Object.keys(this.def.heroes)[Number(key) - 1];
       if (hero !== undefined && heroesFor(this.def, this.state).includes(hero) && !this.state.talk)
         this.become(hero);
     }
+  }
+
+  /** Where to begin when nothing has been chosen yet: beside the hero, or in the middle. In pixels of the window. */
+  private get middle(): Point {
+    const { left, top, width, height } = this.stage.getBoundingClientRect();
+    const at = this.hero === undefined ? undefined : this.picture.figures.placeOf(this.hero);
+    const { x, y } = at ? this.toPixels({ x: at.x, y: at.y - at.tall / 2 }) : { x: width / 2, y: height / 2 };
+    return { x: left + x, y: top + y };
+  }
+
+  /** The arrows go to the nearest thing in their direction, in whatever is uppermost. */
+  private steer(direction: Direction, event: KeyboardEvent): void {
+    if (event.isTrusted && ownArrows(document.activeElement)) return;
+    const root = this.panels.open ? this.panels.root : this.stage;
+    if (stepTo(direction, root, this.middle)) event.preventDefault();
+  }
+
+  /** A button of a gamepad does what a key does. The browser itself knows only real keys, so the rest is done here. */
+  private press(name: PadPress): void {
+    const arrows = { left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown' };
+    const named = { ...arrows, does: 'Enter', other: 'Enter', back: 'Escape' };
+    const on = document.activeElement ?? document.body;
+    if ((name === 'left' || name === 'right') && nudge(on, name === 'left' ? -1 : 1)) return;
+    const key =
+      name in named ? named[name as keyof typeof named] : keyOf(name as KeyName, this.settings.keys);
+    const event = new KeyboardEvent('keydown', {
+      key,
+      shiftKey: name === 'other',
+      bubbles: true,
+      cancelable: true,
+    });
+    on.dispatchEvent(event);
+    if (event.defaultPrevented) return;
+    if (name === 'up' || name === 'down')
+      on.closest('.sheet, .book, .page')?.scrollBy({ top: name === 'up' ? -120 : 120 });
+    if (name !== 'does') return;
+    if (on instanceof HTMLElement && on !== document.body) on.click();
+    else if (this.started && !this.working) stepTo('right', this.stage, this.middle);
   }
 
   // Settings and art
@@ -1621,7 +1873,11 @@ class Player<F extends Flags> implements Running<F> {
     this.skipButton.textContent = tongue.word('skipScene');
     for (const write of this.relabel) write();
     if (this.started && !this.working) this.refresh();
+    this.board?.render(this.shown, false, true);
+    // The page is made anew, and the player stays on the choice they made.
+    const on = document.activeElement?.getAttribute('name');
     this.redraw?.();
+    if (on) this.panels.root.querySelector<HTMLElement>(`[name="${on}"]:checked`)?.focus();
   }
 
   pretend(on: boolean): Promise<void> {
@@ -1634,6 +1890,7 @@ class Player<F extends Flags> implements Running<F> {
     return ALL_KEYS.filter((name) => {
       if (name === 'journal') return this.hasJournal;
       if (name === 'look') return this.show.arts.length > 1;
+      if (name === 'write') return this.line !== undefined;
       if (name === 'fullscreen') return document.fullscreenEnabled === true;
       return true;
     });
@@ -1653,6 +1910,7 @@ class Player<F extends Flags> implements Running<F> {
       only: this.offered,
       tongue: this.tongue,
       keys: this.usedKeys,
+      pad: this.pad && this.tongue.word('padHelp', this.pad),
     });
   }
 
@@ -1940,9 +2198,9 @@ class Player<F extends Flags> implements Running<F> {
     const style = getComputedStyle(document.documentElement);
     const font = (name: string) => style.getPropertyValue(name).trim();
     const handwriting = [font('--font-hand'), font('--font-margin')].some((f) => f !== font('--font-text'));
-    const hurry = Object.values(def.talks ?? {}).some(({ nodes }) =>
-      Object.values(nodes).some((n) => n.silence),
-    );
+    const hurry =
+      Object.values(def.talks ?? {}).some(({ nodes }) => Object.values(nodes).some((n) => n.silence)) ||
+      Object.values(def.puzzles ?? {}).some((puzzle) => 'timing' in puzzle);
     const on = (query: string) => window.matchMedia(query).matches;
     const all: [keyof Settings, boolean][] = [
       ['language', this.tongue.all.length > 1],
@@ -1962,7 +2220,7 @@ class Player<F extends Flags> implements Running<F> {
       ['ambience', buses.has('ambience')],
       ['effects', buses.has('effects')],
       ['noHurry', hurry],
-      ['touchNames', navigator.maxTouchPoints > 0],
+      ['touchNames', navigator.maxTouchPoints > 0 && show.names !== false],
       // Somebody with nothing but fingers has no keys to change.
       ['keys', !(on('(any-pointer: coarse)') && !on('(any-pointer: fine)'))],
     ];
@@ -2059,12 +2317,12 @@ class Player<F extends Flags> implements Running<F> {
         {},
         ...all.map(([id, reward]) => {
           const has = earned.includes(id);
-          const icon = this.show.icons?.[id];
+          const icon = this.iconOf(id);
           const hidden = reward.secret && !has;
           return el(
             'li',
             { class: has ? 'earned' : '', 'data-reward': id },
-            icon && el('img', { src: typeof icon === 'function' ? icon(this.state) : icon, alt: '' }),
+            icon && el('img', { src: icon, alt: '' }),
             el(
               'span',
               {},
@@ -2156,6 +2414,10 @@ class Player<F extends Flags> implements Running<F> {
     });
   }
 }
+
+/** Whether somebody is writing here. */
+const writes = (on: EventTarget | null): boolean =>
+  on instanceof HTMLTextAreaElement || (on instanceof HTMLInputElement && on.type === 'text');
 
 const pause = (ms: number): Promise<void> =>
   ms > 0 ? new Promise((done) => window.setTimeout(done, ms)) : Promise.resolve();
