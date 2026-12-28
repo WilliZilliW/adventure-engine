@@ -232,42 +232,57 @@ export function movedBy(
   { x, y, w, h }: Box,
   far: number,
 ): [across: number, down: number] {
-  const by = Math.min(1, 160 / Math.max(w, h));
-  const [wide, high] = [Math.round(painting.width * by), Math.round(painting.height * by)];
-  const small = (of: HTMLCanvasElement) =>
-    pixelsOf(canvasOf(wide, high, (ctx) => ctx.drawImage(of, 0, 0, wide, high)));
-  const [pixels, drawn] = [small(painting), small(mask)];
-  const paper = paperRound(pixels, drawn);
-  const inked = Uint8Array.from({ length: wide * high }, (_, i) =>
-    Number(apartFrom(labAt(pixels, i * 4), paper) > 13),
-  );
-  const [left, top, right, bottom] = [x, y, x + w, y + h].map((at) => Math.round(at * by)) as [
-    number,
-    number,
-    number,
-    number,
-  ];
-  const reach = Math.floor(far * by);
-  /** What is painted where something was drawn counts, and what is painted beside it counts against it. */
-  const fits = (dx: number, dy: number) => {
-    let sum = 0;
-    for (let row = top; row < bottom; row++)
-      for (let column = left; column < right; column++) {
-        const to = (row + dy) * wide + column + dx;
-        if (!inked[to] || column + dx < 0 || column + dx >= wide) continue;
-        sum += (drawn[(row * wide + column) * 4 + 3] as number) > 128 ? 1 : -0.5;
+  /** How well the drawing lies on the painting, both made `by` times as large, for every way to move it. */
+  const search = (by: number, around: [number, number], reach: [across: number, down: number]) => {
+    const [wide, high] = [Math.round(painting.width * by), Math.round(painting.height * by)];
+    const small = (of: HTMLCanvasElement) =>
+      pixelsOf(canvasOf(wide, high, (ctx) => ctx.drawImage(of, 0, 0, wide, high)));
+    const [pixels, drawn] = [small(painting), small(mask)];
+    const paper = paperRound(pixels, drawn);
+    const inked = Uint8Array.from({ length: wide * high }, (_, i) =>
+      Number(apartFrom(labAt(pixels, i * 4), paper) > 13),
+    );
+    // The room round it can reach over the edge of the paper. What was drawn can not.
+    let [left, top, right, bottom] = [wide, high, 0, 0];
+    for (let row = Math.max(Math.round(y * by), 0); row < Math.min(Math.round((y + h) * by), high); row++)
+      for (let at = Math.max(Math.round(x * by), 0); at < Math.min(Math.round((x + w) * by), wide); at++)
+        if ((drawn[(row * wide + at) * 4 + 3] as number) > 128) {
+          [left, top] = [Math.min(left, at), Math.min(top, row)];
+          [right, bottom] = [Math.max(right, at + 1), Math.max(bottom, row + 1)];
+        }
+    // What is painted beside the drawing counts too, so a little more than the drawing is looked at.
+    const round = Math.ceil(12 * by);
+    // What is painted where something was drawn counts, and what is painted beside it counts against it.
+    const fits = (dx: number, dy: number) => {
+      let sum = 0;
+      for (let row = Math.max(top - round, 0, -dy); row < Math.min(bottom + round, high, high - dy); row++)
+        for (
+          let column = Math.max(left - round, 0, -dx);
+          column < Math.min(right + round, wide, wide - dx);
+          column++
+        )
+          if (inked[(row + dy) * wide + column + dx])
+            sum += (drawn[(row * wide + column) * 4 + 3] as number) > 128 ? 1 : -0.5;
+      return sum;
+    };
+    const still = fits(0, 0);
+    const middle = around.map((at) => Math.round(at * by)) as [number, number];
+    const [across, down] = reach.map((at) => Math.ceil(at * by)) as [number, number];
+    let [best, most] = [middle, fits(...middle)];
+    for (let dy = middle[1] - down; dy <= middle[1] + down; dy++)
+      for (let dx = middle[0] - across; dx <= middle[0] + across; dx++) {
+        if (left + dx < 0 || right + dx > wide || top + dy < 0 || bottom + dy > high) continue;
+        const sum = fits(dx, dy);
+        if (sum > most) [best, most] = [[dx, dy], sum];
       }
-    return sum;
+    return { best: best.map((at) => at / by) as [number, number], better: most > still * 1.02 + 4 };
   };
-  const still = fits(0, 0);
-  let [best, most]: [[number, number], number] = [[0, 0], still];
-  for (let dy = -Math.ceil(reach / 3); dy <= reach / 3; dy++)
-    for (let dx = -reach; dx <= reach; dx++) {
-      const inside = left + dx >= 0 && right + dx <= wide && top + dy >= 0 && bottom + dy <= high;
-      const sum = inside ? fits(dx, dy) : 0;
-      if (sum > most) [best, most] = [[dx, dy], sum];
-    }
-  return most > still * 1.04 + 4 ? [Math.round(best[0] / by), Math.round(best[1] / by)] : [0, 0];
+  const rough = Math.min(1, 120 / Math.max(w, h));
+  const first = search(rough, [0, 0], [far, far / 3]);
+  if (!first.better) return [0, 0];
+  const near = 1.5 / rough;
+  const { best, better } = search(1, first.best, [near, near]);
+  return better ? best : [0, 0];
 }
 
 /**
