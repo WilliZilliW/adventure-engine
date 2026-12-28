@@ -189,12 +189,13 @@ export async function cutFilms({ made, cut, notes }: Out): Promise<void> {
       const onto = finished.getContext('2d') as Ctx;
       const shots = shotsOn(raw, drawn).map((shot) => {
         const { one, box, canvas, tall, covered } = shot;
+        const where = `${name} ${[one.shot.name, one.shot.side].filter(Boolean).join(' ')}`;
         if (covered < 0.8)
           notes.push(
-            `${name} ${one.shot.name}: only ${Math.round(covered * 100)} % of the drawing is painted. Has the drawing been changed after it?`,
+            `${where}: only ${Math.round(covered * 100)} % of the drawing is painted. Has the drawing been changed after it?`,
           );
         else if (Math.abs(tall - 1) > 0.06)
-          notes.push(`${name} ${one.shot.name}: ${Math.round(tall * 100)} % as high as the drawing`);
+          notes.push(`${where}: ${Math.round(tall * 100)} % as high as the drawing`);
         const two = faces && !one.shot.side && inTwo(puppet, one.shot, jointed(shot, drawn, raw.width / W));
         if (!two) {
           onto.drawImage(canvas, box.x, box.y);
@@ -203,7 +204,7 @@ export async function cutFilms({ made, cut, notes }: Out): Promise<void> {
         onto.drawImage(two.body, box.x, box.y);
         const fit = fitted(two.head, faces.rest, two.turn, size === undefined ? SIZES : [size]);
         size ??= fit.size;
-        if (fit.apart > 25) notes.push(`${name} ${one.shot.name}: the head is not that of the faces`);
+        if (fit.apart > 25) notes.push(`${where}: the head is not that of the faces`);
         const at = two.at.map((units, n) => Number((units + (fit.by[n] as number)).toFixed(2)));
         return { ...one, head: { at: at as [number, number], turn: Number(two.turn.toFixed(2)) } };
       });
