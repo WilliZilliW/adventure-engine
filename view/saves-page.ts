@@ -18,25 +18,17 @@ export interface SavesEvents {
 
 /** A button for something that can not be undone. It does it only when it is pressed again. */
 export function sureButton(label: string, sure: string, act: () => void, name = ''): HTMLButtonElement {
-  const button = el(
-    'button',
-    {
-      type: 'button',
-      class: name,
-      click: () => {
-        if (button.classList.contains('sure')) act();
-        else {
-          button.classList.add('sure');
-          button.textContent = sure;
-        }
-      },
-      blur: () => {
-        button.classList.remove('sure');
-        button.textContent = label;
-      },
-    },
-    label,
-  );
+  const ask = (asks: boolean) => {
+    button.classList.toggle('sure', asks);
+    button.textContent = asks ? sure : label;
+  };
+  const click = () => {
+    const isSure = button.classList.contains('sure');
+    // It asks again the next time, also when nothing came of it.
+    ask(!isSure);
+    if (isSure) act();
+  };
+  const button = el('button', { type: 'button', class: name, click, blur: () => ask(false) }, label);
   return button;
 }
 

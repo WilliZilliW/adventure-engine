@@ -25,6 +25,7 @@ What the first game that was made with the guide has shown, most of all about pa
 - Changed: `playthrough.mjs` builds the game and plays that, so that one can go on working at it. With an address it is as before. It tells in which talk a text lay over a face.
 - Mended: scenes, fades and walks last as long as they should on a computer that draws slowly. With less than five pictures in a second they took up to twenty times as long. Time for an answer still gets longer there.
 - Mended: the name beside the pointer is whole at the upper edge of the window too.
+- Mended: `Open a file` asks each time whether one is sure, and not only the first time.
 - Mended: the choices of a setting stand together beside its name when they take two rows, and the languages stand as far from the next row as the others.
 
 ## v0.5.0 (28 December 2026)

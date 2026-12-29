@@ -261,9 +261,9 @@ export const worldChecks = (folder) => ({
     await game.point(960, 500);
     await focuses(game, 'out');
     await game.until('running.picture.camera.box.x < 200');
+    await game.until('running.picture.camera.box.x === 0');
     await game.over(spot('out'));
-    await game.sleep(100);
-    assert.equal(await game.run('document.querySelector(".cursor .shape")?.style.rotate'), '180deg');
+    await game.until('document.querySelector(".cursor .shape")?.style.rotate === "180deg"');
     await game.shot(`${folder}/world-gallery.png`);
   },
   async 'the hero comes after a button that is held down'(game) {

@@ -477,7 +477,9 @@ export const theatreChecks = (folder) => ({
     await game.until('/not a saved game/.test(document.querySelector(".notice")?.textContent)');
     assert.equal((await game.state()).view, 'loft');
     await game.run('window.gives = files[0].text');
+    // Whoever was sure before is asked again.
     await game.tap('.from-file');
+    assert.equal(await game.run('document.querySelector(".from-file").classList.contains("sure")'), true);
     await game.tap('.from-file');
     await game.until('!running.busy && running.state.view === "stage"');
     assert.equal((await game.state()).flags.coins, 3);
