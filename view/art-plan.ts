@@ -180,10 +180,15 @@ function faceIn({ mood, mouth, shut }: Shot, own?: Record<string, string>): stri
 }
 
 const count = ['no', 'one', 'two', 'three', 'four', 'five'];
+/**
+ * Somebody seen from the side is turned towards us as a whole. A face that turns alone gets a nose from the side and eyes from
+ * the front, and nobody looks like that.
+ */
 const viewOf = ({ side, name }: Shot): string => {
   if (side) return side === 'front' ? 'from the front' : 'from behind';
-  if (name !== 'rest') return 'from the same side once more in another position';
-  return 'from the side with the face turned a little towards us, so that both eyes are seen';
+  if (name !== 'rest')
+    return 'from the same side in another position, with the whole body turned just as far towards us';
+  return 'from the side with the whole body, from the head to the feet, turned partly towards us, so that the chest, both shoulders and both eyes are seen';
 };
 
 const detailWords = (detail: Detail): string => (typeof detail === 'string' ? detail : detail.words);

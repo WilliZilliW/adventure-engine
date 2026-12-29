@@ -2,6 +2,13 @@
 
 What each version means for a game that uses the engine. Newest first.
 
+## v0.6.1 (29 December 2026)
+
+No game has to change anything. A game whose figures are still to be painted makes its list of pictures again with `art.mjs sources`.
+
+- Mended: whoever paints is asked to turn the whole figure towards us in the view from the side, and no longer only the face. A face that turns alone has a nose from the side and eyes from the front. Another position on the same sheet keeps the angle, so that a face does not change in the middle of a step. The plain drawings of the engine are as they were, with two eyes on a body that is seen from the side: a game that is painted draws its figures itself.
+- Two of the engine's own checks in the browser clicked faster than anybody can, and failed now and then. They wait for a moment now. The engine itself was right.
+
 ## v0.6.0 (29 December 2026)
 
 What the first game that was made with the guide has shown, most of all about painted figures and about sounds. Nothing has to be changed in a game, but one that names its sounds with `soundCredits` and has other languages translates these lines again.

@@ -117,7 +117,9 @@ export const workshopChecks = (folder) => ({
     await game.drag(item('oil'), item('cup'));
     await hears(game, 'That makes a lamp.');
     assert.deepEqual(await items(game), ['match', 'lamp']);
-    // A click still takes it in the hand, and a second one looks at it.
+    // A click still takes it in the hand, and a second one looks at it. The click that ends the dragging is swallowed,
+    // and nobody clicks again within the same few milliseconds.
+    await game.sleep(50);
     await game.tap(item('lamp'));
     assert.equal(await game.run(held), 'lamp');
     await game.tap(item('lamp'));

@@ -381,6 +381,21 @@ describe('what is asked of whoever paints', () => {
     expect(ask([undefined], [bow])).not.toContain('details');
   });
 
+  it('asks for the whole figure to be turned towards us, and not only the face', () => {
+    const rest = { name: 'rest', move: 'rest', at: 0 };
+    const ask = (...shots: ({ side?: 'front' | 'back' } & typeof rest)[]) =>
+      jobsOf(
+        { folder: 'a', out: 'o', cut: 'c', style: 'an ink drawing', films: { ann: { words: 'Ann.' } } },
+        { looks: { ann: shots } },
+      )[0]?.prompt;
+    const side = 'from the side with the whole body, from the head to the feet, turned partly towards us';
+    expect(ask(rest)).toContain(`${side}, so that the chest, both shoulders and both eyes are seen`);
+    // Another position keeps the angle: a face must not change in the middle of a step.
+    expect(ask(rest, { ...rest, name: 'walk-1' })).toContain('the whole body turned just as far towards us');
+    // From the front and from behind there is nothing to turn.
+    expect(ask({ ...rest, side: 'front' }, { ...rest, side: 'back' })).not.toContain('turned');
+  });
+
   it('tells what the face has with every expression', () => {
     const eyes = 'large round eyes with black pupils';
     const faces = [

@@ -145,6 +145,8 @@ export const atticChecks = (folder) => ({
     await game.tap(piece('door'));
     await game.tap(place('c'));
     await game.until(`${at('picture')}.door.in === 'c'`);
+    // It slides away from there, and lies over the place until then.
+    await game.sleep(300);
     await game.tap(piece('tree'));
     await game.tap(place('d'));
     await says(game, 'It is a picture of this tower.');
