@@ -170,6 +170,20 @@ export const edgeChecks = () => ({
       `the picture is as it was after the scene, but came to ${near}`,
     );
   },
+  async 'a scene lasts as long on a computer that draws slowly'(game) {
+    // Every frame takes three tenths of a second and more. Phaser tells of such a one as if it were sixty in a second.
+    await game.run(`{ const slow = () => { const end = performance.now() + 300; while (performance.now() < end); if (!window.fast) requestAnimationFrame(slow); };
+      requestAnimationFrame(slow); }`);
+    await game.sleep(1500);
+    const [ms, frames] =
+      await game.run(`(async () => { const { picture } = running; const from = performance.now(); let frames = 0;
+      await Promise.all([picture.darken(1, 3000), picture.tween(3000, () => { frames++; })]);
+      return [performance.now() - from, frames]; })()`);
+    await game.run('window.fast = true; void running.picture.darken(0, 0); 1');
+    // It ends with the frame after the time is over, and one frame is never taken for more than half a second.
+    const most = 3000 * Math.max(1, ms / frames / 500) + (2 * ms) / frames;
+    assert.ok(ms > 2000 && ms < most + 500, `three seconds took ${Math.round(ms)} ms in ${frames} frames`);
+  },
   async 'of two pictures the last one stays'(game) {
     await game.run(`{ const { picture } = running; const one = (key, colour) => ({ key, passes: { picture: [(x) => {
         x.fillStyle = colour; x.fillRect(0, 0, 1920, 1080); }] } }); window.mixed = 0;

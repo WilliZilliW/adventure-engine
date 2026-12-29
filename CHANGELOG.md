@@ -23,6 +23,7 @@ What the first game that was made with the guide has shown, most of all about pa
 - New: `art.mjs sources` tells when a picture asks for more words than the painter reads. `paint.py` does not begin with such a one, takes more names out of `queue.txt` while it works, and stops after a picture when there is a file `stop`.
 - New: `texts.mjs fi --read` prints only the translation, and `--fill` takes a file of the same kind in. In the table stands which thing was used, or what was asked about, beside who says it.
 - Changed: `playthrough.mjs` builds the game and plays that, so that one can go on working at it. With an address it is as before. It tells in which talk a text lay over a face.
+- Mended: scenes, fades and walks last as long as they should on a computer that draws slowly. With less than five pictures in a second they took up to twenty times as long. Time for an answer still gets longer there.
 - Mended: the name beside the pointer is whole at the upper edge of the window too.
 - Mended: the choices of a setting stand together beside its name when they take two rows, and the languages stand as far from the next row as the others.
 

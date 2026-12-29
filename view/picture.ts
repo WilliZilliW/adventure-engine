@@ -94,6 +94,9 @@ class Sheet {
 /** In front of everything that stands somewhere on the stage. */
 const FOREMOST = 1e6;
 
+/** A tab that was in the background reports a very long frame. */
+const LONGEST_FRAME = 500;
+
 /** Shows pictures and fades between them. */
 export class PictureScene extends Phaser.Scene {
   seconds = 0;
@@ -271,21 +274,22 @@ export class PictureScene extends Phaser.Scene {
     this.wantedPan = [x, y];
   }
 
-  override update(_time: number, delta: number): void {
-    this.seconds += delta / 1000;
-    const ease = 1 - Math.exp(-delta / 350);
+  override update(): void {
+    // Not the time that Phaser gives: it smooths it, and takes a frame of more than a fifth of a second for one of a
+    // sixtieth. On a computer that draws slowly a scene of ten seconds then lasted for minutes.
+    const ms = Math.min(this.game.loop.rawDelta, LONGEST_FRAME);
+    this.seconds += ms / 1000;
+    const ease = 1 - Math.exp(-ms / 350);
     this.pan = [
       this.pan[0] + (this.wantedPan[0] - this.pan[0]) * ease,
       this.pan[1] + (this.wantedPan[1] - this.pan[1]) * ease,
     ];
     for (const fade of [...this.fades]) {
-      // A tab that was in the background may report a very long frame.
-      if (fade.step(Math.min(delta, 100))) {
+      if (fade.step(ms)) {
         this.fades.delete(fade);
         fade.done();
       }
     }
-    const ms = Math.min(delta, 100);
     this.camera.step(ms);
     this.arrange(ms);
     const { x, y } = this.camera.box;
@@ -296,7 +300,8 @@ export class PictureScene extends Phaser.Scene {
         x + (this.camera.box.w - STAGE_WIDTH) / 2 + shakeX,
         y + (this.camera.box.h - STAGE_HEIGHT) / 2 + shakeY,
       );
-    this.onFrame?.(ms);
+    // Whoever plays on a slow computer sees less often what they have to answer to, and gets more time for it.
+    this.onFrame?.(Math.min(ms, 100));
   }
 
   /** Moves figures and layers with the look of the player, and covers them when it is dark. */

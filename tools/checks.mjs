@@ -719,7 +719,8 @@ const recordChecks = {
     await game.until('files.length === 1');
     const { name, text } = await game.run('files[0]');
     assert.equal(name, 'test-room-played.json');
-    const { entries } = JSON.parse(text);
+    // The clicks at the upper edge are those of this tool. One that moves a text on is a miss when the text has just gone by itself.
+    const entries = JSON.parse(text).entries.filter(({ miss }) => miss?.[1] !== 8);
     assert.deepEqual(
       entries.map((e) => e.begin ?? e.do?.hotspot ?? e.hint ?? e.remark ?? e.miss),
       ['new', 'chest', [192, 216], 'chest', 'Where is the key? jh'],
