@@ -2,7 +2,7 @@
 
 What each version means for a game that uses the engine. Newest first.
 
-## Not yet a version
+## v0.6.0 (29 December 2026)
 
 What the first game that was made with the guide has shown, most of all about painted figures and about sounds. Nothing has to be changed in a game, but one that names its sounds with `soundCredits` and has other languages translates these lines again.
 

@@ -25,7 +25,7 @@ The engine is source code, not a package. A game takes it in as a git submodule 
 
 ```bash
 git submodule add ../adventure-engine.git src/engine
-git -C src/engine checkout v0.5.0
+git -C src/engine checkout v0.6.0
 ```
 
 The smallest game there is:
