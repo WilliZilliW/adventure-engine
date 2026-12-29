@@ -1,14 +1,15 @@
 import { BEASTS, BIRDS, beast, bird } from '../../core/animals';
-import { type Body, eachBone } from '../../core/body';
+import { type Body, bothWays, eachBone } from '../../core/body';
 import { person } from '../../core/person';
-import { poseAt, together } from '../../core/puppet';
+import { poseAt, type SideName, together } from '../../core/puppet';
 import { riding } from '../../core/ride';
 import type { DrawnPuppet } from '../../view/figures';
 import { type Colours, type DrawBone, dressed, plain, stamp } from '../../view/plain';
 
 /**
  * Every body of the engine, moving. With `?of=man&strip=walk,bows` the moments of some moves stand beside each other
- * instead, which is the way to see what is wrong with one. `side=front` is another side and `moods` all the faces.
+ * instead, which is the way to see what is wrong with one. `side=front` is another side, `side=other` the one of those who
+ * look the other way without being turned over, and `moods` all the faces.
  */
 const COLOURS: Record<string, Colours> = {
   man: { skin: '#e3b591', coat: '#3f6b7a' },
@@ -31,7 +32,7 @@ const COLOURS: Record<string, Colours> = {
 };
 const YAWN = { mouth: { shows: 'a' }, eyes: { shows: 'shut' } };
 const BODIES: Record<string, Body> = {
-  man: person(),
+  man: bothWays(person()),
   woman: person({ gown: true, heads: 5.6, wide: 0.23 }),
   child: person({ tall: 210, heads: 3.6, legs: 0.38, wide: 0.3 }),
   // With a hat that sticks out of the head, and a move that nobody else has.
@@ -59,7 +60,7 @@ const BODIES: Record<string, Body> = {
   horse: beast({ tall: 300, ...BEASTS.horse }),
   bull: beast({ tall: 280, ...BEASTS.bull }),
   dog: beast({ tall: 130, ...BEASTS.dog }),
-  cat: beast({ tall: 70, ...BEASTS.cat }),
+  cat: bothWays(beast({ tall: 70, ...BEASTS.cat })),
   pig: beast({ tall: 150, ...BEASTS.pig }),
   dragon: beast({ tall: 240, ...BEASTS.dragon }),
   hen: bird({ tall: 100, ...BIRDS.hen }),
@@ -67,13 +68,13 @@ const BODIES: Record<string, Body> = {
   owl: bird({ tall: 100, ...BIRDS.owl }),
   goose: bird({ tall: 150, ...BIRDS.goose }),
   heron: bird({ tall: 230, ...BIRDS.heron }),
-  rider: riding(person(), beast({ tall: 290, ...BEASTS.horse })),
+  rider: bothWays(riding(person(), beast({ tall: 290, ...BEASTS.horse }))),
   lady: riding(person({ gown: true, tall: 310 }), beast({ tall: 270, ...BEASTS.horse })),
 };
 const hatted =
   (draw: DrawBone): DrawBone =>
-  (ctx, bone, shows, view) => {
-    draw(ctx, bone, shows, view);
+  (ctx, bone, shows, view, other) => {
+    draw(ctx, bone, shows, view, other);
     if (bone.id !== 'head') return;
     const { w } = bone.box;
     ctx.fillStyle = '#6b2f2a';
@@ -82,7 +83,7 @@ const hatted =
   };
 const asked = new URLSearchParams(location.search);
 const names = asked.get('of')?.split(',') ?? Object.keys(BODIES);
-const side = asked.get('side') as 'front' | 'back' | null;
+const side = asked.get('side') as SideName | null;
 const puppets = new Map(
   names.map((name): [string, DrawnPuppet] => {
     const draw = plain(COLOURS[name] as Colours);

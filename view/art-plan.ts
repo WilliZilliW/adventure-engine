@@ -54,7 +54,8 @@ export interface SheetPlan {
   keep?: number;
 }
 
-export type Side = 'side' | 'front' | 'back';
+/** `other` is the side that is seen when somebody looks the other way than in the drawings, which is to the left. */
+export type Side = 'side' | 'front' | 'back' | 'other';
 export type Detail = string | { words: string; seen: Side[] };
 
 /** A figure that is painted anew in every position, instead of being put together from parts. */
@@ -65,7 +66,8 @@ export interface FilmPlan extends FilmOf {
    * What must be the same in every position, one by one, with its number, its place and its colour: `three brass buttons
    * down the front of the jacket`. Whoever paints is asked to take care of each. All of them have to be in the drawing too:
    * what is only told comes out differently every time. `seen` tells from which sides, if not from all: a pocket on the chest
-   * is seen from the side and from the front. Without it a painter puts one on the back as well.
+   * is seen from the side and from the front. Without it a painter puts one on the back as well. Whoever has pictures of
+   * both sides has `other` too: a patch on the right sleeve is seen from the `side`, and not from the `other` one.
    */
   details?: Detail[];
   /**
@@ -141,6 +143,8 @@ export interface Drawn {
   looks?: Record<string, Shot[]>;
   /** Their sheets, once there is a painting of the figure from all sides that goes into them. */
   films?: Record<string, string[]>;
+  /** The sheets on which they look the other way, of those who are not turned over for it. */
+  others?: Record<string, string[]>;
   /** Their faces, once there is that painting: each is a picture of its own, painted from the head in it. */
   heads?: Record<string, { name: string; face: Shot }[]>;
   /** For every place, the things on each of its further pictures. Only when the place itself has been painted. */
@@ -183,22 +187,39 @@ const count = ['no', 'one', 'two', 'three', 'four', 'five'];
 /**
  * Somebody seen from the side is turned towards us as a whole. A face that turns alone gets a nose from the side and eyes from
  * the front, and nobody looks like that.
+ *
+ * `looks` is where somebody looks who is painted to both sides. A painter who hears "looks to the left" paints a profile, and
+ * one who hears of a three-quarter view does not.
  */
-const viewOf = ({ side, name }: Shot): string => {
-  if (side) return side === 'front' ? 'from the front' : 'from behind';
+const viewOf = ({ side, name }: Shot, looks?: { side: string; other: string }): string => {
+  if (side === 'front') return 'from the front';
+  if (side === 'back') return 'from behind';
+  if (looks)
+    return `in a three-quarter view turned towards the ${looks[side ?? 'side']}, whole from the head to the feet, so that the chest and both shoulders are seen, and both eyes, the farther one narrower, with the nose and the mouth inside the face and the far cheek beyond them`;
   if (name !== 'rest')
     return 'from the same side in another position, with the whole body turned just as far towards us';
   return 'from the side with the whole body, from the head to the feet, turned partly towards us, so that the chest, both shoulders and both eyes are seen';
 };
 
 const detailWords = (detail: Detail): string => (typeof detail === 'string' ? detail : detail.words);
-const FROM: Record<Side, string> = { side: 'from the side', front: 'from the front', back: 'from behind' };
+const FROM: Record<Side, string> = {
+  side: 'from the side',
+  other: 'from the other side',
+  front: 'from the front',
+  back: 'from behind',
+};
 /** A detail as it is told to whoever paints a picture on which the figure is seen from these sides. */
-function detailFor(detail: Detail, sides: Side[]): string[] {
-  if (typeof detail === 'string' || detail.seen.length === 3) return [detailWords(detail)];
+function detailFor(detail: Detail, sides: Side[], looks?: { side: string; other: string }): string[] {
+  if (typeof detail === 'string') return [detail];
   const seen = detail.seen.filter((side) => sides.includes(side));
   if (seen.length === 0) return [];
-  return [`${detail.words}, which is seen only ${seen.map((side) => FROM[side]).join(' and ')}`];
+  // Where it is seen on every figure of the picture, there is nothing to tell apart.
+  if (detail.seen.length > 2 && seen.length === sides.length) return [detail.words];
+  const from = (side: Side) =>
+    looks && (side === 'side' || side === 'other')
+      ? `where the figure is turned towards the ${looks[side]}`
+      : FROM[side];
+  return [`${detail.words}, which is seen only ${seen.map(from).join(' and ')}`];
 }
 
 /** What the face has goes on being there in every expression. Whoever hears of the eyes opens them, so shut ones are not told. */
@@ -253,7 +274,7 @@ export function wordsToThinkOf({
 /** The words for a painter who paints over a drawing and must not move anything in it. */
 export function jobsOf(
   plan: ArtPlan,
-  { sheets = {}, looks = {}, films = {}, heads = {}, things = {}, items = [] }: Drawn,
+  { sheets = {}, looks = {}, films = {}, others = {}, heads = {}, things = {}, items = [] }: Drawn,
 ): Job[] {
   const [w, h] = plan.size ?? [1344, 752];
   const jobs: Job[] = [];
@@ -321,13 +342,19 @@ export function jobsOf(
         : 'real anatomy, hands, folds of cloth and hair';
     const first = looks[name] ?? [];
     const sides = first.map(({ side }): Side => side ?? 'side');
-    const told = [...has, ...details].flatMap((detail) =>
-      detailFor(detail, sides.length > 0 ? sides : ['side', 'front', 'back']),
-    );
-    const care =
-      told.length > 0
+    const left = plan.figures?.[name]?.faces === 'left';
+    const both = sides.includes('other')
+      ? { side: left ? 'left' : 'right', other: left ? 'right' : 'left' }
+      : undefined;
+    /** What is told about the details on a picture that shows these sides. */
+    const careOf = (shown: Side[]): string => {
+      const told = [...has, ...details].flatMap((detail) =>
+        detailFor(detail, shown.length > 0 ? shown : ['side', 'front', 'back'], both),
+      );
+      return told.length > 0
         ? ` Take great care of the details. Each of these is there wherever that side of the figure is seen, and always looks the same: ${told.join('; ')}.`
         : '';
+    };
     const film = (one: string, prompt: string) =>
       jobs.push({
         out: `paintings/film-${one}.webp`,
@@ -339,19 +366,25 @@ export function jobsOf(
       });
     film(
       `${name}-look`,
-      `Repaint these simple dolls as ${plan.style}${even}. One and the same figure is seen ${first.length === 1 ? 'once' : `${count[first.length] ?? first.length} times`}: ${first.map(viewOf).join(', then ')}. Every one of them has ${same}. ${words}${care} Give the simple shapes ${alive}.`,
+      `Repaint these simple dolls as ${plan.style}${even}. One and the same figure is seen ${first.length === 1 ? 'once' : `${count[first.length] ?? first.length} times`}: ${first.map((shot) => viewOf(shot, both)).join(', then ')}. Every one of them has ${same}. ${words}${careOf(sides)} Give the simple shapes ${alive}.`,
     );
-    for (const one of films[name] ?? [])
+    const positions = (one: string, shown: Side[]) =>
       film(
         one,
-        `One and the same figure is seen in several positions, like the pictures of a film. The first one is finished, and the others are only simple flat dolls. Paint every doll as well, as ${plan.style}${even}, with ${alive}, so that it is the same one as the finished one, with ${same}. ${made ? 'Everything that is drawn on a doll is painted there, in the same place and of the same size.' : bare ? 'Every spike, spot and claw that is drawn on a doll is painted there, in the same place and of the same size.' : 'Every pocket, button, collar and cuff that is drawn on a doll is painted there, in the same place and of the same size, and the cloth between them is plain.'} ${words}${care}`,
+        `One and the same figure is seen in several positions, like the pictures of a film. The first one is finished, and the others are only simple flat dolls. Paint every doll as well, as ${plan.style}${even}, with ${alive}, so that it is the same one as the finished one, with ${same}. ${made ? 'Everything that is drawn on a doll is painted there, in the same place and of the same size.' : bare ? 'Every spike, spot and claw that is drawn on a doll is painted there, in the same place and of the same size.' : 'Every pocket, button, collar and cuff that is drawn on a doll is painted there, in the same place and of the same size, and the cloth between them is plain.'} ${words}${careOf(shown)}`,
       );
+    for (const one of films[name] ?? [])
+      positions(
+        one,
+        sides.filter((side) => side !== 'other'),
+      );
+    for (const one of others[name] ?? []) positions(one, ['other']);
     // The calm one is the finished head itself. Whoever paints it once more paints somebody else.
     // What is told about the whole figure is not told here: whoever hears of shoes paints them, and the head becomes small.
     for (const { name: one, face } of (heads[name] ?? []).filter((head) => head.face.name !== 'rest'))
       jobs.push({
         out: `paintings/film-${one}.webp`,
-        images: [`sources/film-${name}-face.png`],
+        images: [`sources/film-${name}${face.side === 'other' ? '-other' : ''}-face.png`],
         prompt: `Change only the expression of this face. ${faceIn(face, plan.feelings)} It is the very same one as in the picture, and just as old.${faceStill(has, face.shut)}${face.shut ? '' : ' The eyes are painted in the same simple way as in the picture, large and of the same colour.'} Everything else stays exactly as it is and as it is painted: ${made ? 'the nose, everything that is worn, the surface and its colour' : `${bare ? 'the nose, the ears' : 'the hair, the nose, the ears, the clothes'}, the smoothness and the colour of the skin`}, the outline, the size and the place of the head. It is seen from just as near: the head and the shoulders fill the picture, and nothing below them is in it. The background stays empty.`,
         w: CLOSE,
         h: CLOSE,

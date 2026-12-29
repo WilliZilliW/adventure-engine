@@ -1,13 +1,24 @@
-import type { Body, Bone } from '../core/body';
-import { layOut, type Pose } from '../core/puppet';
+import { type Body, type Bone, turnedOver } from '../core/body';
+import { eachSide, layOut, type Pose } from '../core/puppet';
 import type { DrawnPuppet } from './figures';
 import { shade } from './shade';
 
 /** From which side a part is seen. */
 export type View = 'side' | 'front' | 'back';
 
-/** Draws one part into its box. `shows` is the name of the drawing. */
-export type DrawBone = (ctx: CanvasRenderingContext2D, bone: Bone, shows: string, view: View) => void;
+/**
+ * Draws one part into its box. `shows` is the name of the drawing.
+ *
+ * `other` is true for the side of `bothWays` that looks the other way. It is drawn as if it looked to the right as well, and
+ * turned over afterwards, so only what is on one side of the body has to ask: `if (!other) pocket(ctx)`.
+ */
+export type DrawBone = (
+  ctx: CanvasRenderingContext2D,
+  bone: Bone,
+  shows: string,
+  view: View,
+  other?: boolean,
+) => void;
 
 /** Colours for somebody who has no pictures yet. */
 export interface Colours {
@@ -26,7 +37,13 @@ export interface Colours {
  * Gives a body its drawings, and makes it something that a game can show. What is drawn outside the box of a part is cut off,
  * unless the part has `room`: `eachBone(person(), (one) => (one.id === 'head' ? { ...one, room: 16 } : one))`.
  */
-export function dressed(body: Body, draw: DrawBone, density = 2, view: View = 'side'): DrawnPuppet {
+export function dressed(
+  body: Body,
+  draw: DrawBone,
+  density = 2,
+  view: View = 'side',
+  other = false,
+): DrawnPuppet {
   const { bones, sides, ...rest } = body;
   return {
     ...rest,
@@ -34,13 +51,18 @@ export function dressed(body: Body, draw: DrawBone, density = 2, view: View = 's
       ...part,
       drawings: Object.fromEntries(
         shows.map((name) => {
+          const bone: Bone = { box, shows, room, ...part };
           const canvas = document.createElement('canvas');
           canvas.width = Math.max(1, Math.ceil((box.w + room * 2) * density));
           canvas.height = Math.max(1, Math.ceil((box.h + room * 2) * density));
           const ctx = canvas.getContext('2d') as CanvasRenderingContext2D;
           ctx.scale(density, density);
           ctx.translate(room, room);
-          draw(ctx, { box, shows, room, ...part }, name, view);
+          if (other) {
+            ctx.translate(box.w, 0);
+            ctx.scale(-1, 1);
+          }
+          draw(ctx, other ? turnedOver(bone) : bone, name, view, other);
           return [
             name,
             {
@@ -53,10 +75,9 @@ export function dressed(body: Body, draw: DrawBone, density = 2, view: View = 's
       ),
     })),
     ...(sides && {
-      sides: {
-        ...(sides.front && { front: dressed(sides.front, draw, density, 'front') }),
-        ...(sides.back && { back: dressed(sides.back, draw, density, 'back') }),
-      },
+      sides: eachSide(sides, (one, side) =>
+        dressed(one, draw, density, side === 'other' ? 'side' : side, side === 'other'),
+      ),
     }),
   };
 }
@@ -193,9 +214,9 @@ export function plain({
   beak = '#d9962f',
   rider = { skin: '#d9a987', coat: shade(coat, 1.35) },
 }: Colours): DrawBone {
-  return (ctx, bone, shows, view) => {
+  return (ctx, bone, shows, view, other) => {
     const { id, box } = bone;
-    if (id.startsWith('rider-')) return plain(rider)(ctx, { ...bone, id: id.slice(6) }, shows, view);
+    if (id.startsWith('rider-')) return plain(rider)(ctx, { ...bone, id: id.slice(6) }, shows, view, other);
     const far = id.startsWith('far-') && view === 'side' ? 0.74 : 1;
     const name = id.replace(/^(near|far)-/, '').replace(/^(hind|fore)-/, '');
     const { w, h, joint } = box;

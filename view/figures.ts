@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
 import { HEAD } from '../core/film';
 import {
+  canShow,
   type Idles,
   layOut,
   type Move,
@@ -183,10 +184,10 @@ class Figure {
     this.box = figures.scene.add.container(cast.x, cast.y);
     this.cast = cast;
     this.puppet = puppet;
-    this.seen = puppet;
     this.at = { x: cast.x, y: cast.y };
     this.looks = cast.faces ?? 'right';
     this.side = this.looks === 'left' ? 'left' : 'right';
+    this.seen = this.fromHere();
     this.mood = cast.mood;
     this.loop = cast.move ?? 'rest';
     // Two of a kind must not blink and breathe together.
@@ -258,9 +259,14 @@ class Figure {
 
   /** The drawings for the way it looks now. */
   private fromHere(): DrawnPuppet {
-    const { front, back } = this.puppet.sides ?? {};
+    const { front, back, other } = this.puppet.sides ?? {};
     if (this.turning > 0 && front) return front;
-    return (this.looks === 'front' ? front : this.looks === 'back' ? back : undefined) ?? this.puppet;
+    const across = this.side !== (this.puppet.faces ?? 'right');
+    return (
+      (this.looks === 'front' ? front : this.looks === 'back' ? back : undefined) ??
+      (across ? other : undefined) ??
+      this.puppet
+    );
   }
 
   private turnTo(seen: DrawnPuppet): void {
@@ -426,10 +432,15 @@ class Figure {
     if (glide?.faces) this.faces = glide.faces;
     else {
       const { front, back } = this.puppet.sides ?? {};
+      // Somebody who only stands with the face to us goes there as they are seen from the side.
+      const walks = (one?: DrawnPuppet): boolean => {
+        const move = one && (one.moves.walk ?? this.puppet.moves.walk);
+        return !!move && canShow(one, move);
+      };
       // The ground is seen from the side, so a step into it is short in the picture.
       const steep = Math.abs(dy) > Math.abs(dx) * 0.8;
-      if (steep && !glide && dy > 1 && front) this.faces = 'front';
-      else if (steep && !glide && dy < -1 && back) this.faces = 'back';
+      if (steep && !glide && dy > 1 && walks(front)) this.faces = 'front';
+      else if (steep && !glide && dy < -1 && walks(back)) this.faces = 'back';
       else if (Math.abs(dx) > 1) this.faces = dx < 0 ? 'left' : 'right';
     }
     if (part >= 1) this.endWalk(true);
@@ -541,6 +552,7 @@ class Figure {
       shown.push(image);
     }
     inOrder(box, shown);
+    // Only whoever has no drawings of the other side is turned over.
     const mirrored = puppet === this.puppet && this.side !== (puppet.faces ?? 'right');
     box.setScale(mirrored ? -scale : scale, scale).setDepth(this.foot);
   }

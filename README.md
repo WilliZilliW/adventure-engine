@@ -25,7 +25,7 @@ The engine is source code, not a package. A game takes it in as a git submodule 
 
 ```bash
 git submodule add ../adventure-engine.git src/engine
-git -C src/engine checkout v0.6.0
+git -C src/engine checkout v0.7.0
 ```
 
 The smallest game there is:
@@ -138,6 +138,7 @@ Everything else about figures is there for a game that wants it. The test world,
 | What                                                         | How                                              |
 | ------------------------------------------------------------ | ------------------------------------------------ |
 | Seen from the front and from behind                          | `sides` of a puppet                              |
+| Looks to the left with drawings of its own, not turned over  | `other` of the `sides`, or `bothWays` for a body |
 | Small movements by chance, so that nobody stands like a post | `idles` of a puppet or of somebody in the `cast` |
 | Somebody goes about, and says something to nobody            | `does` in the `cast`                             |
 | Somebody comes along with the hero                           | `follows` in the `cast`                          |

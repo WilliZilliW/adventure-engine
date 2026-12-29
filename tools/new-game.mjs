@@ -27,7 +27,9 @@ const id = basename(to)
 const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
 
 mkdirSync(to, { recursive: true });
-cpSync(starter, to, { recursive: true });
+// What the checks of the engine leave in the starter can be very large, and none of it is the game's.
+const left = /^(node_modules|dist|screenshots)$/;
+cpSync(starter, to, { recursive: true, filter: (from) => !left.test(relative(starter, from)) });
 // Under their own names these would already work inside the engine.
 renameSync(join(to, '_gitignore'), join(to, '.gitignore'));
 renameSync(join(to, '_biome.json'), join(to, 'biome.json'));
@@ -47,9 +49,10 @@ for (const file of readdirSync(to, { recursive: true })) {
 
 if (!existsSync(join(to, '.git'))) git(to, 'init', '-q', '-b', 'main');
 if (more.includes('--copy')) {
-  const left = /^(node_modules|dist|screenshots|\.git|starter|examples)$/;
+  const others = /^(\.git|starter|examples)$/;
   for (const name of readdirSync(engine))
-    if (!left.test(name)) cpSync(join(engine, name), join(to, 'src/engine', name), { recursive: true });
+    if (!left.test(name) && !others.test(name))
+      cpSync(join(engine, name), join(to, 'src/engine', name), { recursive: true });
   console.log(`${to} has a copy of the engine as it is now. Make it a submodule before the game is pushed.`);
 } else {
   const [version] = git(engine, 'tag', '--list', 'v*', '--sort=-v:refname').split('\n');

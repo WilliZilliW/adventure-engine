@@ -2,8 +2,11 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { afterAll, expect, it } from 'vitest';
+import { afterAll, expect, it, vi } from 'vitest';
 import { draftIcon } from '../view/draft-icon';
+
+// Many files are copied, and a busy computer takes its time over that.
+vi.setConfig({ testTimeout: 60_000 });
 
 const at = mkdtempSync(join(tmpdir(), 'new-game-'));
 afterAll(() => rmSync(at, { recursive: true, force: true }));
@@ -35,6 +38,8 @@ it('begins a new game with its own name in every file', () => {
   expect(read('src/main.ts')).toContain("from './engine/play'");
   expect(read('src/game/state.ts')).toContain("from '../engine/core/types'");
   expect(read('tests/game.test.ts')).toContain("from '../src/engine/core/explore'");
+  // What the checks leave in the starter stays there.
+  expect(readdirSync(folder)).not.toContain('node_modules');
   // Neither another starter nor the packages of the engine come along.
   expect(readdirSync(join(folder, 'src/engine'))).not.toContain('starter');
   expect(readdirSync(join(folder, 'src/engine'))).not.toContain('node_modules');

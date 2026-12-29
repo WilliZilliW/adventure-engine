@@ -1,4 +1,4 @@
-import { type Move, missingIn, type Pose, type Puppet } from './puppet';
+import { eachSide, type Move, missingIn, type Pose, type Puppet, type Sides } from './puppet';
 
 /**
  * Bodies that can already move. A game draws the parts, or lets them be drawn plain until it has its own, and gets
@@ -24,23 +24,77 @@ export interface Bone {
 
 export interface Body extends Omit<Puppet, 'parts' | 'sides'> {
   bones: Bone[];
-  sides?: { front?: Body; back?: Body };
+  sides?: Sides<Body>;
 }
 
 /** The same body with other bones, from every side: a longer box for a coat, `room` for a hat. */
 export function eachBone(body: Body, change: (bone: Bone) => Bone): Body {
   const { bones, sides } = body;
-  const { front, back } = sides ?? {};
   return {
     ...body,
     bones: bones.map(change),
-    ...(sides && {
-      sides: {
-        ...(front && { front: eachBone(front, change) }),
-        ...(back && { back: eachBone(back, change) }),
-      },
-    }),
+    ...(sides && { sides: eachSide(sides, (side) => eachBone(side, change)) }),
   };
+}
+
+/** A part as it lies when the whole body is turned over. Turned over twice, it is what it was. */
+export const turnedOver = (bone: Bone): Bone => ({
+  ...bone,
+  at: [neat(-bone.at[0]), bone.at[1]],
+  ...(bone.turn !== undefined && { turn: neat(-bone.turn) }),
+  box: { ...bone.box, joint: [bone.box.w - bone.box.joint[0], bone.box.joint[1]] },
+});
+
+/**
+ * The same body with a side of its own for when it looks the other way. What the near hand does on the one side the far hand
+ * does on the other, so whoever takes a cup with the right hand always does. What is drawn is asked for once more, and a
+ * drawing function is told that it is the other side: a pocket on the right hip is then drawn where one still sees it.
+ *
+ * It comes last, when `eachBone` has given every part its box.
+ */
+export function bothWays(body: Body): Body {
+  const bones = new Map(body.bones.map((bone) => [bone.id, bone]));
+  const across = (id: string): string => {
+    const other = id.replace(
+      /(^|-)(near|far)(?=-)/,
+      (_, before, side) => before + (side === 'near' ? 'far' : 'near'),
+    );
+    return bones.has(other) ? other : id;
+  };
+  const pose = (one: Pose): Pose =>
+    Object.fromEntries(
+      Object.entries(one).map(([id, bend]) => [
+        across(id),
+        {
+          ...bend,
+          ...(bend.turn !== undefined && { turn: neat(-bend.turn) }),
+          ...(bend.x !== undefined && { x: neat(-bend.x) }),
+        },
+      ]),
+    );
+  const { sides, idles: _, ...rest } = body;
+  const { talk, blink, moods } = rest;
+  const other: Body = {
+    ...rest,
+    faces: body.faces === 'left' ? 'right' : 'left',
+    bones: body.bones.map(({ turn: _, ...bone }) => {
+      // How a part is held from the beginning belongs to the position too: a rider has the reins in both hands.
+      const turn = bones.get(across(bone.id))?.turn;
+      return turnedOver({ ...bone, ...(turn !== undefined && { turn }) });
+    }),
+    moves: Object.fromEntries(
+      Object.entries(body.moves).map(([name, move]) => [
+        name,
+        { ...move, frames: move.frames.map(([at, one]): [number, Pose] => [at, pose(one)]) },
+      ]),
+    ),
+    ...(moods && {
+      moods: Object.fromEntries(Object.entries(moods).map(([name, one]) => [name, pose(one)])),
+    }),
+    ...(talk && 'turns' in talk && { talk: { ...talk, turns: talk.turns.map((turn) => neat(-turn)) } }),
+    ...(blink && { blink: pose(blink) }),
+  };
+  return { ...body, sides: { ...sides, other } };
 }
 
 const { sin, cos, atan2, acos, hypot, PI, min, max, round } = Math;
@@ -274,12 +328,7 @@ export function undrawn({ bones, sides, ...rest }: Body): Puppet<string> {
       ...part,
       drawings: Object.fromEntries(shows.map((name) => [name, { source: name, joint: box.joint }])),
     })),
-    ...(sides && {
-      sides: {
-        ...(sides.front && { front: undrawn(sides.front) }),
-        ...(sides.back && { back: undrawn(sides.back) }),
-      },
-    }),
+    ...(sides && { sides: eachSide(sides, undrawn) }),
   };
 }
 

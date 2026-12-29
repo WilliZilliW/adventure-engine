@@ -2,6 +2,18 @@
 
 What each version means for a game that uses the engine. Newest first.
 
+## v0.7.0 (29 December 2026)
+
+No game has to change anything. Nobody has another side before the game gives them one.
+
+- New: a figure can have pictures of its own for looking the other way, `other` in `sides` of a puppet. Until now its picture was turned over, and then the pocket on the right hip was on the left one and everybody who took something with the right hand took it with the left one. Whoever has no such side is turned over as before.
+- New: `bothWays(body)` gives a ready body that side. What the nearer hand does on the one side the farther one does on the other, so it is the same hand. It comes last, after `eachBone` and `riding`: `dressed(bothWays(body), draw)`. The function that draws the parts gets `other` as a fifth word, for what is on one side of the body only.
+- New: such a figure is painted to both sides by `art.mjs`: the first sheet shows it four times, and every position from the side and every face has a picture that looks the other way (`film-hero-other-1`, `film-hero-other-face-a`). `cut` cuts both and compares them, and tells when a position is missing: until all are there the figure is turned over, so that it does not change in the middle of a walk.
+- New: `other` among the sides that a detail is `seen` from, and the painter is told for each figure where it looks.
+- New: `art.mjs see hero sits/other`.
+- Mended: `new-game.mjs` copied what the checks of the engine had left in the starter, which could be very large.
+- Mended: a painted figure that was seen from the front, and did something that had been painted from the side only, was not seen at all while it did it. It stands still now, and walks as it is seen from the side if it has no steps from the front.
+
 ## v0.6.1 (29 December 2026)
 
 No game has to change anything. A game whose figures are still to be painted makes its list of pictures again with `art.mjs sources`.

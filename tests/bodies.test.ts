@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { BEASTS, BIRDS, beast, bird } from '../core/animals';
-import { type Body, missingInBody, undrawn } from '../core/body';
+import { type Body, bothWays, missingInBody, turnedOver, undrawn } from '../core/body';
 import { type ActMove, person } from '../core/person';
 import { layOut, mouthsOf, type Pose, type Puppet, poseAt, together } from '../core/puppet';
 import { riding } from '../core/ride';
@@ -188,6 +188,64 @@ it('whoever sleeps has shut eyes, and lies on the ground without going into it',
     const head = laid.find(({ id }) => id === 'head');
     expect(head?.y ?? 0, name).toBeLessThan(0);
   }
+});
+
+describe('a body that looks both ways', () => {
+  const across = (id: string) => id.replace(/near|far/, (side) => (side === 'near' ? 'far' : 'near'));
+
+  it.each(Object.entries(BODIES))('%s does the same there, with the same hand', (_, body) => {
+    const both = bothWays(body);
+    const other = both.sides?.other as Body;
+    expect(missingInBody(both)).toEqual([]);
+    expect([other.faces, other.idles, other.sides]).toEqual(['left', undefined, undefined]);
+    const [here, there] = [undrawn(body), undrawn(other)];
+    const poses = (of: Puppet): Pose[] => [
+      ...Object.values(of.moves).flatMap((move) => [0.1, 0.5, 0.8].map((at) => poseAt(move, move.ms * at))),
+      ...Object.values(of.moods ?? {}),
+      of.blink ?? {},
+      ...(of.talk ? mouthsOf(of.talk) : []),
+    ];
+    const mine = poses(here);
+    poses(there).forEach((pose, i) => {
+      const laid = new Map(layOut(here, mine[i] ?? {}).map((one) => [one.id, one]));
+      for (const { id, shows, x, y, turn } of layOut(there, pose)) {
+        // What the nearer arm does on the one side the farther one does on the other: that is the same arm.
+        const same = laid.get(across(id));
+        expect([shows, turn], id).toEqual([same?.shows, expect.closeTo(-(same?.turn ?? 0), 1)]);
+        // The two hips and the two shoulders are not at quite the same place, and under a gown the feet stand apart.
+        expect(Math.hypot(x + (same?.x ?? 0), y - (same?.y ?? 0)) / body.tall, id).toBeLessThan(0.11);
+      }
+    });
+  });
+
+  it('takes something with the right hand on both sides', () => {
+    const both = bothWays(person());
+    const reach = (of: Body | undefined, id: string) => {
+      const { takes } = of?.moves ?? {};
+      if (!of || !takes) throw new Error('Nobody takes anything');
+      return (
+        layOut(undrawn(of), poseAt(takes, takes.ms * (takes.at ?? 1))).find((one) => one.id === id)?.x ?? 0
+      );
+    };
+    // To the right our side of the body is the right one, and to the left it is the left one.
+    expect(reach(both, 'near-hand')).toBeGreaterThan(60);
+    expect(reach(both.sides?.other, 'far-hand')).toBeLessThan(-60);
+    expect(Math.abs(reach(both.sides?.other, 'near-hand'))).toBeLessThan(60);
+  });
+
+  it('is what it was when it is turned over twice, and tells what the other side can not do', () => {
+    for (const bone of person().bones) {
+      const { box, ...again } = turnedOver(turnedOver(bone));
+      expect(again).toMatchObject({ id: bone.id, at: bone.at.map((at) => expect.closeTo(at, 1)) });
+      expect(box.joint[0]).toBeCloseTo(bone.box.joint[0]);
+    }
+    const both = bothWays(person());
+    const other = both.sides?.other as Body;
+    const { takes: _, ...moves } = other.moves;
+    expect(missingInBody({ ...both, sides: { ...both.sides, other: { ...other, moves } } })).toEqual([
+      'other: no move takes',
+    ]);
+  });
 });
 
 it('people are seen from all sides, and turn the same moves to every one of them', () => {

@@ -182,6 +182,13 @@ export function fromFilm(
   };
   const [placed, heads] = [drawings(false), drawings(true)];
   const shots = [...placed.values()].map(({ one }) => one.shot);
+  const headsFrom = (side?: 'other') =>
+    Object.fromEntries(
+      [...heads.values()].flatMap((found) => {
+        const drawing = found.one.shot.side === side && cutOut(found);
+        return drawing ? [[found.one.shot.name, drawing]] : [];
+      }),
+    );
   return filmed<HTMLImageElement | HTMLCanvasElement>(
     puppet,
     shots,
@@ -189,11 +196,7 @@ export function fromFilm(
       const found = placed.get(keyOf(shot));
       return found && cutOut(found);
     },
-    Object.fromEntries(
-      [...heads.values()].flatMap((found) => {
-        const drawing = cutOut(found);
-        return drawing ? [[found.one.shot.name, drawing]] : [];
-      }),
-    ),
+    headsFrom(),
+    headsFrom('other'),
   );
 }

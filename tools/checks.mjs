@@ -643,6 +643,28 @@ const yardChecks = {
     await game.until('!!running.picture.figures.placeOf("keeper")');
     await standsAt(game, 'keeper', { x: 1500, y: 780 });
   },
+  async 'only somebody without drawings of the other side is turned over'(game) {
+    const look = (id, faces) =>
+      game.run(`(async () => {
+        const { figures } = running.picture;
+        figures.place('${id}', {}, '${faces}');
+        const figure = figures.all.get('${id}');
+        // Whoever turns round is seen from the front for a moment.
+        const drawn = () => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); });
+        do await drawn(); while (figure.turning > 0);
+        await drawn();
+        const { box, images } = figure;
+        return { over: box.scaleX < 0, own: figure.seen !== figure.puppet, body: images.get('body').texture.key };
+      })()`);
+    const [left, right] = [await look('keeper', 'left'), await look('keeper', 'right')];
+    assert.deepEqual([left.over, left.own, right.over, right.own], [false, true, false, false]);
+    assert.notEqual(left.body, right.body);
+    const [back, there] = [await look('walker', 'left'), await look('walker', 'right')];
+    assert.deepEqual([back.over, back.own, there.over, there.own], [true, false, false, false]);
+    assert.equal(back.body, there.body);
+    await look('keeper', 'left');
+    await game.shot(`${folder}/yard-both.png`);
+  },
   async 'somebody who is drawn whole in every position walks, feels and speaks'(game) {
     await game.press('l');
     await game.until('document.querySelector(".stage").dataset.look === "yard-1" && !running.busy');
@@ -680,6 +702,39 @@ const yardChecks = {
     assert.ok(
       spoken.includes('rest rest~cross') && spoken.some((name) => /^rest rest~cross~[ao]$/.test(name)),
       `${spoken}`,
+    );
+  },
+  async 'nobody vanishes who is seen from the front without a drawing for it'(game) {
+    await game.press('l');
+    await game.until('document.querySelector(".stage").dataset.look === "yard-1" && !running.busy');
+    // The walker as somebody who was painted from the front only as they stand there.
+    const seen = await game.run(`(async () => {
+      const { figures } = running.picture;
+      const figure = figures.all.get('walker');
+      const { puppet } = figure;
+      const parts = puppet.parts.map((one) => (one.id === 'body' ? { ...one, drawings: { rest: one.drawings.rest } } : one));
+      puppet.sides = { front: { ...puppet, moves: { rest: puppet.moves.rest }, parts } };
+      const all = { waving: [], walking: [] };
+      const during = async (what, done) => {
+        let over = false;
+        done.then(() => { over = true; });
+        while (!over) {
+          await new Promise(requestAnimationFrame);
+          all[what].push([figure.faces, figure.images.get('body').visible].join(' '));
+        }
+      };
+      const { x, y } = figure.at;
+      figures.place('walker', {}, 'front');
+      await during('waving', new Promise((done) => setTimeout(done, figures.play('walker', 'wave'))));
+      await during('walking', figures.walk('walker', { x, y: y > 800 ? y - 90 : y + 90 }));
+      await during('walking', figures.walk('walker', { x, y }));
+      return all;
+    })()`);
+    assert.deepEqual([...new Set(seen.waving)], ['front true']);
+    assert.ok(seen.walking.length > 5, 'nobody walked');
+    assert.ok(
+      seen.walking.every((one) => one.endsWith(' true')),
+      `${[...new Set(seen.walking)]}`,
     );
   },
   async 'the yard in a small window with the largest text'(game) {
@@ -735,7 +790,8 @@ const paintOver = `(async (made) => {
   const given = window.given ?? {};
   for (const [name, source] of Object.entries(made)) {
     const [, kind, one] = name.match(/^sources\\/(sheet|place|film|things|items)-(.*)\\.png$/) ?? [];
-    if (!kind) continue;
+    // The head for the faces is only looked at.
+    if (!kind || /-face$/.test(one)) continue;
     const image = new Image();
     image.src = source;
     await image.decode();
@@ -751,7 +807,7 @@ const paintOver = `(async (made) => {
     // A dark thing that nobody asked for.
     if (kind === 'place') ctx.fillRect(1000, 60, 120, 160);
     // A detail that is only in the paintings, and has to be the same in every position.
-    if (kind === 'film' && one !== 'ann-face')
+    if (kind === 'film' && /^ann-/.test(one))
       for (const [x, y] of await pointsOn('ann', one, 'body', 34, -92)) {
         ctx.fillStyle = '#f0e020';
         ctx.fillRect(x + away - 11, y - 11, 22, 22);
@@ -766,14 +822,14 @@ const paintOver = `(async (made) => {
       ctx.fillRect(x - 1, y, 30, 9);
       window.shadowAt = [x + 15, y + 5];
     }
-    if (one !== 'ann-face') given[kind + '-' + one] = canvas.toDataURL('image/webp', 0.95);
+    given[kind + '-' + one] = canvas.toDataURL('image/webp', 0.95);
   }
   // Every face is painted from the same head. This painter also puts a white lock into the hair, and only sometimes.
-  const faces = JSON.parse(made['jobs.json']).filter(({ images }) => images[0] === 'sources/film-ann-face.png');
+  const faces = JSON.parse(made['jobs.json']).filter(({ images }) => /-face.png$/.test(images[0]));
   for (const [i, { out }] of faces.entries()) {
     const name = out.slice(10, -5);
     const image = new Image();
-    image.src = await faceOn('ann', name.slice(5));
+    image.src = await faceOn(name.split('-')[1], name.slice(5));
     await image.decode();
     const canvas = document.createElement('canvas');
     [canvas.width, canvas.height] = [image.width, image.height];
@@ -923,6 +979,92 @@ const artChecks = {
     assert.match(told.join('; '), /ann walk-3: something is on near-shin that the others do not have/);
     assert.equal(told.length, 2, told.join('; '));
     await look();
+  },
+  async 'somebody is painted to both sides, and nobody is turned over'(game) {
+    const round = async () => {
+      await game.run('window.given ??= {}; sources().then((made) => { window.made = made; })');
+      await game.run(`${paintOver}(made)`);
+      return JSON.parse(await game.run('made["jobs.json"]')).map(({ out }) => out.slice(10, -5));
+    };
+    assert.deepEqual(await round(), ['film-ben-look']);
+    assert.deepEqual(await round(), [
+      'film-ben-look',
+      'film-ben-1',
+      'film-ben-other-1',
+      'film-ben-face-a',
+      'film-ben-face-blink',
+      'film-ben-other-face-a',
+      'film-ben-other-face-blink',
+    ]);
+    await game.run('cut().then((made) => { window.made = made; })');
+    assert.deepEqual(JSON.parse(await game.run('made.notes')), []);
+    const shots = JSON.parse(await game.run('made.cut')).films.ben.flatMap(({ film }) => film.shots);
+    assert.deepEqual(
+      shots.map(({ shot }) => [shot.name, shot.side].filter(Boolean).join(' ')),
+      ['rest', 'points', 'rest other', 'points other', 'rest', 'rest~a', 'rest~blink'].concat(
+        ['rest', 'rest~a', 'rest~blink'].map((name) => `${name} other`),
+      ),
+    );
+    // The way into the game: the same figure, out of the finished files.
+    const seen = await game.run(`(async () => {
+      const { fromFilm } = await import('/view/films.ts');
+      const { stamp } = await import('/view/plain.ts');
+      const { poseAt, together } = await import('/core/puppet.ts');
+      const { plan } = await import('/tests/room/art-both-plan.ts');
+      const sheets = JSON.parse(made.cut).films.ben;
+      const images = await Promise.all(sheets.map(async ({ name }) => {
+        const image = new Image();
+        image.src = made['out/' + name + '.webp'];
+        await image.decode();
+        return image;
+      }));
+      const ben = fromFilm(plan.figures.ben, sheets.map(({ film }) => film), images);
+      const page = document.createElement('canvas');
+      [page.width, page.height] = [1600, 420];
+      const paper = page.getContext('2d');
+      const look = (one, move, x, mouth) => {
+        const { ms, at = 0 } = one.moves[move];
+        const canvas = document.createElement('canvas');
+        [canvas.width, canvas.height] = [400, 420];
+        const ctx = canvas.getContext('2d');
+        stamp(ctx, one, together(poseAt(one.moves[move], ms * at), mouth), 200, 400);
+        paper.drawImage(canvas, x, 0);
+        const { data } = ctx.getImageData(0, 0, 400, 420);
+        const found = { left: 400, right: 0, pocket: [], ink: 0 };
+        for (let i = 0; i < data.length; i += 4) {
+          if (data[i + 3] < 128) continue;
+          const at = (i / 4) % 400;
+          found.ink++;
+          found.left = Math.min(found.left, at);
+          found.right = Math.max(found.right, at);
+          // Painted over it is green, and the rest of him is not.
+          if (data[i + 1] > data[i] + 25 && data[i + 1] > 150) found.pocket.push(at);
+        }
+        const { pocket } = found;
+        return { left: 200 - found.left, right: found.right - 200, ink: found.ink, pocket: pocket.length,
+          where: pocket.reduce((sum, one) => sum + one, 0) / pocket.length - 200 };
+      };
+      const { other } = ben.sides;
+      look(ben, 'rest', 0);
+      look(other, 'rest', 400);
+      const all = { there: look(ben, 'points', 800), back: look(other, 'points', 1200, other.blink) };
+      page.style = 'display: block; background: #b9b2a4';
+      document.body.replaceChildren(page);
+      return { ...all, words: [Object.keys(ben.sides), other.faces, Object.keys(other.parts[0].drawings)] };
+    })()`);
+    await game.shot(`${folder}/art-both.png`);
+    assert.deepEqual(seen.words, [['other'], 'left', ['rest', 'rest~a', 'rest~blink']]);
+    // He points to where he looks.
+    const { there, back } = seen;
+    assert.ok(there.right > there.left * 1.6, `to the right he points ${there.left} and ${there.right}`);
+    assert.ok(back.left > back.right * 1.6, `to the left he points ${back.left} and ${back.right}`);
+    // The pocket is on his right hip: near us on the one side, narrow at the front edge on the other. No arm hides it here.
+    const [near, far] = [there.pocket, back.pocket];
+    assert.ok(
+      far > 60 && far < near * 0.7,
+      `the pocket is ${near} large to the right and ${far} to the left`,
+    );
+    assert.ok(back.where < -8, `to the left the pocket is at ${back.where}`);
   },
   async 'a long nose is cut off only where there is no room for it'(game) {
     const seen = await game.run(`(async () => {
@@ -1280,12 +1422,16 @@ const pageOf = (name) => {
   if (name in places) return new URL(`world.html${worldPages[name] ?? ''}`, url).href;
   if (name in attic) return new URL(`attic.html${atticPages[name] ?? ''}`, url).href;
   if (name in harbour) return new URL(`harbour.html${harbourPages[name] ?? ''}`, url).href;
-  if (name in artChecks) return new URL('../../tools/art/index.html?plan=/tests/room/art-plan.ts', url).href;
+  if (name in artChecks) {
+    const plan = name.startsWith('somebody is painted to both sides') ? 'art-both-plan' : 'art-plan';
+    return new URL(`../../tools/art/index.html?plan=/tests/room/${plan}.ts`, url).href;
+  }
   if (name in recordChecks) return new URL('?record', url).href;
   if (name.startsWith('every body is drawn')) return new URL('bodies.html', url).href;
   if (name in bareChecks) return new URL('bare.html', url).href;
   if (name in starterChecks) return new URL('../../starter/index.html', url).href;
-  if (name.startsWith('somebody who is drawn whole')) return new URL('yard.html?film', url).href;
+  if (/^(somebody who is drawn whole|nobody vanishes)/.test(name)) return new URL('yard.html?film', url).href;
+  if (name.startsWith('only somebody without drawings')) return new URL('yard.html?both', url).href;
   return name in yardChecks ? new URL('yard.html', url).href : url;
 };
 

@@ -126,6 +126,7 @@ Everything in the first two groups is built. What is still missing has a ✗ or 
 | Reaching low, in the middle or high, and the thing happens when the hand is there | T | ✓ `move` of a `stand`, `at` of the move | |
 | Walks and talks at the same time | T | ✓ | |
 | Seen from the front and the back | A, C, P: four or eight directions | ✓ `sides`. Four directions | |
+| Looking the other way with pictures of its own, or turned over | A has a loop for the left and one for the right, and any frame of it can be flipped ([View Editor](https://adventuregamestudio.github.io/ags-manual/EditorView.html)). C can let one side mirror the other | ✓ `other` of `sides`, for a whole figure at a time. Turned over without it | |
 | Small idle movements by chance | V: between a shortest and a longest time | ✓ `idles` | |
 | Somebody follows | A, C: how near and how eagerly, also to the next room | ✓ `follows`. To the next room by the `cast` | |
 | Somebody does something in the background | A, C, P: scripts that do not stop the player | ✓ `does` | |

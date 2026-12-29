@@ -1,6 +1,9 @@
+import { bothWays } from '../../core/body';
+import { person } from '../../core/person';
 import { play } from '../../play';
 import type { Layer } from '../../view/layers';
 import { type Paint, plainLook } from '../../view/look';
+import { dressed, plain } from '../../view/plain';
 import '../../engine.css';
 import { FLOOR, yard } from './yard';
 import { bucket, filmedLike, framed, jointed } from './yard-puppet';
@@ -41,6 +44,10 @@ const puppets = [jointed, whole].map((make) => ({
   keeper: make('#3b5a86', '#d9b48c'),
   bucket,
 }));
+// `?both`: the keeper has drawings for either side, and the walker is turned over.
+if (new URLSearchParams(location.search).has('both'))
+  for (const one of puppets)
+    one.keeper = dressed(bothWays(person({ tall: 330 })), plain({ skin: '#d9b48c', coat: '#3b5a86' }));
 
 const running = await play(
   yard,

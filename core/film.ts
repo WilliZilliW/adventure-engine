@@ -1,4 +1,14 @@
-import { type Drawing, layOut, type Move, type Pose, type Puppet, poseAt, together } from './puppet';
+import {
+  type Drawing,
+  layOut,
+  type Move,
+  type Pose,
+  type Puppet,
+  poseAt,
+  SIDES,
+  type SideName,
+  together,
+} from './puppet';
 
 /**
  * Figures that are drawn frame by frame, one whole drawing for every position. A figure with joints shows the positions,
@@ -19,7 +29,7 @@ export interface Shot {
   mouth?: string;
   /** With shut eyes. */
   shut?: boolean;
-  side?: 'front' | 'back';
+  side?: SideName;
 }
 
 export interface FilmOf {
@@ -70,8 +80,8 @@ export function headOf<Source>(puppet: Puppet<Source>): Puppet<Source> {
   };
 }
 
-/** The heads of a figure, in the order in which they are painted. The first one is the one at rest. */
-export function facesOf(puppet: Puppet, { moods = [], mouths = [] }: FilmOf): Shot[] {
+/** The heads of a figure, in the order in which they are painted. The first one is the one at rest. `other` are those that look the other way. */
+export function facesOf(puppet: Puppet, { moods = [], mouths = [] }: FilmOf, side?: 'other'): Shot[] {
   if (moods.length === 0 && mouths.length === 0) return [];
   if (!headParts(puppet).has(HEAD)) throw new Error('Moods and mouths need a part with the name `head`');
   const strange = moods.filter((mood) => !puppet.moods?.[mood]);
@@ -79,7 +89,13 @@ export function facesOf(puppet: Puppet, { moods = [], mouths = [] }: FilmOf): Sh
   const twice = [...moods, ...mouths, SHUT].find((word, i, all) => all.indexOf(word) !== i);
   if (twice) throw new Error(`Two faces with the name ${twice}`);
   return [undefined, ...moods].flatMap((mood) => {
-    const face: Shot = { name: mood ? `rest~${mood}` : 'rest', move: 'rest', at: 0, ...(mood && { mood }) };
+    const face: Shot = {
+      name: mood ? `rest~${mood}` : 'rest',
+      move: 'rest',
+      at: 0,
+      ...(mood && { mood }),
+      ...(side && { side }),
+    };
     return [
       face,
       ...mouths.map((mouth) => ({ ...face, name: `${face.name}~${mouth}`, mouth })),
@@ -93,9 +109,12 @@ const SHUT = 'blink';
 /** The one moment that shows best what a move is. */
 const momentOf = ({ loop, at, stays }: Move): number => (loop ? 0 : (at ?? (stays ? 1 : 0.5)));
 
-/** The positions of the body, in the order in which they are painted. */
+/**
+ * The positions of the body, in the order in which they are painted. Whoever has a side of its own for looking the other way
+ * is painted in every position that is seen from the side once more, looking there. Those come last.
+ */
 export function shotsOf(puppet: Puppet, { moves = {}, sides = {} }: FilmOf): Shot[] {
-  const many = (name: string, count: number, move: Move, side?: 'front' | 'back'): Shot[] => {
+  const many = (name: string, count: number, move: Move, side?: SideName): Shot[] => {
     // A move that goes round ends where it begins, and one that stays has to show how it ends.
     const last = move.loop ? count : Math.max(count - 1, 1);
     return Array.from({ length: count }, (_, i) => ({
@@ -110,9 +129,8 @@ export function shotsOf(puppet: Puppet, { moves = {}, sides = {} }: FilmOf): Sho
     if (!move) throw new Error(`No move ${name}`);
     return move;
   };
-  const shots = Object.entries({ rest: 1, ...moves }).flatMap(([name, count]) =>
-    many(name, count, moveOf(puppet, name)),
-  );
+  const all = Object.entries({ rest: 1, ...moves });
+  const shots = all.flatMap(([name, count]) => many(name, count, moveOf(puppet, name)));
   for (const side of ['front', 'back'] as const) {
     const [from, count] = [puppet.sides?.[side], sides[side]];
     if (count === undefined) continue;
@@ -122,6 +140,8 @@ export function shotsOf(puppet: Puppet, { moves = {}, sides = {} }: FilmOf): Sho
       ...(count > 0 ? many('walk', count, moveOf(from, 'walk'), side) : []),
     );
   }
+  const { other } = puppet.sides ?? {};
+  if (other) shots.push(...all.flatMap(([name, count]) => many(name, count, moveOf(other, name), 'other')));
   return shots;
 }
 
@@ -130,8 +150,9 @@ export function shotsOf(puppet: Puppet, { moves = {}, sides = {} }: FilmOf): Sho
  * The number is one out of as many as `count` says.
  */
 export function shotNamed(puppet: Puppet, text: string, count: Record<string, number> = {}): Shot {
-  const [front = '', side] = text.split('/');
-  if (side !== undefined && side !== 'front' && side !== 'back') throw new Error(`No side ${side}`);
+  const [front = '', from] = text.split('/');
+  const side = SIDES.find((one) => one === from);
+  if (from !== undefined && !side) throw new Error(`No side ${from}. There are ${SIDES.join(', ')}`);
   const [first = 'rest', ...words] = front.split('~');
   const [move, number] = puppet.moves[first] ? [first] : first.split(/-(?=\d+$)/);
   const one = move ? puppet.moves[move] : undefined;
@@ -187,15 +208,17 @@ export const BODY = 'body';
 
 /**
  * A figure out of its drawings. It has the times, the steps and the size of the one that showed the positions. If there are
- * heads, the drawings of the body from the side have none, and tell with `holds` where it goes.
+ * heads, the drawings of the body from the side have none, and tell with `holds` where it goes. `others` are the heads that
+ * look the other way.
  */
 export function filmed<Source>(
   puppet: Puppet,
   shots: Shot[],
   drawings: (shot: Shot) => Drawing<Source> | undefined,
   heads: Record<string, Drawing<Source>> = {},
+  others: Record<string, Drawing<Source>> = {},
 ): Puppet<Source> {
-  const made = (side: 'front' | 'back' | undefined): Puppet<Source> | undefined => {
+  const made = (side: SideName | undefined): Puppet<Source> | undefined => {
     const from = (side ? puppet.sides?.[side] : puppet) ?? puppet;
     const mine = shots.filter((shot) => shot.side === side);
     const drawn = Object.fromEntries(
@@ -206,7 +229,7 @@ export function filmed<Source>(
     );
     if (Object.keys(drawn).length === 0) return undefined;
     const plain = mine.filter(({ name }) => drawn[name]);
-    const faces = side ? {} : heads;
+    const faces = side === 'other' ? others : side ? {} : heads;
     const neck = drawn[plain[0]?.name ?? '']?.holds?.[HEAD]?.at[1] ?? 0;
     const moves: Record<string, Move> = {};
     for (const name of new Set(plain.map(({ move }) => move))) {
@@ -255,33 +278,41 @@ export function filmed<Source>(
   };
   const whole = made(undefined);
   if (!whole) throw new Error('A figure needs at least one drawing from the side');
-  const [front, back] = [made('front'), made('back')];
+  const has = (side?: SideName) =>
+    new Set(shots.filter((shot) => shot.side === side && drawings(shot)).map(({ name }) => name));
+  // Somebody who was painted to the left in half of the positions would change with every step. So it is all of them or none.
+  const there = has('other');
+  const sides = Object.fromEntries(
+    SIDES.flatMap((side) => {
+      const one = side === 'other' && [...has()].some((name) => !there.has(name)) ? undefined : made(side);
+      return one ? [[side, one]] : [];
+    }),
+  );
   const idles = puppet.idles?.moves.filter((name) => whole.moves[name]) ?? [];
   return {
     ...whole,
-    ...((front || back) && { sides: { ...(front && { front }), ...(back && { back }) } }),
+    ...(Object.keys(sides).length > 0 && { sides }),
     ...(puppet.idles && idles.length > 0 && { idles: { ...puppet.idles, moves: idles } }),
   };
 }
 
 type Talk = NonNullable<Puppet['talk']>;
 
+/** How far a jaw opens. The other way round for whoever looks to the left. */
+const widest = (turns: number[]): number => turns.reduce((a, b) => (Math.abs(b) > Math.abs(a) ? b : a), 0);
+
 /** A jaw has no drawings with names. `a` is as far open as it goes, and any other mouth is half open. */
 const mouthOf = (talk: Talk, mouth: string): Pose => ({
-  [talk.part]:
-    'turns' in talk ? { turn: Math.max(...talk.turns) * (mouth === 'a' ? 1 : 0.5) } : { shows: mouth },
+  [talk.part]: 'turns' in talk ? { turn: widest(talk.turns) * (mouth === 'a' ? 1 : 0.5) } : { shows: mouth },
 });
 
 /** The mouths in the order in which they take turns, out of those that have been drawn. */
 function mouthNames(talk: Talk, has: Set<string>): string[] {
   if (!('turns' in talk)) return ('shows' in talk ? talk.shows : talk.adds).filter((mouth) => has.has(mouth));
   const others = [...has].filter((mouth) => mouth !== 'a');
+  const wide = widest(talk.turns);
   return talk.turns.flatMap((turn, i) =>
-    turn > Math.max(...talk.turns) * 0.7 && has.has('a')
-      ? ['a']
-      : turn > 0
-        ? (others[i % others.length] ?? [])
-        : [],
+    turn / wide > 0.7 && has.has('a') ? ['a'] : turn / wide > 0 ? (others[i % others.length] ?? []) : [],
   );
 }
 

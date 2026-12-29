@@ -1,10 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { BEASTS, beast } from '../core/animals';
-import { undrawn } from '../core/body';
+import { bothWays, undrawn } from '../core/body';
 import { apartFrom, fromLab, toLab } from '../core/colour';
 import { facesOf, filmed, headIn, headOf, poseOf, shotNamed, shotsOf } from '../core/film';
 import { person } from '../core/person';
-import { layOut, missingIn, mouthsOf, type Puppet, poseAt, together } from '../core/puppet';
+import {
+  canShow,
+  layOut,
+  type Move,
+  missingIn,
+  mouthsOf,
+  type Puppet,
+  poseAt,
+  together,
+} from '../core/puppet';
 import { largestScale, layOutSheets, spread } from '../core/sheet';
 import { merged, namesIn } from '../tools/art/merged';
 import { type ArtPlan, type Detail, jobsOf, wordsTooLong, wordsToThinkOf } from '../view/art-plan';
@@ -271,6 +280,90 @@ describe('a figure that is drawn frame by frame', () => {
     expect(missingIn(plain)).toEqual([]);
   });
 
+  it('is seen from the front too when it does what nobody has drawn from there', () => {
+    const ann = undrawn(person());
+    const film = filmed(
+      ann,
+      shotsOf(ann, { moves: { points: 1, walk: 2 }, sides: { front: 0, back: 2 } }),
+      ({ name }) => ({ source: name, joint }),
+    );
+    const [front, back] = [film.sides?.front, film.sides?.back] as [Puppet<string>, Puppet<string>];
+    const { points, walk } = film.moves as Record<string, Move>;
+    if (!points || !walk) throw new Error('Nobody points and walks');
+    expect(layOut(film, poseAt(points, points.ms / 2))[0]?.shows).toBe('points');
+    expect(layOut(front, poseAt(points, points.ms / 2))[0]?.shows).toBe('rest');
+    // Whoever has no steps from there walks as they are seen from the side.
+    expect([film, front, back].map((one) => canShow(one, walk))).toEqual([true, false, true]);
+  });
+
+  describe('and looks the other way', () => {
+    const both = undrawn(bothWays(person()));
+    const asked = { moves: { points: 1 }, moods: ['cross'], mouths: ['a'], sides: { front: 0 } };
+    const all = shotsOf(both, asked);
+    const headsOf = (side?: 'other') =>
+      Object.fromEntries(
+        facesOf(both, asked, side).map(({ name }) => [name, { source: `${name}/${side}`, joint }]),
+      );
+    const make = (shots: typeof all, others = headsOf('other')) =>
+      filmed(
+        both,
+        shots,
+        (shot) => ({
+          source: `${shot.name}/${shot.side}`,
+          joint,
+          // From the front the head is drawn on the body.
+          ...(shot.side !== 'front' && {
+            holds: { head: headIn(both, shot) as { at: [number, number]; turn: number } },
+          }),
+        }),
+        headsOf(),
+        others,
+      );
+
+    it('is painted there in every position and with every face', () => {
+      expect(all.map(({ name, side }) => `${name}/${side}`)).toEqual([
+        'rest/undefined',
+        'points/undefined',
+        'rest/front',
+        'rest/other',
+        'points/other',
+      ]);
+      expect(facesOf(both, asked, 'other').every(({ side }) => side === 'other')).toBe(true);
+      const film = make(all);
+      expect(missingIn(film)).toEqual([]);
+      const { other } = film.sides ?? {};
+      expect(other?.parts.map(({ id, drawings }) => [id, Object.values(drawings)[0]?.source])).toEqual([
+        ['head', 'rest/other'],
+        ['body', 'rest/other'],
+      ]);
+      expect([other?.faces, other?.stride]).toEqual(['left', film.stride]);
+      expect(Object.keys(other?.moods ?? {})).toEqual(['cross']);
+      // The head goes where the neck is on that side.
+      const points = poseOf(both, { name: 'points', move: 'points', at: 0.5, side: 'other' });
+      expect(points.seen.faces).toBe('left');
+      expect(headIn(both, all.at(-1) as never)?.at[0]).toBeLessThan(0);
+    });
+
+    it('is turned over until every position is painted, and is calm there until the faces are', () => {
+      const half = make(all.filter(({ name, side }) => !(name === 'points' && side === 'other')));
+      expect(Object.keys(half.sides ?? {})).toEqual(['front']);
+      const { rest } = headsOf('other');
+      const calm = make(all, rest && { rest });
+      expect([calm.sides?.other?.moods, calm.sides?.other?.talk]).toEqual([undefined, undefined]);
+      expect(missingIn(calm)).toEqual(['other: no mood cross']);
+    });
+
+    it('opens a jaw to the other side too', () => {
+      const cat = undrawn(bothWays(beast(BEASTS.cat)));
+      const [open, still] = ['rest~a', 'rest'].map((name) => {
+        const shot = facesOf(cat, { mouths: ['a'] }, 'other').find((one) => one.name === name) as never;
+        const { seen, pose } = poseOf(cat, shot);
+        return layOut(seen, pose).find(({ id }) => id === 'jaw')?.turn ?? 0;
+      }) as [number, number];
+      expect(open - still).toBe(-20);
+    });
+  });
+
   it('is not begun with what nobody has', () => {
     expect(() => facesOf(doll, { moods: ['merry'] })).toThrow('No mood merry');
     expect(() => shotsOf(doll, { moves: { flies: 3 } })).toThrow('No move flies');
@@ -394,6 +487,55 @@ describe('what is asked of whoever paints', () => {
     expect(ask(rest, { ...rest, name: 'walk-1' })).toContain('the whole body turned just as far towards us');
     // From the front and from behind there is nothing to turn.
     expect(ask({ ...rest, side: 'front' }, { ...rest, side: 'back' })).not.toContain('turned');
+  });
+
+  it('tells somebody who is painted to both sides where they look, and what is seen there', () => {
+    const rest = { name: 'rest', move: 'rest', at: 0 };
+    const patch: Detail = { words: 'a patch on the right sleeve', seen: ['side', 'front'] };
+    const pocket: Detail = { words: 'one pocket on the chest', seen: ['side', 'front', 'other'] };
+    const ask = (figures?: ArtPlan['figures']) =>
+      jobsOf(
+        {
+          folder: 'a',
+          out: 'o',
+          cut: 'c',
+          style: 'an ink drawing',
+          ...(figures && { figures }),
+          films: { ann: { words: 'Ann.', details: [patch, pocket, 'brown shoes'] } },
+        },
+        {
+          looks: { ann: [rest, { ...rest, side: 'front' }, { ...rest, side: 'other' }] },
+          films: { ann: ['ann-1'] },
+          others: { ann: ['ann-other-1'] },
+          heads: {
+            ann: [
+              { name: 'ann-face-a', face: { ...rest, name: 'rest~a', mouth: 'a' } },
+              { name: 'ann-other-face-a', face: { ...rest, name: 'rest~a', mouth: 'a', side: 'other' } },
+            ],
+          },
+        },
+      );
+    const [look, right, left, ...faces] = ask();
+    expect(look?.prompt).toMatch(
+      /three times: in a three-quarter view turned towards the right, .* then from the front, then in a three-quarter view turned towards the left/,
+    );
+    expect(look?.prompt).toContain(
+      'a patch on the right sleeve, which is seen only where the figure is turned towards the right and from the front; one pocket on the chest; brown shoes.',
+    );
+    expect(right?.prompt).toContain('a patch on the right sleeve');
+    // On a sheet where all of them look to the left nobody hears of what is on the right sleeve.
+    expect([
+      left?.out,
+      left?.prompt.includes('patch'),
+      left?.prompt.includes('one pocket on the chest;'),
+    ]).toEqual(['paintings/film-ann-other-1.webp', false, true]);
+    expect(faces.map(({ images }) => images[0])).toEqual([
+      'sources/film-ann-face.png',
+      'sources/film-ann-other-face.png',
+    ]);
+    // Somebody who was drawn looking to the left looks to the right on the other side.
+    const drawn = { ann: { parts: [], tall: 1, moves: {}, faces: 'left' as const } };
+    expect(ask(drawn)[0]?.prompt).toMatch(/turned towards the left, .* turned towards the right/);
   });
 
   it('tells what the face has with every expression', () => {

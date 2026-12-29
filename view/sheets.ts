@@ -1,3 +1,4 @@
+import { SIDES } from '../core/puppet';
 import { type Lying, largestScale, layOutSheets, type SheetSize } from '../core/sheet';
 import type { DrawnPuppet } from './figures';
 
@@ -38,8 +39,10 @@ export function piecesOf(figures: Record<string, DrawnPuppet>, leave: RegExp = F
         found.set(look, piece);
       }
     }
-    if (puppet.sides?.front) collect(`${who}@front`, puppet.sides.front);
-    if (puppet.sides?.back) collect(`${who}@back`, puppet.sides.back);
+    for (const side of SIDES) {
+      const seen = puppet.sides?.[side];
+      if (seen) collect(`${who}@${side}`, seen);
+    }
   };
   for (const [who, puppet] of Object.entries(figures)) collect(who, puppet);
   return [...found.values()];
@@ -108,9 +111,10 @@ export function withSheets(
       ctx.drawImage(image, -at[0] * larger, -at[1] * larger);
       for (const full of names) {
         const [who = '', id, shows = ''] = full.split('/');
-        const [person = '', side] = who.split('@');
+        const [person = '', from] = who.split('@');
         const puppet = figures[person];
-        const seen = side === 'front' || side === 'back' ? puppet?.sides?.[side] : puppet;
+        const side = SIDES.find((one) => one === from);
+        const seen = side ? puppet?.sides?.[side] : puppet;
         const part = seen?.parts.find((one) => one.id === id);
         const old = part?.drawings[shows];
         if (!part || !old) throw new Error(`${full} is on the sheet ${name}, but nobody has such a part`);

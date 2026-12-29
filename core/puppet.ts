@@ -76,6 +76,26 @@ export interface Move {
   frames: [at: number, pose: Pose][];
 }
 
+/**
+ * Where else somebody is seen from. `other` is the figure as it looks the other way, with drawings of its own: what is on
+ * the right hip stays there, and whoever takes something with the right hand still does. Without it the picture is turned
+ * over, and then both change their side.
+ */
+export const SIDES = ['front', 'other', 'back'] as const;
+export type SideName = (typeof SIDES)[number];
+export type Sides<One> = { [side in SideName]?: One };
+
+export const eachSide = <From, To>(
+  sides: Sides<From>,
+  change: (one: From, side: SideName) => To,
+): Sides<To> =>
+  Object.fromEntries(
+    SIDES.flatMap((side) => {
+      const one = sides[side];
+      return one ? [[side, change(one, side)]] : [];
+    }),
+  );
+
 export interface Puppet<Source = unknown> {
   parts: Part<Source>[];
   /** Height in units, for example for a place above the head. */
@@ -97,8 +117,8 @@ export interface Puppet<Source = unknown> {
   stride?: number;
   /** When in them a foot comes down, 0 to 1, for the sound of the steps. At the beginning and in the middle without this. */
   lands?: number[];
-  /** The same figure seen from the front and from behind. Without one, it is seen from the side it last looked to. */
-  sides?: { front?: Puppet<Source>; back?: Puppet<Source> };
+  /** The same figure from elsewhere. Without front and back, it is seen from the side it last looked to. */
+  sides?: Sides<Puppet<Source>>;
   /** Small movements by chance while nothing happens. */
   idles?: Idles;
 }
@@ -210,7 +230,9 @@ export function layOut(puppet: Puppet, pose: Pose): Laid[] {
     const at = held?.at ?? part.at;
     const angle = (base.turn * Math.PI) / 180;
     const [dx, dy] = [at[0] + (bend.x ?? 0), at[1] + (bend.y ?? 0)];
-    const shows = bend.shows ?? part.shows;
+    // From the front somebody may have no drawing for what is done, and nobody vanishes for that. '' hides a part on purpose.
+    const lacks = bend.shows && !part.of && !part.drawings[bend.shows];
+    const shows = lacks ? part.shows : (bend.shows ?? part.shows);
     const seen = part.of
       ? `${showsOf(part.of)}/${shows ?? ''}`
       : (shows ?? Object.keys(part.drawings)[0] ?? '');
@@ -240,6 +262,15 @@ export const mouthsOf = (talk: NonNullable<Puppet['talk']>): Pose[] =>
       ? talk.turns.map((turn) => ({ [talk.part]: { turn } }))
       : talk.adds.map((word) => ({ [talk.part]: { adds: [word] } }));
 
+/** Whether all the drawings that a move asks for are there. */
+export const canShow = ({ parts }: Puppet, { frames }: Move): boolean =>
+  frames.every(([, pose]) =>
+    parts.every(({ id, of, drawings }) => {
+      const shows = pose[id]?.shows;
+      return !shows || of !== undefined || drawings[shows] !== undefined;
+    }),
+  );
+
 /** For tests: names of parts, drawings and moves that a puppet uses but does not have. */
 export function missingIn(puppet: Puppet): string[] {
   const { sides = {}, idles } = puppet;
@@ -249,6 +280,13 @@ export function missingIn(puppet: Puppet): string[] {
     ...Object.entries(sides).flatMap(([side, other]) =>
       other ? missingIn(other).map((problem) => `${side}: ${problem}`) : [],
     ),
+    // From the front and from behind one does without many of them, but whoever looks to the left does what they do on the right.
+    ...(sides.other
+      ? [
+          ...Object.keys(puppet.moves).map((name) => ['move', name, sides.other?.moves] as const),
+          ...Object.keys(puppet.moods ?? {}).map((name) => ['mood', name, sides.other?.moods] as const),
+        ].flatMap(([what, name, has]) => (has?.[name] ? [] : [`other: no ${what} ${name}`]))
+      : []),
   ];
 }
 

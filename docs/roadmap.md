@@ -36,6 +36,7 @@ The games wait until step 4 is done.
 - [x] From [interface.md](interface.md): a click on nothing is answered, the name tells about the right button the first times, exits show their direction, slow loading tells how far it has come
 - [x] Background life: small movements by chance, people who do their own things, somebody who mutters
 - [x] People seen from the front and the back
+- [x] People with pictures of their own for looking to the left, so that nobody is turned over
 - [x] Light that colours people by where they stand
 - [x] Drawings of large square pixels stay sharp, for styles that need it
 - [x] A map to travel by, as an example
