@@ -6,7 +6,7 @@ A game needs no sound to begin with, and a game without any has no settings for 
 
 ## Where from
 
-**The sounds of a finished game are recordings.** Calculated ones sound like a drawing of the thing, and are only a draft that can be heard until the recording is there. Decided by Vili on 28 December 2026.
+**The sounds of a finished game are recordings.** Calculated ones sound like a drawing of the thing, and are only a draft that can be heard until the recording is there. Decided by the maker on 28 December 2026.
 
 **These let a tool load their files**, so Claude finds and fetches everything by itself, and nobody has to download anything:
 
@@ -147,6 +147,6 @@ npm run sounds -- --hear                                                    # al
 
 It names a sound that does not fit its words, one that sounds more like another in the game, one with talk, traffic, wind or a hum in it, and one that was too loud for the microphone or has something under it all the time. Of the first thirty that were chosen by their descriptions alone, it found four that were wrong, and better ones for them. Words that are written for players say too little for it: `like` in the plan says what one should hear, `a judge strikes a wooden gavel`.
 
-It does not know whether a sound is beautiful, fits the place or is annoying after the tenth time. **The maker is not asked to go through a list of sounds.** They hear them in the game, as the players do, and tell when one is wrong. Decided by Vili on 28 December 2026. Say plainly that only a model has listened until then. For somebody who does want a list there is the page `art/sounds.html`, with a line beside each sound for what is wrong.
+It does not know whether a sound is beautiful, fits the place or is annoying after the tenth time. **The maker is not asked to go through a list of sounds.** They hear them in the game, as the players do, and tell when one is wrong. Decided by the maker on 28 December 2026. Say plainly that only a model has listened until then. For somebody who does want a list there is the page `art/sounds.html`, with a line beside each sound for what is wrong.
 
 Then play the game once with the sound off: everything that has to be known is still told (A3).

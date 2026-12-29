@@ -55,7 +55,7 @@ Tags in brackets point to the source list at the end. **[ours]** marks our own c
 
 [Nelson] [Gilbert] [Bäumer-flaws] [Thimbleweed-playtest]
 
-These were forbidden until Vili changed it on 28 December 2026: some stories need them, and a rule for every book must not rule a book out. A game that uses one writes down what the story gains, and gives the player a way past it that costs nothing (A7). Dead ends stay forbidden in every game (S3).
+These were forbidden until the maker changed it on 28 December 2026: some stories need them, and a rule for every book must not rule a book out. A game that uses one writes down what the story gains, and gives the player a way past it that costs nothing (A7). Dead ends stay forbidden in every game (S3).
 
 **P15. Nearly right is told.** When an answer has many parts, the game says that only one or two are wrong. Otherwise somebody who has understood it all gives up over one word. It does not say which ones. [Golden-Idol]
 
@@ -124,7 +124,7 @@ These were forbidden until Vili changed it on 28 December 2026: some stories nee
 - it stays rare. If everything looks like an event, nothing does
 - no coloured key words: they give the answer away, and colour alone is not enough (A2)
 
-[ours], after Vili's own playing. A strip of paper was tried first, with the clues on it too. It covered too much of the picture. That players overlook text which does not stand out is also what [Liu-attention] saw with eye tracking, without giving numbers
+[ours], after the maker's own playing. A strip of paper was tried first, with the clues on it too. It covered too much of the picture. That players overlook text which does not stand out is also what [Liu-attention] saw with eye tracking, without giving numbers
 
 ## Talk
 
@@ -180,7 +180,7 @@ These were forbidden until Vili changed it on 28 December 2026: some stories nee
 
 ## Pictures
 
-**V1. Somebody stays the same.** Every feature and every detail of a figure is the same in every position, in every mood and in every place: the face, the nose, the hair, the hands, the clothes with each pocket, button and patch, the shoes, the colours and the proportions. A pocket does not come and go, and a nose does not grow, unless the game wants it. What is meant to change, such as a torn sleeve, is then changed everywhere from that moment on. Decided by Vili on 28 December 2026.
+**V1. Somebody stays the same.** Every feature and every detail of a figure is the same in every position, in every mood and in every place: the face, the nose, the hair, the hands, the clothes with each pocket, button and patch, the shoes, the colours and the proportions. A pocket does not come and go, and a nose does not grow, unless the game wants it. What is meant to change, such as a torn sleeve, is then changed everywhere from that moment on. Decided by the maker on 28 December 2026.
 
 ## Where the sources disagree
 

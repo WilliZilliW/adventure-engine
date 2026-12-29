@@ -43,7 +43,7 @@ Read on 28 December 2026, some pages through a tool that shortens them. Check th
 
 | What | Why | Where from | State |
 |---|---|---|---|
-| Rights to a book: when they have run out and where, translations, illustrations, a title that belongs to somebody | One mistake here and the game can not be published. *Each game* | The laws and the offices themselves, not lists on the web. For a doubtful case a lawyer, and Vili decides | Done 28 December 2026: the chapter below. Open: the text of the Finnish law |
+| Rights to a book: when they have run out and where, translations, illustrations, a title that belongs to somebody | One mistake here and the game can not be published. *Each game* | The laws and the offices themselves, not lists on the web. For a doubtful case a lawyer, and the maker decides | Done 28 December 2026: the chapter below. Open: the text of the Finnish law |
 | Pictures and voices made with AI: licences of the models, who owns what comes out, what shops want to be told | Our pictures are made so. *Each game* | The licence texts, the copyright offices, the rules of Steam and itch.io | Done 28 December 2026: the chapter below. Rules of shops change, so look again before every publishing |
 | How books have been made into adventures, and what went wrong | We do this again and again | Makers about their own games | Done 28 December 2026: the chapter below |
 | How puzzles are planned and tried out on people, how many testers find how much | Claude can find dead ends but not boredom | Designers, research on usability tests | Done 28 December 2026: the chapter below |

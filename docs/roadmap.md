@@ -59,7 +59,7 @@ The first four are basic in every game, so they come first.
 - [x] Rewards, and what happened before for somebody who comes back
 - [x] Keys that can be changed, full screen
 - [x] Gamepad, arrow keys to the nearest thing
-- [ ] Tried with a real screen reader, on a real phone and with a real gamepad. That needs Vili's hands. So far only the browser has pretended to have them
+- [ ] Tried with a real screen reader, on a real phone and with a real gamepad. That needs the maker's hands. So far only the browser has pretended to have them
 - [x] Pieces to drag and turn, dials and locks, writing a word or what to do, quick reactions, and a way past every such puzzle
 - [x] A panel for whoever makes the game: go, take, set, show, begin from a named situation
 - [x] The puzzles of the best games, old and new, looked up one by one in [puzzles.md](puzzles.md), and those that were missing: what one knows and can ask about, conclusions, stories and names with gaps, unknown writing, tunes, registers, quarrels, witnesses, going back to before a mistake, how hard it is

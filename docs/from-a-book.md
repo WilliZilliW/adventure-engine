@@ -246,7 +246,7 @@ Then let **somebody who has not written it** read it: another session with only 
 
 Only when the maker wants one, and after the texts are finished: every line that changes afterwards is translated twice.
 
-1. **Has the book been translated into that language?** Then make use of it. Vili asked for this on 28 December 2026. How far one may go is a question of its rights, and not of taste. Look in the library catalogues of the country and in its Wikipedia, and write down translator, year and rights in `docs/book.md`, with the source. A translation has rights of its own, which last as long after the death of the translator as those of a book after its author.
+1. **Has the book been translated into that language?** Then make use of it. The maker asked for this on 28 December 2026. How far one may go is a question of its rights, and not of taste. Look in the library catalogues of the country and in its Wikipedia, and write down translator, year and rights in `docs/book.md`, with the source. A translation has rights of its own, which last as long after the death of the translator as those of a book after its author.
    - *The rights have run out:* take what is good in it: the title, the names, sayings, the tone, whole passages that the game quotes. It is a source like any other and goes into `CREDITS.md`. Old spelling and old words are made new only where a player would stumble.
    - *They have not:* what the readers know the book by is still used, the title and the names of the people and places in it. No sentences, and nothing that only this translator has thought of.
    - *Nobody has the text at hand, or there is none:* the established title, and the rest is your own.
