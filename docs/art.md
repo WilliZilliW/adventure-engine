@@ -54,7 +54,7 @@ export const plan: ArtPlan = {
 
 What is wrong in the drawing is wrong in every painting. More is won here than with better words or another seed. Learned with the first figure that was painted with care, on 29 December 2026.
 
-Seen to work in finished paintings:
+**The first drawing**, seen to work in finished paintings:
 
 - **A list of marks comes first**, in three levels. *Must*: what the story, a text or a puzzle speaks of. *Mark*: what somebody is known by when they are small in the picture. *Free*: everything else, which the painter decides. The words, the drawing and the comparison are all made from this one list. It also says which hand somebody uses: the right one without a reason for the left.
 - **The drawing is bare.** For every line ask: does the story need it, is somebody known by it, or does one see by it how the figure is turned? If none of the three, it goes out. Stitches that nobody needed cost seven paintings.
@@ -64,17 +64,77 @@ Seen to work in finished paintings:
 - **Somebody who has not made the drawing judges it before it is painted**: another agent that gets the drawing, the list and the rules, and not your opinion. It measures lengths, joints, hands, the turn and the place of every mark. Mend, and let it look again. In a game where the maker wants to approve, they see it after that and before the painting.
 - **One fault in a painting that is right otherwise**: paint the whole page once more from itself and tell only that one thing. Everything else stayed in seven of seven. Do it once and not again and again, because the colours drift.
 - **A number has to be drawn.** "Two short rows" gave one, three or a long one.
-- **Natural is better than exact.** From the front a head may be turned a little, and a hand may hang before a part of a pocket. A mark has to be recognised, not to lie free.
+- **Natural is better than exact.** From the front a head may be turned a little, and a hand may hang before a part of a pocket. A mark has to be recognised, not to lie free. **What a hand, a lap or a fold hides naturally need not be seen**, in no position, and a judge does not call it a fault. A pocket is only wrong where it is in another place, looks different or is there twice.
 
-Seen to work in the drawings, but **not yet proved by a painting**:
+**The positions**, seen to work in finished paintings of eight steps to each side, four from the front, four from behind and somebody sitting:
 
-- **All positions come out of one doll with a body**, in three dimensions, with the proportions of the painting that was chosen. Drawings that were put together out of flat pieces were turned down: a pocket jumped from step to step, and somebody who sat did not look like sitting. With a doll a position is told by where the hips, the feet and the hands are, and knees and elbows follow from the length of the limbs. The side, the front, the back and the other side are the same doll seen from another place, so nothing is turned over.
+- **All positions come out of one doll with a body**, in three dimensions, with the proportions of the painting that was chosen. Drawings that were put together out of flat pieces were turned down: a pocket jumped from step to step, and somebody who sat did not look like sitting. With a doll a position is told by where the hips, the feet and the hands are, and knees and elbows follow from the length of the limbs. The side, the front, the back and the other side are the same doll seen from another place, so nothing is turned over. The paintings keep to it: 96 to 98 per cent of a figure lies inside the outline of its doll.
 - **A mark is fastened to the doll**, the pocket to the cloth over the hip, and it is measured in every position that it stays there. When somebody sits the cloth is pushed together in the lap, and what stands in the pocket looks up before the belly.
-- **A position is chosen so that it is read at first sight and shows the marks.** Try two or three. With both knees up a pocket at the hip is hidden. Leaning on one hand, with one leg stretched out and one knee up, shows it from both sides.
+- **A position is chosen so that it is read at first sight and looks natural.** Try two or three. Leaning on one hand, with one leg stretched out and one knee up, was read at once from both sides. No position is bent so that a mark is seen: a pocket may be hidden in the lap.
 - **A step goes partly towards us in the turned view and looks shorter there.** Make it about a quarter longer than from the side, and let the hips come down as far as both legs reach.
-- **Look at it moving.** Lay the steps of a walk one after the other into a small moving picture: whatever jumps is seen at once.
+- **Look at it moving**, the drawings as well as the paintings. Lay the steps of a walk one after the other into a small moving picture: whatever jumps is seen at once.
+- **The doll is mended by the painting that was chosen**, before the positions are painted. What is wrong in it comes back: a collar in one piece, a tuft that stood up too far, sharp corners of a pocket, and a bit of hair under the ear that became an earring.
+- **The hands of the doll have fingers and a thumb, and show their breadth from both sides.** A hand without lines is painted as a mitten, and the farther one, of which only the edge was seen, as one long finger. The thumb looks ahead and a little inwards.
+- **What is stiff stays stiff.** A pocket that went along with every fold of the cloth was a narrow strip in one step and twice as broad in the next one, and so it was painted. It lies flat over the thigh now and has one shape in every step. The cloth is held out behind it: where one leg was far back the pocket hung before the smock in the air, and all four paintings showed a bag beside the hip.
+- **Where two boots overlap, the lifted one comes out behind.** A painter takes the foot that stands lower on the page for the nearer one, and paints it in front, whatever the drawing says. In one step of the walk no painting out of 17 had the legs right. So a step is drawn so that the lifted boot is clear of the other one: a little further ahead, and the fault has no place to come from. Drawn like that, the legs were right in 57 paintings out of 64.
 
-The engine has no such doll yet ([roadmap.md](roadmap.md)): make one with code for the figure, outside the game.
+**The doll of the engine** is that one. `core/doll.ts` has the bones, the eight steps of a walk, standing and sitting on the ground, `core/doll-wear.ts` a face, short hair, hands, sleeves, a smock, a pocket with something in it, breeches with stockings and boots, and a round collar, and `core/doll-look.ts` looks at it from any side. A figure is a list of what it wears, with its own colours and sizes:
+
+```ts
+export const ann: DollOf = {
+  build: CHILD,                                        // or your own: heights and widths in centimetres
+  dressed: (bones, now) => {
+    const worn = smock(bones, { colour: '#6d8fa6' });
+    return [
+      worn.part,
+      face(bones, { skin: '#c98f6b', eyes: '#2d2019', brows: '#33261f', lips: '#8f4a40' }, now),
+      ...pocket(bones, worn, { holds: { id: 'tile', colour: '#e2b83c' } }),
+      // legs, sleeves, hands, hair, collar
+    ];
+  },
+};
+figures: { ann: dollFigure({ ...ann, tall: 280, moves: { sits: { ms: 1000, loop: true, stances: [sitsOnTheGround(CHILD)] } } }) },
+films: { ann: { words, details, face, moves: { walk: 8, sits: 1 }, mouths: ['a', 'o'], sides: { front: 4, back: 4 }, each: 2 } },
+```
+
+`dollFigure` (`view/doll.ts`) makes a figure for the plan out of it, with all four sides, every feeling and the mouths. `each: 2` in the film puts two positions on a page beside the finished figure, all seen from one side. `tests/room/doll.ts` is a whole one, and `tests/room/dolls.html` shows it. What it can not do yet: grown-up bodies have no measures of their own, and there are no gowns, coats, hats or long hair. A stance is written by hand: where the hips, the ankles and the wrists are.
+
+**How a position is painted.** One page has the finished figure on the left, cut out of the painting that was chosen and seen from the same side, and on the right the doll in one position or in two. Two on a page are as good as one, and half the time.
+
+- **Ask for the drawing to be painted over**: "Paint over the drawing, so that it becomes the same living boy, by the same hand", and what is drawn "stays exactly where it is drawn, at the same angle and of the same length". "The position is that of the drawing" gave a third leg, a third arm and a wandering pocket, six times out of six.
+- **Do not describe a movement that is drawn.** "The right arm swings ahead" is painted as every walk that the painter knows. For somebody who sits a description helped.
+- **What is hidden in a position is not named there.** The pocket is hidden when he sits, and whoever heard of it sewed one on the chest.
+- **What is seen in a view is named there, every mark of it.** The words for the front had forgotten the brown eyes, and they were grey in five paintings out of five. With the words they were brown in all.
+- **What the finished figure shows need not be told if it is no mark.** "A line of stitching along the edge of the collar" sewed stitches on the pocket and the hem too.
+- **A hand whose arm is hidden behind the body gets an arm of its own** in about every second painting, whatever the words are. Paint such a position more often, and look at each.
+- **The standing is painted once more, like the steps.** The first painting decides who somebody is, but it was made before all others, and its collar was whiter, rounder and shallower than the one that is painted over the doll: it jumped with every first step. With `each` the sheets have the standing as `rest-again`, beside the finished one. In the game it takes the place of the first painting, which is still needed for the head and the colours.
+- **Beginning from the drawing under noise (image to image) does not work with few steps**: the doll stays a doll.
+
+**How the best ones are chosen.** Paint eight versions of each page or more, and judge of each only what the game will use of it. Decided by the maker on 30 December 2026. The rest is cut away or taken from another painting, so a fault there is no reason to turn a version down, and praise for it is none to take it:
+
+| Painting | What the game uses | What does not count |
+|---|---|---|
+| The first sheet of a figure | All of each figure: the heads are used, and everything else is painted beside it | The paper, stains, the shadow on the ground |
+| A sheet of positions, of a figure with faces | The body from the collar down, with hands and feet, in the positions that are chosen | The heads, hair and faces: `cut` puts the calm head there. The finished figure at the side. A position that is taken from another version. The paper and the shadow |
+| The same, of a figure without faces | The whole figure in the positions that are chosen | The finished figure at the side, the paper and the shadow |
+| A face with shut eyes | The brows and the eyes, with the skin round them | The mouth, the nose, hair, ears, the outline, the clothes |
+| A face that speaks | The mouth and the skin round it | The eyes, hair, ears, the outline, the clothes |
+| A mood | The brows, the eyes and the mouth | Hair, ears, the outline, the clothes |
+| A thing that is carried | The thing itself | The paper and the shadow |
+| A place | The whole picture | |
+
+So look at the pictures that `cut` has made, beside their neighbours and in the size of the game, and not at the painted page. What does count although it is not used itself: a shadow or a paper that can not be told from the clothes, because the cut goes wrong there, and a face that is turned another way than the calm one, because its mouth does not fit. Then:
+
+- **Measure first, then look.** What lies outside the doll is an arm too many or a figure that has moved, and a colour that is the colour of the paper has not been painted. A program finds both in a second. It does not find what follows.
+- **Enlarge every head.** A dot under the ear, eyes of another colour and longer hair at the neck are not seen in the whole figure.
+- **Lay every painting beside its own doll**, and not only beside the other paintings. A foot that should be lifted and stands on the ground looks right by itself.
+- **Enlarge the legs twice, beside the drawing, in every version**, and look which one is in front where they pass each other. In the whole figure nobody sees it, and in the walk the legs change places. The first choice here was wrong, and it had been called right after a look at the whole figures.
+- **Choose each position for itself, and not whole pages.** The legs are right in one version, and the arm in another. A position can come from a painting of its own of the same page: `paintings/film-ann-3~walk-4.webp`, or `film-ann-8~walk-2-back.webp` where a page is seen from behind. The others stay as they are in `film-ann-3.webp`. But look at it once more between its neighbours: a cloth that is glossy and yellow in two steps out of eight flashes once in every round, also when each of them is good by itself.
+- **The head is the same in all of them** when the figure has faces: `cut` takes the one from the first painting, for each side. So hair and faces need not be compared from position to position, only the clothes, the hands and the feet.
+- **Look at every figure on a dark ground too**, cut out and in the size of the game. Threads of light at the rim, paper in the loop of a bow or under an arm, a shadow that came along and a neck that ends before the collar are not seen on paper, and at night in the game they shine. Six faults were found like that in a figure that had been called ready on a light ground, and two more by somebody else after that: look at the nape in every step from behind, twice as large.
+- **From behind, choose the version whose lifted boot shows its sole.** Many painters turn the boots outwards there, because those of the finished figure stand so, and then the boy walks like a duck.
+- **Of versions that are equally right, take those that are alike.** A stitched line on the collar in steps 2 and 4, and none in 1 and 3, blinks with every step.
+- **Somebody else judges the row before the maker sees it**, with the drawings beside the paintings, and is asked to say for each one whether it is in or out. Give the judge the pictures that have been cut out, and the table above. Here ten out of 26 went out that had seemed right.
 
 ### Somebody stays the same
 
@@ -90,7 +150,7 @@ Every position is painted as a whole picture of its own. That gives natural shou
 - **What one can ask for is limited.** This painter reads 512 pieces of words, about 2150 letters, and what comes after is cut off without a word: the end, where the sentence about the empty background stands. `sources` tells when a picture asks for more, and `paint.py` does not begin with one. Then shorten the details, those of small things first.
 - **The first sheet decides how somebody looks**: from the side, from the front, from behind, and as they look the other way. Look at it for a long time, and paint it again until it is right. The figure from it stands on every further sheet, finished, beside the ones that are to be painted.
 - **Only a few figures come on a sheet**, as large as they go. What is only a few pixels large is painted as it comes.
-- **Every face is painted from the same finished head**, and the words ask for nothing but another expression. The calm face is that head itself and is not painted again: a painter who was asked for it once more, "with every wrinkle", made an old man of a boy of twelve. What is told about the whole figure is not told here either: a painter who heard of brown shoes painted them, and the head became as small as the picture of a whole boy needs. Of what comes back only the brows, the eyes, the mouth and the skin round them are taken. The hair, the nose, the ears and the outline are those of the calm one in every mood.
+- **Every face is painted from the same finished head**, and the words ask for nothing but another expression. The calm face is that head itself and is not painted again: a painter who was asked for it once more, "with every wrinkle", made an old man of a boy of twelve. What is told about the whole figure is not told here either: a painter who heard of brown shoes painted them, and the head became as small as the picture of a whole boy needs. Of what comes back only the brows, the eyes, the mouth and the skin round them are taken. The hair, the nose, the ears and the outline are those of the calm one in every mood. Lay every version over the calm head: the eyes, the nose and the far cheek have to be where they were. Whoever opens the mouth wide is easily turned a little, and only the mouth is taken from that painting, so the nose is seen twice. `cut` tells of it.
 - **`cut` compares.** It turns each part of each position upright and lays the same part of all positions side by side in `look/same-….png`. Where one has lost what the others have there is a red frame, and a yellow one where only that one has something. **A position with a changed detail is painted again**: `npm run art -- again film-hero-2` puts its sheet aside, and the next one gets another seed. Or mend it by hand.
 - **`cut` evens the colours.** Each sheet is painted by itself, and one coat comes out grey-blue on one and bright blue on the next. What was drawn in one colour gets the colour that it has in the first painting, in every position, and its light, folds and brushwork stay. Something far from it is left alone and told: there is probably something else in the painting. So take the first painting whose colours are right.
 - **`cut` takes the paper and the shadow away.** Painters like to change the colour of the paper, to give it stains and to put a shadow under the feet, whatever they are told. None of that is a reason to have something painted again. What is one: the paper came out in the same colour as a white collar or a pale sack at the edge of somebody. Look at `look/` for bites in it.

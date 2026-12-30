@@ -324,7 +324,7 @@ export function movedBy(
 const BRUSH = 4;
 
 /** Every place of a disc round a pixel. */
-function discOf(radius: number): [number, number][] {
+export function discOf(radius: number): [number, number][] {
   const disc: [number, number][] = [];
   for (let y = -radius; y <= radius; y++)
     for (let x = -radius; x <= radius; x++) if (x * x + y * y <= radius * radius) disc.push([x, y]);
@@ -388,14 +388,14 @@ function leaks(w: number, h: number, outside: Uint8Array, drawn: (i: number) => 
  * Cuts a whole figure out of its paper. Its outline is that of the painting and not that of the drawing: hair, folds and
  * coats go their own way. Whatever does not hang together with it, such as the hand of the next one, stays behind.
  *
- * `stands` is for somebody with feet. Painters like to put a grey shadow under them, whatever they are told, and in the game
- * the figure has a shadow of its own.
+ * `ground` is for somebody with feet, or who sits: how high above the lowest point there can be a shadow, in pixels. Painters
+ * like to put a grey one there, whatever they are told, and in the game the figure has a shadow of its own.
  */
 export function cutOut(
   painting: HTMLCanvasElement,
   mask: HTMLCanvasElement,
   { x, y, w, h }: Box,
-  stands = false,
+  ground = 0,
 ): CutOut {
   const take = (from: HTMLCanvasElement) => (from.getContext('2d') as Ctx).getImageData(x, y, w, h).data;
   const [pixels, drawing] = [take(painting), take(mask)];
@@ -432,9 +432,39 @@ export function cutOut(
   const bare = far.filter((_, i) => (near[i * 4 + 3] as number) === 0).sort();
   const even = Math.min(Math.max((bare[Math.floor(bare.length * 0.9)] ?? 0) * 1.8, 3), 9);
   const kept = (i: number) => (deep[i * 4 + 3] as number) > 200 && !other(i, paper);
-  const isPaper = (i: number) => distance(i) < (kept(i) ? 3 : even);
+  const isFree = (i: number) => (drawing[i * 4 + 3] as number) <= 128;
+  const hueApart = (one: Lab, two: Lab) => Math.hypot(one[1] - two[1], one[2] - two[2]);
+  /** Where white cloth was drawn on coloured paper, the hue tells what is there, also where the grain is coarse. */
+  const isBare = (i: number) =>
+    distance(i) < even &&
+    hueApart(labAt(pixels, i * 4), paper) < 3 &&
+    hueApart(labAt(drawing, i * 4), paper) > 6;
+  const isPaper = (i: number) => (kept(i) ? distance(i) < 3 || isBare(i) : distance(i) < even);
+  const middleOf = (all: number[]) => [...all].sort((a, b) => a - b)[Math.floor(all.length / 2)] ?? 0;
   const outside = flood(w, h, edge, isPaper);
   for (const i of leaks(w, h, outside, (at) => (drawing[at * 4 + 3] as number) > 128)) outside[i] = 0;
+  /** How wide and how high a spot is. */
+  const sizeOf = (spot: number[]): [number, number] => {
+    let [left, right, top, bottom] = [w, -1, h, -1];
+    for (const n of spot) {
+      const [x, y] = [n % w, Math.floor(n / w)];
+      [left, right, top, bottom] = [
+        Math.min(left, x),
+        Math.max(right, x),
+        Math.min(top, y),
+        Math.max(bottom, y),
+      ];
+    }
+    return [right - left + 1, bottom - top + 1];
+  };
+  /**
+   * Paper between two legs or beside an arm runs up and down. What lies across, where something was drawn, are the white pages
+   * of a book in a pocket, or a light on the cuff of a boot, also when they open to the paper.
+   */
+  const liesAcross = (spot: number[]) => {
+    const [wide, high] = sizeOf(spot);
+    return wide > high && spot.filter(isFree).length < spot.length / 2;
+  };
   // Between the legs and under an arm there is paper as well, but not where the drawing has something.
   const seen = new Uint8Array(outside);
   for (let i = 0; i < seen.length; i++) {
@@ -444,6 +474,19 @@ export function cutOut(
     const covered = hole.filter((n) => (drawing[n * 4 + 3] as number) > 128 && !other(n, paper)).length;
     if (hole.length > 40 && free > hole.length * 0.1 && covered < hole.length * 0.5)
       for (const n of hole) outside[n] = 1;
+    // Painted legs are often thinner than the drawn ones, and then the paper between them lies where dark cloth was drawn.
+    // A light on that cloth is never as even, and has the cloth round it and no line. One on the cuff of a boot lies across,
+    // and one on a forehead is broad.
+    else if (hole.length > 14 && hole.every((n) => other(n, paper, 30))) {
+      const own = new Set(hole);
+      const round = hole
+        .flatMap((n) => [n - 3, n + 3, n - 3 * w, n + 3 * w])
+        .filter((n) => n >= 0 && n < w * h);
+      const line = middleOf(round.filter((n) => !own.has(n)).map(distance));
+      const hue = middleOf(hole.map((n) => hueApart(labAt(pixels, n * 4), paper)));
+      const isNarrow = hole.length < sizeOf(hole)[1] * 10;
+      if (line > 20 && hue < 3 && isNarrow && !liesAcross(hole)) for (const n of hole) outside[n] = 1;
+    }
   }
   const beside = (i: number) => {
     const x = i % w;
@@ -459,12 +502,24 @@ export function cutOut(
     ];
     return Math.hypot(apartFrom(left, right), apartFrom(up, down)) / 2;
   };
+  /** Beside the paper it is still paper, a little darker, when that is much nearer than what was drawn: a nape, or hair. */
+  const isShaded = (i: number) => {
+    const drawn = labAt(drawing, i * 4);
+    return (
+      distance(i) < 8 &&
+      apartFrom(drawn, paper) > 15 &&
+      distance(i) * 2 < apartFrom(labAt(pixels, i * 4), drawn)
+    );
+  };
   const grow = () => {
     for (let turn = 0; turn < 3; turn++) {
       const next: number[] = [];
       for (let i = 0; i < w * h; i++) {
-        if (outside[i] || kept(i) || distance(i) >= (other(i, paper) ? 18 : 13)) continue;
-        if (!beside(i).some((n) => outside[n] === 1)) continue;
+        if (outside[i] || distance(i) >= (other(i, paper) ? 18 : 13)) continue;
+        if (kept(i) && !isShaded(i)) continue;
+        // From the paper to the figure the colour goes further and further from that of the paper. Where it comes nearer again a
+        // line has been crossed, and what lies behind the thin outline of a white collar is the collar.
+        if (!beside(i).some((n) => outside[n] === 1 && distance(n) <= distance(i) + 1)) continue;
         // An edge goes over from one colour into the other. What is nearly white and even is a stocking.
         if (distance(i) < even + 2 || slope(i) > 2) next.push(i);
       }
@@ -474,14 +529,51 @@ export function cutOut(
   grow();
   // Between two curls and high up between two legs it has a shade of its own, but it is smooth, and what is round it is
   // something quite different. A light on scales is not smooth, and round a stripe of white wool there is more wool.
-  const pale = (i: number) => distance(i) < 10;
+  const about = discOf(6);
+  /** Whether something of this colour was drawn close by. */
+  const isDrawnNear = (i: number, colour: Lab) => {
+    const [x, y] = [i % w, Math.floor(i / w)];
+    return about.some(([dx, dy]) => {
+      const [nx, ny] = [x + dx, y + dy];
+      const at = ny * w + nx;
+      return nx >= 0 && ny >= 0 && nx < w && ny < h && !isFree(at) && !other(at, colour, 18);
+    });
+  };
+  // Some painters leave the paper in the loop of a bow brighter than it is anywhere else.
+  const isBright = (i: number) => {
+    const seen = labAt(pixels, i * 4);
+    return isFree(i) && seen[0] > paper[0] && hueApart(seen, paper) < 6 && !isDrawnNear(i, seen);
+  };
+  const pale = (i: number) => distance(i) < 10 || isBright(i);
   const met = new Uint8Array(outside);
   for (let i = 0; i < met.length; i++) {
     if (met[i] || !pale(i)) continue;
     const loop = spotAt(w, h, i, met, pale);
-    if (loop.length < 16 || loop.filter(kept).length > loop.length * 0.15) continue;
-    if (!loop.some((n) => [-4, 4, -4 * w, 4 * w].some((by) => outside[n + by] === 1))) continue;
     const mine = new Set(loop);
+    const round = loop
+      .flatMap((n) => [n - 3, n + 3, n - 3 * w, n + 3 * w])
+      .filter((n) => n >= 0 && n < w * h && !mine.has(n) && !outside[n])
+      .map(distance)
+      .sort((a, b) => a - b);
+    const line = round[Math.floor(round.length / 2)] ?? 0;
+    // With a line all round it, and nothing drawn there: the loop of a bow, or what is seen between an arm and a book.
+    if (loop.length > 3 && line > 24 && loop.filter(isFree).length > loop.length * 0.4) {
+      // The tip of a white collar has a line round it as well, but another hue.
+      const isSame = middleOf(loop.map((n) => hueApart(labAt(pixels, n * 4), paper))) < 5;
+      // A white cuff that was painted beside the drawn one is bright too, but much larger.
+      const isSmall = loop.length < 30 && loop.filter(isBright).length > loop.length / 2;
+      const isPlain = middleOf(loop.map(distance)) < 8 || isSmall;
+      if (isSame && isPlain) for (const n of loop) outside[n] = 1;
+      continue;
+    }
+    if (loop.filter(kept).length > loop.length * 0.15) continue;
+    if (!loop.some((n) => [-4, 4, -4 * w, 4 * w].some((by) => outside[n + by] === 1))) continue;
+    // A few points in the loop of a lock are paper when they have the hue of it and nothing else.
+    if (loop.length < 16) {
+      if (loop.every((n) => other(n, paper, 20) && hueApart(labAt(pixels, n * 4), paper) < 5))
+        for (const n of loop) outside[n] = 1;
+      continue;
+    }
     // A shining forehead is smooth too, but it is broad.
     if (
       loop.some((n) =>
@@ -489,26 +581,124 @@ export function cutOut(
       )
     )
       continue;
-    const round = loop
-      .flatMap((n) => [n - 3, n + 3, n - 3 * w, n + 3 * w])
-      .filter((n) => n >= 0 && n < w * h && !mine.has(n) && !outside[n])
-      .map(distance)
-      .sort((a, b) => a - b);
-    if ((round[Math.floor(round.length / 2)] ?? 0) < 35) continue;
+    if (line < 35 || liesAcross(loop)) continue;
     const inner = loop.filter(
       (n) => beside(n).length === 4 && beside(n).every((at) => at >= 0 && at < w * h && pale(at)),
     );
     const slopes = inner.map(slope).sort((a, b) => a - b);
     if ((slopes[Math.floor(slopes.length / 2)] ?? 9) < 2.6) for (const n of loop) outside[n] = 1;
   }
+  // Two trouser legs touch below and leave a slit above, one or two points wide. It is no stripe: nothing like it was drawn,
+  // what is beside it is dark, and in its own direction the paper goes on.
+  // The same slit is between a sleeve and a coat. Where the coat was drawn wider, only the hue tells it from a light on the
+  // cloth, and that it opens to the paper.
+  const isTinted = (i: number) =>
+    distance(i) < 13 &&
+    hueApart(labAt(pixels, i * 4), paper) < 5 &&
+    distance(i) * 2 < apartFrom(labAt(pixels, i * 4), labAt(drawing, i * 4));
+  const faint = (i: number) => distance(i) < 22 && (!kept(i) || isTinted(i));
+  const slits = (): boolean => {
+    let found = false;
+    const known = new Uint8Array(outside);
+    for (let i = 0; i < known.length; i++) {
+      if (known[i] || !faint(i)) continue;
+      const slit = spotAt(w, h, i, known, faint);
+      if (slit.length < 8) continue;
+      const [columns, rows] = [slit.map((n) => n % w), slit.map((n) => Math.floor(n / w))];
+      const [wide, high] = [columns, rows].map((all) => Math.max(...all) - Math.min(...all) + 1) as [
+        number,
+        number,
+      ];
+      const long = Math.max(wide, high);
+      if (long < 10 || slit.length > long * 4) continue;
+      const along = high >= wide ? rows : columns;
+      const [first, last] = [Math.min(...along), Math.max(...along)].map((at) => {
+        const n = slit[along.indexOf(at)] as number;
+        return [n % w, Math.floor(n / w)];
+      }) as [[number, number], [number, number]];
+      const step = [(last[0] - first[0]) / long, (last[1] - first[1]) / long] as const;
+      const across = high >= wide ? 1 : w;
+      const beside = slit
+        .flatMap((n) => [n - 4 * across, n + 4 * across])
+        .filter((n) => n >= 0 && n < w * h && !outside[n])
+        .map(distance)
+        .sort((a, b) => a - b);
+      const isOpen = slit.some((n) => [n - 1, n + 1, n - w, n + w].some((at) => outside[at] === 1));
+      // A slit that opens to the paper has the hue of it in its middle, where no line beside it is mixed in.
+      const middle = [...slit].sort((a, b) => distance(a) - distance(b)).slice(0, Math.ceil(slit.length / 4));
+      const hue = middle.reduce((sum, n) => sum + hueApart(labAt(pixels, n * 4), paper), 0) / middle.length;
+      const isSame = isOpen && !liesAcross(slit) && hue < 6.5 && distance(middle.at(-1) as number) < 12;
+      // A gap has a dark line on either side, all along. A light on a cloth has the cloth.
+      const mineOf = new Map<number, [number, number]>();
+      for (const n of slit) {
+        const [on, at] = high >= wide ? [Math.floor(n / w), n % w] : [n % w, Math.floor(n / w)];
+        const [low, top] = mineOf.get(on) ?? [at, at];
+        mineOf.set(on, [Math.min(low, at), Math.max(top, at)]);
+      }
+      const darkest = (on: number, from: number, way: number) =>
+        Math.max(
+          ...[1, 2, 3, 4, 5].map((by) => {
+            const at = from + by * way;
+            return distance(high >= wide ? on * w + at : at * w + on) || 0;
+          }),
+        );
+      const lines = [...mineOf]
+        .map(([on, [low, top]]) => Math.min(darkest(on, low, -1), darkest(on, top, 1)))
+        .sort((a, b) => a - b);
+      const line = lines[Math.floor(lines.length / 4)] ?? 0;
+      // A light along the edge of a leg has only the outline beside it, and then the paper begins.
+      const between = slit.filter((n) => [n - 10 * across, n + 10 * across].every((at) => outside[at] === 0));
+      if (between.length < slit.length * 0.7) continue;
+      // A light on a coat is long and thin too. A slit is in something dark, on its whole length, and light that is scattered
+      // over a coat has more of it beside it.
+      const [some, most] = [4, 2].map((part) => beside[Math.floor(beside.length / part)] ?? 0) as [
+        number,
+        number,
+      ];
+      // What runs down between two legs or beside an arm is a gap also where the coat was drawn wider. The white edge of a book
+      // and the light on a boot have lines round them too, but they lie across, or a line shuts them off from the paper.
+      const isGap = line > 44 && hue < 6.5 && high > wide * 1.5 && distance(middle.at(-1) as number) < 12;
+      const isSlit =
+        hue <= 9 &&
+        most >= (isSame ? 30 : 50) &&
+        some >= (isSame ? 28 : 42) &&
+        (isSame ||
+          slit.filter((n) => isFree(n) || other(n, paper, 45) || isTinted(n)).length >= slit.length * 0.9);
+      if (!isGap && !isSlit) continue;
+      // Paper that is hardly shaded is known without a way out: the hem above it and the boot below it have lines too.
+      const isSure = slit.filter(isTinted).length > slit.length * 0.65;
+      const goesOn =
+        isSame ||
+        [
+          [last, 1],
+          [first, -1],
+        ].some(([from, way]) => {
+          for (let n = 1; n <= (isSlit ? long + 40 : 12); n++) {
+            const [x, y] = [0, 1].map((axis) =>
+              Math.round(
+                ((from as [number, number])[axis] as number) + (step[axis] as number) * n * (way as number),
+              ),
+            ) as [number, number];
+            if (x < 1 || y < 1 || x > w - 2 || y > h - 2) return false;
+            if (outside[y * w + x] === 1) return true;
+            if (!isSlit && !isSure && distance(y * w + x) > 35) return false;
+          }
+          return false;
+        });
+      if (!goesOn) continue;
+      for (const n of slit) outside[n] = 1;
+      found = true;
+    }
+    return found;
+  };
+  // A long one can be in two pieces, and the upper one leads to the paper only through the lower one.
+  for (let turn = 0; turn < 3 && slits(); turn++);
   grow();
-  if (stands) {
-    let [top, bottom] = [h, 0];
-    for (let i = 0; i < w * h; i++)
-      if ((drawing[i * 4 + 3] as number) > 128)
-        [top, bottom] = [Math.min(top, Math.floor(i / w)), Math.floor(i / w)];
-    const low = (bottom - (bottom - top) * 0.09) * w;
-    const smooth = pixelsOf(
+  if (ground > 0) {
+    let bottom = 0;
+    for (let i = 0; i < w * h; i++) if ((drawing[i * 4 + 3] as number) > 128) bottom = Math.floor(i / w);
+    const low = Math.max(Math.round(bottom - ground), 0) * w;
+    const calm = pixelsOf(
       blurred(
         canvasOf(w, h, (ctx) => ctx.drawImage(painting, -x, -y)),
         1.6,
@@ -520,18 +710,27 @@ export function cutOut(
      * and stops them. Where something was drawn, only what is lighter or duller than that can be a shadow.
      */
     const offHue = (i: number) => {
-      const [light, a, b] = labAt(smooth, i * 4);
+      const [light, a, b] = labAt(calm, i * 4);
       const dark = light / paper[0];
       return Math.hypot(a - paper[1] * dark, b - paper[2] * dark);
     };
+    // A pencil has a little colour of its own, so a dense shadow is not quite the paper made darker. That is still a shadow,
+    // unless something close by was drawn like it: a grey shoe is painted a little wider than it was drawn.
+    const isLikeDrawn = (i: number) => isDrawnNear(i, labAt(calm, i * 4));
     const isShadow = (i: number) => {
       if (i < low) return false;
       const [sharp, sa, sb] = labAt(pixels, i * 4);
       if (sharp < 18 || Math.hypot(sa, sb) > 18) return false;
-      const [light, a, b] = labAt(smooth, i * 4);
-      const free = (drawing[i * 4 + 3] as number) <= 128;
+      const [light, a, b] = labAt(calm, i * 4);
+      const free = isFree(i);
       // The line round a foot is much darker than what is beside it, and the lines of a hatched shadow only a little.
-      if (light < 28 || sharp < light - 21 || offHue(i) > (free && light > 60 ? 6 : 3.5)) return false;
+      if (light < 28 || sharp < light - 21) return false;
+      const off = offHue(i);
+      // Others lay a wash of thin colour under the feet. It is light, and nothing like it was drawn there.
+      if (free && light > 60 && off < 13 && !isLikeDrawn(i)) return true;
+      // Under the arch of a boot the sole was drawn, and the hatched shadow there is lighter and has no brown in it.
+      if (!free && off < 8 && light > 45 && !isLikeDrawn(i)) return true;
+      if (off > (free && light > 60 ? 6 : 3.5) && (!free || off > 8 || isLikeDrawn(i))) return false;
       if (free) return true;
       const [was, wa, wb] = labAt(drawing, i * 4);
       return light - was > 10 || Math.hypot(wa, wb) - Math.hypot(a, b) > 14;
@@ -541,15 +740,44 @@ export function cutOut(
       const around = Array.from({ length: w * h }, (_, i) => i).filter((i) => without[i]);
       without.set(flood(w, h, around, (i) => without[i] === 1 || isShadow(i)));
       // When the light between the lines is gone, the lines are what is thin.
-      const thin = thinIn(w, h, without, Math.max(Math.floor(low), 0)).filter(
-        (i) => offHue(i) < 6 && ((drawing[i * 4 + 3] as number) <= 128 || other(i, labAt(smooth, i * 4), 14)),
+      const thin = thinIn(w, h, without, low).filter(
+        (i) => offHue(i) < 6 && ((drawing[i * 4 + 3] as number) <= 128 || other(i, labAt(calm, i * 4), 14)),
       );
       if (thin.length === 0) break;
       for (const i of thin) without[i] = 1;
     }
+    // Close under somebody who sits the lines are so dense that no light is left between them. From farther away they are the
+    // paper made darker all the same. Only where nothing was drawn, and the line round the figure stays.
+    const broad = pixelsOf(
+      blurred(
+        canvasOf(w, h, (ctx) => ctx.drawImage(painting, -x, -y)),
+        3,
+      ),
+    );
+    const isDense = (i: number) => {
+      if (i < low || (drawing[i * 4 + 3] as number) > 128) return false;
+      return [broad, calm].some((from) => {
+        const [light, a, b] = labAt(from, i * 4);
+        const dark = light / paper[0];
+        const off = Math.hypot(a - paper[1] * dark, b - paper[2] * dark);
+        return light > 25 && (off < 5 || (off < 8 && !isLikeDrawn(i)));
+      });
+    };
+    const around = Array.from({ length: w * h }, (_, i) => i).filter((i) => without[i]);
+    const dense = flood(w, h, around, (i) => without[i] === 1 || isDense(i));
+    const line = discOf(2);
+    for (let i = low; i < w * h; i++) {
+      if (!dense[i] || without[i]) continue;
+      const [cx, cy] = [i % w, Math.floor(i / w)];
+      const near = line.some(([dx, dy]) => {
+        const [nx, ny] = [cx + dx, cy + dy];
+        return nx >= 0 && ny >= 0 && nx < w && ny < h && !dense[ny * w + nx];
+      });
+      if (!near || labAt(pixels, i * 4)[0] > 45) without[i] = 1;
+    }
     // A grey shoe without an outline would go the same way. A shadow takes only a little of where something was drawn.
     let [lost, all] = [0, 0];
-    for (let i = Math.max(Math.floor(low), 0); i < w * h; i++)
+    for (let i = low; i < w * h; i++)
       if ((drawing[i * 4 + 3] as number) > 128) {
         all++;
         if (without[i] && !outside[i]) lost++;
@@ -591,12 +819,58 @@ export function cutOut(
       if (alpha(i) > 128) [top, bottom] = [Math.min(top, Math.floor(i / w)), Math.floor(i / w)];
     return [top, bottom];
   };
+  /** How far inside a point of the figure is: 1 and 2 are its rim. */
+  const [close, wider] = [discOf(1), discOf(2)];
+  const inOf = (i: number) => {
+    const [x, y] = [i % w, Math.floor(i / w)];
+    const reaches = (disc: [number, number][]) =>
+      disc.some(([dx, dy]) => {
+        const [nx, ny] = [x + dx, y + dy];
+        return nx >= 0 && ny >= 0 && nx < w && ny < h && !mine[ny * w + nx];
+      });
+    return reaches(close) ? 1 : reaches(wider) ? 2 : 3;
+  };
+  const sheet = fromLab(paper);
+  /**
+   * The rim of a figure is a mixture of its own colour and that of the paper, and on another ground it shines like a thread
+   * of light. The colour is found a little further inside, and how much of it there is tells how solid the rim is.
+   */
+  const pureOf = (i: number): { colour: number[]; part: number } | undefined => {
+    const deep = inOf(i);
+    if (deep > 2 || kept(i)) return undefined;
+    const [x, y] = [i % w, Math.floor(i / w)];
+    const from = sheet.map((c, n) => (pixels[i * 4 + n] as number) - c);
+    let [best, least] = [undefined as { colour: number[]; part: number } | undefined, 14];
+    for (const [dx, dy] of discOf(3)) {
+      const [nx, ny] = [x + dx, y + dy];
+      const at = ny * w + nx;
+      if (at === i || nx < 0 || ny < 0 || nx >= w || ny >= h || !mine[at] || inOf(at) < deep) continue;
+      const colour = [0, 1, 2].map((n) => pixels[at * 4 + n] as number);
+      const to = colour.map((c, n) => c - (sheet[n] as number));
+      const long = to.reduce((sum, c) => sum + c * c, 0);
+      if (long < 60 * 60) continue;
+      const part = to.reduce((sum, c, n) => sum + c * (from[n] as number), 0) / long;
+      const off = Math.hypot(...from.map((c, n) => c - part * (to[n] as number)));
+      if (part > 0 && part < 0.92 && off < least) [best, least] = [{ colour, part }, off];
+    }
+    return best;
+  };
   const canvas = canvasOf(w, h, (ctx) => {
     const data = ctx.createImageData(w, h);
-    const [pr, pg, pb] = fromLab(paper);
+    const [pr, pg, pb] = sheet;
     for (let i = 0; i < w * h; i++) {
       const alpha = Math.min(Math.max(((soft[i * 4 + 3] as number) / 255 - 0.4) / 0.5, 0), 1);
       if (alpha === 0) continue;
+      const own = pureOf(i);
+      if (own) {
+        own.colour.forEach((c, n) => {
+          data.data[i * 4 + n] = c;
+        });
+        data.data[i * 4 + 3] = Math.min(alpha, own.part) * 255;
+        continue;
+      }
+      // The loop of a bow is as narrow as its line, and the paper in it would shine through the soft edge.
+      if (!mine[i] && pale(i)) continue;
       // The colour of an edge is half paper. What is under it is asked for.
       const pure = Math.max(alpha, 0.35);
       for (const [n, p] of [pr, pg, pb].entries())

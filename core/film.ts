@@ -209,7 +209,7 @@ export const BODY = 'body';
 /**
  * A figure out of its drawings. It has the times, the steps and the size of the one that showed the positions. If there are
  * heads, the drawings of the body from the side have none, and tell with `holds` where it goes. `others` are the heads that
- * look the other way.
+ * look the other way, and `more` those that are seen from the front and from behind.
  */
 export function filmed<Source>(
   puppet: Puppet,
@@ -217,6 +217,7 @@ export function filmed<Source>(
   drawings: (shot: Shot) => Drawing<Source> | undefined,
   heads: Record<string, Drawing<Source>> = {},
   others: Record<string, Drawing<Source>> = {},
+  more: Partial<Record<SideName, Record<string, Drawing<Source>>>> = {},
 ): Puppet<Source> {
   const made = (side: SideName | undefined): Puppet<Source> | undefined => {
     const from = (side ? puppet.sides?.[side] : puppet) ?? puppet;
@@ -229,8 +230,9 @@ export function filmed<Source>(
     );
     if (Object.keys(drawn).length === 0) return undefined;
     const plain = mine.filter(({ name }) => drawn[name]);
-    const faces = side === 'other' ? others : side ? {} : heads;
-    const neck = drawn[plain[0]?.name ?? '']?.holds?.[HEAD]?.at[1] ?? 0;
+    const faces = side === 'other' ? others : side ? (more[side] ?? {}) : heads;
+    const still = (plain.find(({ move }) => move === 'rest') ?? plain[0])?.name;
+    const neck = drawn[still ?? '']?.holds?.[HEAD]?.at[1] ?? 0;
     const moves: Record<string, Move> = {};
     for (const name of new Set(plain.map(({ move }) => move))) {
       const { frames: _, flows: __, ...move } = (from.moves[name] ?? puppet.moves[name]) as Move;
@@ -259,7 +261,7 @@ export function filmed<Source>(
             ]
           : []),
         // In front of the head: a collar goes round the neck, and a hand can be before the mouth.
-        { id: BODY, at: [0, 0], front: 1, drawings: drawn, shows: plain[0]?.name },
+        { id: BODY, at: [0, 0], front: 1, drawings: drawn, shows: still },
       ],
       tall: from.tall,
       ...(from.faces && { faces: from.faces }),
@@ -303,7 +305,12 @@ const widest = (turns: number[]): number => turns.reduce((a, b) => (Math.abs(b) 
 
 /** A jaw has no drawings with names. `a` is as far open as it goes, and any other mouth is half open. */
 const mouthOf = (talk: Talk, mouth: string): Pose => ({
-  [talk.part]: 'turns' in talk ? { turn: widest(talk.turns) * (mouth === 'a' ? 1 : 0.5) } : { shows: mouth },
+  [talk.part]:
+    'turns' in talk
+      ? { turn: widest(talk.turns) * (mouth === 'a' ? 1 : 0.5) }
+      : 'adds' in talk
+        ? { adds: [mouth] }
+        : { shows: mouth },
 });
 
 /** The mouths in the order in which they take turns, out of those that have been drawn. */

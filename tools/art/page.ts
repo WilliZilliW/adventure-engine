@@ -95,6 +95,7 @@ async function sources(): Promise<Record<string, string>> {
   const others: Record<string, string[]> = {};
   const heads: NonNullable<Drawn['heads']> = {};
   const looks: Record<string, Shot[]> = {};
+  const seen: NonNullable<Drawn['seen']> = {};
   for (const [name, film] of Object.entries(plan.films ?? {})) {
     const { look, ways } = await filmsOf(name, film);
     for (const { name: one, drawn } of [look, ...ways.flatMap((way) => way.films)])
@@ -107,12 +108,13 @@ async function sources(): Promise<Record<string, string>> {
     looks[name] = look.drawn.film.shots.map(({ shot }) => shot);
     ways.forEach(({ name: way, films: all, faces, close }, i) => {
       (i === 0 ? films : others)[name] = all.map((one) => one.name);
+      for (const one of all) if (one.seen) seen[one.name] = one.seen;
       if (!close) return;
       made[`sources/film-${way}-face.png`] = png(close.picture);
       heads[name] = [...(heads[name] ?? []), ...faces.map((face) => ({ name: faceName(way, face), face }))];
     });
   }
-  const jobs = jobsOf(plan, { sheets: names, looks, films, others, heads, things, items });
+  const jobs = jobsOf(plan, { sheets: names, looks, films, others, seen, heads, things, items });
   notes.push(...wordsTooLong(jobs));
   if (notes.length > 0) made.notes = JSON.stringify(notes);
   made['jobs.json'] = JSON.stringify(jobs, null, 1);

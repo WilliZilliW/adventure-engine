@@ -133,6 +133,8 @@ A game that has somebody to walk around in it gives four things more. The test y
 
 Nobody has to begin with the joints. `person()`, `beast()` and `bird()` in `core/`, and `riding()` for one on the back of another, give a body of any size and shape that already walks, runs, takes, points, bows, sits and falls, and with `acts` and `feels` whatever only this one does and feels. `dressed(body, plain(colours))` in `view/plain.ts` draws it in flat colours. A game of its own look gives another function in the place of `plain`, which draws one part into its box. `/tests/room/bodies.html` shows all of them.
 
+A figure that is painted in every position is drawn from a doll with a body instead, in three dimensions: `dollFigure` in `view/doll.ts`, shown by `/tests/room/dolls.html`. [docs/art.md](docs/art.md) tells why and how.
+
 Everything else about figures is there for a game that wants it. The test world, `tests/room/world.ts` and `world-main.ts`, has a small example of each.
 
 | What                                                         | How                                              |

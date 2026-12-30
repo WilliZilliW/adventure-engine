@@ -2,6 +2,8 @@ import { apartFrom, type Lab } from '../../core/colour';
 import { HEAD, headParts, poseOf, type Shot } from '../../core/film';
 import { type Laid, layOut } from '../../core/puppet';
 import type { DrawnPuppet } from '../../view/figures';
+import { keyOf } from '../../view/films';
+import { stamp } from '../../view/plain';
 import { farFrom, type Piece } from './heads';
 import { blurred, type Ctx, canvasOf, labAt, pixelsOf } from './paint-over';
 
@@ -58,10 +60,15 @@ function lie(ctx: Ctx, { x, y, turn, wide, tall }: Laid, [jx, jy]: [number, numb
   ctx.scale(wide * density, tall * density);
 }
 
-/** Every part of one position by itself: how it looks, and what is known of it. */
+/** What a part shows, and from where. Only what is the same in this can be compared. */
+const partOf = ({ id, shows }: Laid, { side }: Shot): string =>
+  [id, shows === 'plain' ? '' : shows, side ?? ''].filter(Boolean).join(' ');
+
+/** Every part of one position by itself, of those that are `wanted`: how it looks, and what is known of it. */
 function apart(
   puppet: DrawnPuppet,
   { shot, piece }: Position,
+  wanted: (part: string) => boolean,
 ): { part: string; picture: HTMLCanvasElement; seen: Seen }[] {
   const { seen, pose } = poseOf(puppet, shot) as {
     seen: DrawnPuppet;
@@ -92,7 +99,7 @@ function apart(
   const face = headParts(seen);
   return laid.flatMap((one, n) => {
     const drawing = drawingOf(one);
-    if (!drawing || (face.has(one.id) && one.id !== HEAD)) return [];
+    if (!drawing || (face.has(one.id) && one.id !== HEAD) || !wanted(partOf(one, shot))) return [];
     const mine = (other: Laid) => other === one || (one.id === HEAD && face.has(other.id));
     // In front of it is what is drawn later. What is behind it can still be painted over its edge.
     const front = farFrom(outline((other) => !mine(other) && laid.indexOf(other) > n));
@@ -129,7 +136,7 @@ function apart(
     const pixels = pixelsOf(blurred(picture, 1));
     return [
       {
-        part: [one.id, one.shows === 'plain' ? '' : one.shows, shot.side ?? ''].filter(Boolean).join(' '),
+        part: partOf(one, shot),
         picture,
         seen: Array.from({ length: wide * high }, (_, i) => {
           if ((sure[i * 4 + 3] as number) < 200) return undefined;
@@ -211,7 +218,19 @@ const oneEach = (all: Changed[]): Changed[] =>
 
 /** Every part of every position upright, and what is different in one of them from most of the others. */
 export function comparedParts(puppet: DrawnPuppet, positions: Position[]): Map<string, Upright[]> {
-  const all = positions.map((one) => ({ name: one.name, parts: apart(puppet, one) }));
+  // A figure out of a doll has every part drawn anew in every position, so there is nothing to lay on each other.
+  const shows = new Map<string, Set<string>>();
+  for (const { shot } of positions) {
+    const { seen, pose } = poseOf(puppet, shot);
+    for (const one of layOut(seen, pose)) {
+      const part = partOf(one, shot);
+      shows.set(part, (shows.get(part) ?? new Set()).add(keyOf(shot)));
+    }
+  }
+  const all = positions.map((one) => ({
+    name: one.name,
+    parts: apart(puppet, one, (part) => (shows.get(part)?.size ?? 0) > 1),
+  }));
   const names = [...new Set(all.flatMap(({ parts }) => parts.map(({ part }) => part)))];
   return new Map(
     names.flatMap((part): [string, Upright[]][] => {
@@ -300,4 +319,29 @@ export function sideBySide(rows: Map<string, Upright[]>): HTMLCanvasElement {
       });
     },
   );
+}
+
+/** Every painted position with its drawing under it. An arm, a leg or a pocket that has gone is seen at once. */
+export function besideDrawing(puppet: DrawnPuppet, positions: Position[]): HTMLCanvasElement {
+  const by = HIGH / puppet.tall;
+  const [wide, high] = [puppet.tall * 0.95 * by, puppet.tall * 1.12 * by];
+  const inRow = 8;
+  const rows = Math.ceil(positions.length / inRow);
+  return canvasOf(wide * Math.min(positions.length, inRow), rows * (2 * high + 24), (ctx) => {
+    ctx.fillStyle = '#b9b2a4';
+    ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+    positions.forEach(({ name, shot, piece: { source, joint, density } }, i) => {
+      const [middle, top] = [((i % inRow) + 0.5) * wide, Math.floor(i / inRow) * (2 * high + 24)];
+      ctx.fillStyle = '#2a2622';
+      ctx.font = '13px sans-serif';
+      ctx.fillText(name, middle - wide / 2 + 6, top + 15);
+      ctx.save();
+      ctx.translate(middle, top + 24 + high * 0.96);
+      ctx.scale(by / density, by / density);
+      ctx.drawImage(source, -joint[0], -joint[1]);
+      ctx.restore();
+      const { seen, pose } = poseOf(puppet, shot);
+      stamp(ctx, seen as DrawnPuppet, pose, middle, top + 24 + high * 1.96, by);
+    });
+  });
 }

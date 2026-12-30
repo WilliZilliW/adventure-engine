@@ -21,5 +21,5 @@ export const plan: ArtPlan = {
   cut: 'tests/room/art/cut.json',
   style: 'a painting',
   figures: { ben: dressed(bothWays(person({ heads: 5 })), pocketed, 2) },
-  films: { ben: { words: 'Ben.', moves: { points: 1 }, mouths: ['a'] } },
+  films: { ben: { words: 'Ben.', moves: { points: 1 }, sides: { front: 2 }, mouths: ['a'] } },
 };

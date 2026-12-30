@@ -1,6 +1,6 @@
 import { apartFrom, toLab } from '../../core/colour';
 import { facesOf, headIn, headOf, poseOf, type Shot, shotsOf } from '../../core/film';
-import { type ArtPlan, CLOSE, type FilmPlan, type SheetPlan } from '../../view/art-plan';
+import { type ArtPlan, CLOSE, type FilmPlan, type SheetPlan, type Side } from '../../view/art-plan';
 import type { DrawnPuppet } from '../../view/figures';
 import { type DrawnFilm, drawFilm, keyOf, reachOf, SPARE } from '../../view/films';
 import { loadImage } from '../../view/painted';
@@ -75,7 +75,13 @@ export function shotsOn(raw: HTMLCanvasElement, { film, mask: small }: DrawnFilm
           canvasOf(mask.width, mask.height, (ctx) => ctx.drawImage(mask, moved[0], moved[1])),
         ]
       : [box, mask];
-    const { canvas, painted, drawn, covered } = cutOut(raw, along, there, !film.heads);
+    const { canvas, painted, drawn, covered } = cutOut(
+      raw,
+      along,
+      there,
+      // Whoever sits is not as high, but lies on as much ground as the others stand on.
+      film.heads ? 0 : one.size[1] * by * 0.09,
+    );
     // It stands where its own feet are. Heads are compared with each other instead.
     const foot: [number, number] = [one.foot[0], one.foot[1] + (film.heads ? 0 : painted[1] - drawn[1]) / by];
     const tall = (painted[1] - painted[0]) / (drawn[1] - drawn[0]);
@@ -91,6 +97,8 @@ export function shotsOn(raw: HTMLCanvasElement, { film, mask: small }: DrawnFilm
 interface Named {
   name: string;
   drawn: DrawnFilm;
+  /** The only side that is seen on it. */
+  seen?: Side;
 }
 
 /** The sheets of somebody who looks one way, and the head from which the faces are painted that look there. */
@@ -110,7 +118,7 @@ export interface Way {
  */
 export async function filmsOf(
   name: string,
-  { sheets, ...of }: FilmPlan,
+  { sheets, each, ...of }: FilmPlan,
 ): Promise<{
   look: Named;
   first: { shot: Shot; piece: Piece }[];
@@ -129,7 +137,10 @@ export async function filmsOf(
     ...(other ? [{ ...still, side: 'other' } as const] : []),
     ...(back ? [{ ...still, side: 'back' } as const] : []),
   ];
-  const look = { name: `${name}-look`, drawn: drawFilm(puppet, all, size, { paper })[0] as DrawnFilm };
+  const look = {
+    name: `${name}-look`,
+    drawn: drawFilm(puppet, all, size, { paper, most: each ? CLEAR : 2 })[0] as DrawnFilm,
+  };
   const raw = await painting(`film-${look.name}`);
   if (!raw) return { look, first: [], ways: [] };
   const painted = shotsOn(raw, look.drawn, roomIn(look.drawn)).map(({ one, piece }) => ({
@@ -138,24 +149,65 @@ export async function filmsOf(
   }));
   const ready = new Map(painted.map(({ shot, piece }) => [keyOf(shot), piece]));
   // Large enough for hands, buttons and pockets: what is only a few pixels large, a painter paints as they please.
-  const large = look.drawn.film.scale * 0.9;
-  const wayOf = (side?: 'other'): Way => {
-    const mine = shots.filter((shot) => (shot.side === 'other') === (side === 'other'));
+  const large = look.drawn.film.scale * (each ? 1 : 0.9);
+  const severalOn = (mine: Shot[]) => {
     const drawBodies = (n: number) => drawFilm(puppet, mine, size, { sheets: n, paper, painted: ready });
     let films = drawBodies(sheets ?? 1);
     if (sheets === undefined)
       for (let n = 2; n < 30 && (films[0] as DrawnFilm).film.scale < large; n++) films = drawBodies(n);
+    return films.map((drawn) => ({ drawn }));
+  };
+  const wayOf = (side?: 'other'): Way => {
+    const mine = shots.filter((shot) => (shot.side === 'other') === (side === 'other'));
+    const films = each ? besideFinished(puppet, mine, ready, each, large) : severalOn(mine);
     const faces = facesOf(puppet, of, side);
     const best = painted.find(({ shot }) => shot.side === side);
     const called = side ? `${name}-${side}` : name;
     return {
       name: called,
-      films: films.map((drawn, i) => ({ name: `${called}-${i + 1}`, drawn })),
+      films: films.map((one, i) => ({ name: `${called}-${i + 1}`, ...one })),
       faces,
       ...(faces.length > 0 && { close: closeOf(puppet, best, of.bare || !!of.made, of.made ? 1.2 : 1.5) }),
     };
   };
   return { look, first: painted, ways: [wayOf(), ...(other ? [wayOf('other')] : [])] };
+}
+
+/** Pixels for a unit, if there is room: with a few on a sheet they may be as high as the sheet. */
+const CLEAR = 3;
+
+/**
+ * How somebody stands, painted once more beside the finished one. The first painting decides who somebody is. But a painter
+ * who has seen nothing else yet cuts the clothes in another way than over the later drawings, and the collar would jump with
+ * every first step. So the standing is painted like the steps, and takes the place of the first one in the game.
+ */
+export const AGAIN = 'rest-again';
+
+/**
+ * A few positions on a sheet, all of them seen from one side, with the finished figure as it is seen from there on the left.
+ * All sheets have the same size of the figure, or it would grow and shrink while it walks.
+ */
+function besideFinished(
+  puppet: DrawnPuppet,
+  shots: Shot[],
+  ready: Map<string, Piece>,
+  each: number,
+  most: number,
+): Omit<Named, 'name'>[] {
+  const groups = [undefined, 'other', 'front', 'back'] as const;
+  const sheets = groups.flatMap((side) => {
+    const mine = shots.filter((shot) => shot.side === side);
+    const first = mine.find((shot) => ready.has(keyOf(shot)));
+    const rest = [...mine.filter((shot) => shot !== first), ...(first ? [{ ...first, name: AGAIN }] : [])];
+    return Array.from({ length: Math.ceil(rest.length / each) }, (_, i) => ({
+      seen: side ?? ('side' as const),
+      shots: [...(first ? [first] : []), ...rest.slice(i * each, (i + 1) * each)],
+    }));
+  });
+  const draw = (one: Shot[], scale: number) =>
+    drawFilm(puppet, one, { w: W, h: H }, { paper, painted: ready, most: scale })[0] as DrawnFilm;
+  const scale = Math.min(most, ...sheets.map(({ shots: one }) => draw(one, most).film.scale));
+  return sheets.map(({ seen, shots: one }) => ({ seen, drawn: draw(one, scale) }));
 }
 
 /** The head out of the first painting with its shoulders, large. Every face of somebody is painted from this picture. */

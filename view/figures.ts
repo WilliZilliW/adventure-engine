@@ -157,6 +157,8 @@ class Figure {
   private looks: Faces;
   /** The side it is seen from when there is no drawing from the front or from behind. */
   private side: 'left' | 'right';
+  /** It looks to us, or away, only because it has walked there. */
+  private byWalk = false;
   private turning = 0;
   /** How far it has walked, so that the feet go on evenly when the goal changes. */
   private trod = 0;
@@ -204,6 +206,7 @@ class Figure {
   }
 
   set faces(way: Faces) {
+    this.byWalk = false;
     if (way === this.looks) return;
     const sideways = way === 'left' || way === 'right';
     const across = sideways && (this.looks === 'left' || this.looks === 'right');
@@ -319,6 +322,10 @@ class Figure {
   }
 
   speak(ms: number, level?: () => number): void {
+    // Somebody who came towards us, and whose mouth is only drawn from the side, would speak without moving it.
+    const { front } = this.puppet.sides ?? {};
+    if (ms > 0 && this.looks === 'front' && this.byWalk && !this.walk && this.puppet.talk && !front?.talk)
+      this.faces = this.side;
     this.speaking = ms;
     this.level = level;
   }
@@ -442,6 +449,7 @@ class Figure {
       if (steep && !glide && dy > 1 && walks(front)) this.faces = 'front';
       else if (steep && !glide && dy < -1 && walks(back)) this.faces = 'back';
       else if (Math.abs(dx) > 1) this.faces = dx < 0 ? 'left' : 'right';
+      this.byWalk = true;
     }
     if (part >= 1) this.endWalk(true);
   }

@@ -494,7 +494,7 @@ class Player<F extends Flags> implements Running<F> {
   /** When the last show ended and answers could be given. */
   private ended = 0;
   /** The last click or key of the player during a show, also one that did nothing. A key has no place. */
-  private pressed: { time: number; at?: Point } = { time: 0 };
+  private pressed: { time: number; at?: Point } = { time: Number.NEGATIVE_INFINITY };
   private told = 0;
   /** The moment before which the last line stays. */
   private stays = 0;

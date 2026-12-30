@@ -134,6 +134,7 @@ Everything in the first two groups is built. What is still missing has a ✗ or 
 | Other clothes | V, P | ✓ another puppet | |
 | People step aside or stand in the way | C, P, A | ✓ `yields` and `solid` | |
 | Ready bodies with ready moves | V, C: borrowed from other tools | ✓ `person`, `beast`, `bird`, and `riding` for somebody on a horse | |
+| A body in three dimensions, whose pictures are painted over | None of them has it. Made here because positions out of flat parts did not hold together when they were painted ([art.md](art.md)) | ✓ `dollFigure`: a child that stands, walks and sits, in a smock | Grown-ups, other clothes and hair, with the first figure that needs them |
 
 ## Places
 

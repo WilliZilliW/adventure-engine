@@ -11,8 +11,11 @@ import { blurred, canvasOf, labAt, pixelsOf } from './paint-over';
  * So what was drawn in one colour gets the same one as in the first painting. Light, folds and brushwork stay as they are.
  */
 
-/** What was drawn in one colour, and how it was painted. */
-export type Stuffs = Map<string, Lab>;
+/**
+ * What was drawn in one colour, and how it was painted. `sure` is how much of it has that colour, and `has` how much of it
+ * has some other one, 0 to 1.
+ */
+export type Stuffs = Map<string, { colour: Lab; sure: number; has: (other: Lab) => number }>;
 
 /** Drawn colours that are nearer to each other than this are the same stuff, 0 to 255. */
 const STEP = 20;
@@ -22,22 +25,30 @@ const EDGE = 0.006;
 const LEAST = 0.0015;
 /** How far a colour may be from that of the stuff, to be a part of it. A button on a coat is not. */
 const KIN = 16;
+/** What is nearer than this to the middle colour of the stuff surely is that stuff. Light on a fold stays within it. */
+const SAME = 10;
 /** More than this is seen, even if it is evened. */
 const FAR = 25;
 /** More than this is not another colour of the same thing, but another thing: a collar where the neck was drawn. */
 const OTHER = 42;
+/** Of what is less even than this, something else hides so much that it tells no colour. */
+const SURE = 0.7;
+/** Of what is less even than this, something else hides the most. It is left as it was painted. */
+const HIDDEN = 0.4;
 /** A light or a shadow on somebody who has turned round stays to this part. The colour itself goes all the way. */
 const LIGHT = 0.6;
+
+/** What a drawn point is made of. Nothing where nothing is, or only the edge of something. */
+export const stuffAt = (drawn: Uint8ClampedArray, i: number): string =>
+  (drawn[i * 4 + 3] as number) > 200
+    ? [0, 1, 2].map((n) => Math.round((drawn[i * 4 + n] as number) / STEP)).join()
+    : '';
 
 function drawnAt(puppet: DrawnPuppet, shot: Shot, { source, joint, density }: Piece) {
   const { width: w, height: h } = source;
   const { seen, pose } = poseOf(puppet, shot);
   const pixels = pixelsOf(canvasOf(w, h, (ctx) => stamp(ctx, seen as DrawnPuppet, pose, ...joint, density)));
-  const keys = Array.from({ length: w * h }, (_, i) =>
-    (pixels[i * 4 + 3] as number) > 200
-      ? [0, 1, 2].map((n) => Math.round((pixels[i * 4 + n] as number) / STEP)).join()
-      : '',
-  );
+  const keys = Array.from({ length: w * h }, (_, i) => stuffAt(pixels, i));
   const far = Math.max(Math.round(EDGE * puppet.tall * density), 1);
   /** Only what is of one colour all round. That leaves out the lines too. */
   const sure = keys.map((key, i) => {
@@ -62,6 +73,9 @@ function paintedAs(pixels: Uint8ClampedArray, sure: string[]): Stuffs {
     else places.set(key, [i]);
   });
   const all = sure.filter(Boolean).length;
+  // Of a book that is half behind a sleeve the middle is a book or a sleeve, and not the mixture of both.
+  const middleOf = (of: Lab[]): Lab =>
+    [0, 1, 2].map((n) => of.map((one) => one[n] as number).sort((a, b) => a - b)[of.length >> 1]) as Lab;
   const meanOf = (of: Lab[]): Lab =>
     [0, 1, 2].map(
       (n) => of.reduce((sum, one) => sum + (one[n] as number), 0) / Math.max(of.length, 1),
@@ -71,10 +85,13 @@ function paintedAs(pixels: Uint8ClampedArray, sure: string[]): Stuffs {
       .filter(([, mine]) => mine.length > Math.max(all * LEAST, 12))
       .map(([key, mine]) => {
         const colours = mine.map((i) => labAt(pixels, i * 4));
-        const rough = meanOf(colours);
+        const rough = middleOf(colours);
         // A hand that was painted before the coat does not count for the coat.
         const kin = colours.filter((one) => unlike(one, rough) < KIN * 1.5);
-        return [key, kin.length > 0 ? meanOf(kin) : rough];
+        const within = (goal: Lab, far: number) =>
+          colours.filter((one) => unlike(one, goal) < far).length / colours.length;
+        const colour = kin.length > 0 ? meanOf(kin) : rough;
+        return [key, { colour, sure: within(rough, SAME), has: (other: Lab) => within(other, SAME / 2) }];
       }),
   );
 }
@@ -82,6 +99,20 @@ function paintedAs(pixels: Uint8ClampedArray, sure: string[]): Stuffs {
 /** How the stuffs of somebody are painted in one position. */
 export const stuffsOf = (puppet: DrawnPuppet, shot: Shot, piece: Piece): Stuffs =>
   paintedAs(pixelsOf(piece.source), drawnAt(puppet, shot, piece).sure);
+
+/**
+ * The colours of somebody who has been seen from several sides. Each one is taken from the first side that shows it well: a
+ * hand hides most of a pocket from the one side, and from the other one sees all of it.
+ */
+export function surest(sides: Stuffs[]): Stuffs {
+  const best: Stuffs = new Map();
+  for (const side of sides)
+    for (const [key, one] of side) {
+      const before = best.get(key)?.sure ?? 0;
+      if (before < SURE && one.sure > before) best.set(key, one);
+    }
+  return best;
+}
 
 /** The same position with the colours of the first painting. `apart` tells what was further from them than one overlooks. */
 export function evened(
@@ -102,9 +133,11 @@ export function evened(
           .padStart(2, '0'),
       )
       .join('')}`;
-  const mine = [...paintedAs(pixels, sure)].flatMap(([key, is]) => {
-    const wanted = goal.get(key);
-    if (!wanted) return [];
+  const mine = [...paintedAs(pixels, sure)].flatMap(([key, { colour: is, sure: known, has }]) => {
+    const wanted = goal.get(key)?.colour;
+    if (!wanted || known < HIDDEN) return [];
+    // A part of it is right already, and the rest is far from that: a sleeve before a book.
+    if (unlike(is, wanted) > SAME * 1.4 && has(wanted) > 0.2) return [];
     const by = is.map((one, n) => (wanted[n] as number) - one) as Lab;
     const far = Math.hypot(...by);
     if (far > FAR) apart.push({ drawn: hex(key), by: Math.round(far), evened: far <= OTHER });

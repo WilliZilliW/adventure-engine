@@ -48,6 +48,10 @@ for (const [signal, number] of [
     for (const chrome of open) chrome.kill();
     process.exit(128 + number);
   });
+// Also when an error ends it that nobody has caught: many browsers without an owner make a computer stand still.
+process.once('exit', () => {
+  for (const chrome of open) chrome.kill('SIGKILL');
+});
 
 export async function openGame(url, { width = 1920, height = 1080, stored = {}, touch = false, init } = {}) {
   const profile = mkdtempSync(join(tmpdir(), 'adventure-'));
@@ -413,7 +417,9 @@ export async function openGame(url, { width = 1920, height = 1080, stored = {}, 
   };
 
   if (init) await send('Page.addScriptToEvaluateOnNewDocument', { source: init });
-  await send('Page.navigate', { url });
+  const { errorText } = await send('Page.navigate', { url });
+  if (errorText)
+    throw new Error(`Nothing can be opened at ${url}: ${errorText}. Is the server of the game running?`);
   await sleep(300);
   if (Object.keys(stored).length > 0) {
     for (const [key, value] of Object.entries(stored))

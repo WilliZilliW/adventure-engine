@@ -2,6 +2,40 @@
 
 What each version means for a game that uses the engine. Newest first.
 
+## v0.8.0 (30 December 2026)
+
+No game has to change anything. A game whose figures are still to be painted makes its list of pictures again with `art.mjs sources`, because the words for the painter are others.
+
+What the first figure has shown that was painted in 26 positions, to both sides. The guide for it is `docs/art.md`.
+
+- New: a doll with a body for the drawings of a painted figure. `core/doll.ts`, `core/doll-wear.ts` and `core/doll-look.ts` are its bones, its clothes and the way it is looked at, and `dollFigure` in `view/doll.ts` makes a figure for the plan out of it: standing, eight steps of a walk, sitting on the ground, and what the game adds, from all four sides, with every feeling, three mouths and shut eyes. Only a child in a smock with breeches and boots so far.
+- New: `each` of a film puts so many positions on a sheet, all seen from the same side, beside the finished figure as it is seen from there. The painter is told to paint over the drawings, and is told of no walk.
+- New: with `each` the standing is painted once more beside the finished figure, like the steps, and takes the place of the first painting in the game. A collar that was painted in two ways jumped with every first step.
+- New: a position can come from a painting of its own of the same sheet, `paintings/film-hero-3~walk-4.webp`. So nobody has to paint a sheet again on which one leg is wrong.
+- New: whoever has faces has the same head in every position from the front and from behind too. From the side it was so before.
+- Mended: a painted head that is larger than the drawn one, or stands a little beside it, is no longer cut off straight at its forehead. Its place on the sheet is as large as the painting is. Cut the paintings again for it.
+- Mended: the shadow under somebody who sits is taken away as it is under somebody who stands, also where it was painted so densely that no paper is seen between its lines. Cut the paintings again for it.
+- Mended: a head takes nothing of its first collar along to the other bodies. It goes on under the clothes only downwards and with the colour of the neck, and a light on a white collar is no longer taken for skin. Cut the paintings again for it.
+- Mended: the shade inside a pale collar is told from skin by its hue, and under the collar the neck does not go on in the colour of the chin. Paper between hair and a white collar, and in the small loop of a lock, is taken away. Cut the paintings again for it.
+- Mended: each colour of a painted figure is taken from the side that shows it best. A green book that a sleeve half hides from the right was made dull in every step. Cut the paintings again for it.
+- Mended: a game that began within a second of its page being opened did not answer the first key of a player who plays with the keyboard, because it was taken for the end of a hurry.
+- Mended: a painted figure has no thread of light round it on a dark ground. Its rim is a mixture of its own colour and that of the paper, and only its own is taken along now. Cut the paintings again for it, and for the four that follow.
+- Mended: one sees through the loop of a bow, a narrow slit between two trouser legs and the one between an arm and a coat. A light on the cloth and the pale edge of a leg stay.
+- Mended: paper goes where thinner legs were painted than drawn, also when it is shut in on all sides, and so do a wash of thin colour under the feet and the last bright points in a bow. The white pages of a book and a light on a boot stay. Cut the paintings again for it.
+- Mended: a white collar behind a thin outline is no longer taken for paper.
+- Mended: a dense shadow of a pencil goes, also where it is not quite the colour of the paper, and a grey shoe that is painted wider than it was drawn stays.
+- Mended: from behind the nape belongs to the head and not to the coat, and under the collar it goes on in the colour of skin and not of hair. A head that is put on another body sits in the middle of the collar there, to the side as well as in height.
+- Mended: from behind, the bright half of a nape that is as white as the collar goes with the head, if a line of the pen parts it from the clothes, also a pale one, and no thin thread stays beside the neck. Where half of it stayed on the coat the head sat too high and hopped with every second step.
+- Mended: whoever came towards us, and whose mouth is only drawn from the side, turns to the side before speaking. Until now they spoke with a mouth that did not move. Whom the game has turned to us stays so.
+- New: `art.mjs cut` tells when the painter has turned the head of a face that speaks or shuts its eyes. Its nose would be seen twice on the calm one, so another version has to be taken.
+- New: `art.mjs cut` writes `look/beside-hero.png`, every painting with its drawing under it.
+- Changed: what is told of the face is not told for a sheet that is seen from behind, and the words for the first sheet are shorter.
+- New: `FEELS` in `core/person.ts`, the feelings of the ready people as a table.
+- Mended: a check or a play-through that ends with an error nobody has caught closes its browsers. Until now they went on without an owner and could make a computer stand still.
+- New in the guide for painted figures: a table of what the game uses of each painting, because only that is judged, and that a mark which a hand, the lap or a fold hides naturally need not be seen.
+- Changed: a check or a play-through that finds no game at its address says so at once. Until now it told of a forbidden `localStorage`.
+- Changed: `checks.mjs` opens as many browsers at once as the computer has processors, and no longer all of them.
+
 ## v0.7.0 (29 December 2026)
 
 No game has to change anything. Nobody has another side before the game gives them one.

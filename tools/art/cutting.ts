@@ -2,11 +2,12 @@ import { apartFrom, type Lab } from '../../core/colour';
 import { headIn, headOf, poseOf, type Shot } from '../../core/film';
 import { eachSide } from '../../core/puppet';
 import type { DrawnPuppet } from '../../view/figures';
-import { drawFilm, fromFilm, keyOf } from '../../view/films';
+import { type DrawnFilm, drawFilm, type Film, fromFilm, keyOf, type Reach } from '../../view/films';
 import type { Cut } from '../../view/painted';
 import { stamp } from '../../view/plain';
 import { type Sheet, withSheets } from '../../view/sheets';
 import {
+  AGAIN,
   type Bounds,
   faceName,
   filmsOf,
@@ -24,9 +25,9 @@ import {
   W,
   type Way,
 } from './drawn';
-import { evened, type Stuffs, stuffsOf } from './even';
-import { oneHead } from './faces';
-import { fitted, inTwo, type Piece } from './heads';
+import { evened, type Stuffs, stuffsOf, surest } from './even';
+import { oneHead, upright } from './faces';
+import { fitted, inTwo, type Piece, seated } from './heads';
 import { contact, everyFace, fourWays } from './looks';
 import {
   type Box,
@@ -43,7 +44,7 @@ import {
   recoloured,
   sameLight,
 } from './paint-over';
-import { comparedParts, type Position, sideBySide } from './same';
+import { besideDrawing, comparedParts, type Position, sideBySide } from './same';
 
 /** What comes out: files by their names, where everything lies, and what somebody should look at. */
 export interface Out {
@@ -133,7 +134,12 @@ type Sheets = NonNullable<Cut['films']>[string];
  * little different. So all of them are the calm one, and only what makes the face is taken from the others: the brows, the
  * eyes and the mouth, with the skin round them.
  */
-async function facesIn(puppet: DrawnPuppet, { name: way, faces, close }: Way, notes: string[]) {
+async function facesIn(
+  puppet: DrawnPuppet,
+  { name: way, faces, close }: Way,
+  stuffs: Stuffs,
+  notes: string[],
+) {
   if (!close) return undefined;
   const found: { face: Shot; piece: Piece }[] = [];
   for (const face of faces) {
@@ -163,35 +169,95 @@ async function facesIn(puppet: DrawnPuppet, { name: way, faces, close }: Way, no
     if (fit) piece.joint = joint.map((at, n) => at - (fit.by[n] as number) * density) as [number, number];
     found.push({ face, piece });
   }
-  const { heads, same } = oneHead(puppet, close.shot, found);
+  const { heads, same, turned } = oneHead(puppet, close.shot, found, stuffs);
+  for (const face of turned)
+    notes.push(
+      `film-${faceName(way, face)}: the head is turned another way than the calm one, and its nose is seen twice. Take another version`,
+    );
   for (const [one, other] of same) notes.push(`${way}: the faces ${one} and ${other} look the same`);
   const layOutOn = (n: number) =>
     drawFilm(
       headOf(poseOf(puppet, close.shot).seen) as DrawnPuppet,
       found.map(({ face }) => face),
       { w: W, h: H },
-      { sheets: n },
+      { sheets: n, reach: ({ name }) => reachIn(heads.get(name)) },
     );
   let laid = layOutOn(1);
   for (let n = 2; n < 9 && (laid[0]?.film.scale ?? 0) < 1.9; n++) laid = layOutOn(n);
-  const sheets = laid.map(({ film }) =>
-    canvasOf(W, H, (ctx) => {
-      for (const { shot, at, foot } of film.shots) {
-        const { source, joint, density } = heads.get(shot.name) as Piece;
-        ctx.save();
-        ctx.translate(at[0] + foot[0], at[1] + foot[1]);
-        ctx.scale(film.scale / density, film.scale / density);
-        ctx.drawImage(source, -joint[0], -joint[1]);
-        ctx.restore();
-      }
-    }),
-  );
+  const sheets = laid.map(({ film }) => withHeads(film, ({ name }) => heads.get(name) as Piece));
   const mine: Sheets = laid.map(({ film }, i) => ({
     name: `film-${way}-face-${i + 1}`,
     film: { ...film, heads: true },
   }));
   return { mine, sheets, rest: heads.get('rest') as Piece };
 }
+
+/**
+ * The heads that are seen from the front and from behind, out of the first painting. Nobody speaks there, and yet the hair
+ * would be another one in every step, because every position is painted by itself.
+ */
+function calmHeads(puppet: DrawnPuppet, first: { shot: Shot; piece: Piece }[], stuffs: Stuffs) {
+  const found = first.flatMap(({ shot, piece }) => {
+    const seen = shot.side === 'front' || shot.side === 'back' ? puppet.sides?.[shot.side] : undefined;
+    const two = seen && inTwo(puppet, shot, piece, stuffs);
+    return seen && two ? [{ shot, seen, head: upright(two.head, two.turn) }] : [];
+  });
+  if (found.length === 0) return undefined;
+  const heads: DrawnPuppet = {
+    ...headOf(puppet),
+    sides: Object.fromEntries(found.map(({ shot, seen }) => [shot.side, headOf(seen)])),
+  };
+  const shots = found.map(({ shot }) => shot);
+  const most = Math.max(...found.map(({ head }) => head.density));
+  const of = (side: Shot['side']) => found.find(({ shot }) => shot.side === side)?.head;
+  const reach = ({ side }: Shot) => reachIn(of(side));
+  const { film } = drawFilm(heads, shots, { w: W, h: H }, { most, reach })[0] as DrawnFilm;
+  return {
+    film: { ...film, heads: true as const },
+    sheet: withHeads(film, ({ side }) => of(side) as Piece),
+    of,
+  };
+}
+
+/**
+ * On one painting of a sheet the legs are right in the first position, and on another one in the second. So each position
+ * can come from a painting of its own, of the same sheet: `film-ann-3~walk-4.webp`, `film-ann-3~walk-4-back.webp`.
+ */
+async function chosenOf(name: string, drawn: DrawnFilm, all: ReturnType<typeof shotsOn>) {
+  return Promise.all(
+    all.map(async (mine, i) => {
+      const { name: position, side } = mine.one.shot;
+      const own = await painting(`film-${name}~${position}${side && side !== 'other' ? `-${side}` : ''}`);
+      return (own && shotsOn(own, drawn)[i]) ?? mine;
+    }),
+  );
+}
+
+/** How far a painted head reaches from its neck. Its hair is seldom exactly where the drawing has it. */
+function reachIn(head?: Piece): Reach | undefined {
+  const found = head && boundsOf(head.source);
+  if (!found) return undefined;
+  const [[x, y, w, h], { joint, density }] = [found, head];
+  return [
+    (x - joint[0]) / density,
+    (y - joint[1]) / density,
+    (x + w - joint[0]) / density,
+    (y + h - joint[1]) / density,
+  ];
+}
+
+/** Painted heads in the places of the drawn ones. */
+const withHeads = (film: Film, headFor: (shot: Shot) => Piece): HTMLCanvasElement =>
+  canvasOf(W, H, (ctx) => {
+    for (const { shot, at, foot } of film.shots) {
+      const { source, joint, density } = headFor(shot);
+      ctx.save();
+      ctx.translate(at[0] + foot[0], at[1] + foot[1]);
+      ctx.scale(film.scale / density, film.scale / density);
+      ctx.drawImage(source, -joint[0], -joint[1]);
+      ctx.restore();
+    }
+  });
 
 /** Figures that are painted whole in every position. */
 export async function cutFilms({ made, cut, notes }: Out, wanted: Wanted): Promise<void> {
@@ -207,15 +273,30 @@ export async function cutFilms({ made, cut, notes }: Out, wanted: Wanted): Promi
       shot,
       piece,
     }));
-    // What is only seen from the front or from behind has its colour from there.
-    const stuffs: Stuffs = new Map(
-      [...all.first].reverse().flatMap(({ shot, piece }) => [...stuffsOf(puppet, shot, piece)]),
-    );
+    // What is seen better from the front or from behind has its colour from there.
+    const stuffs = surest(all.first.map(({ shot, piece }) => stuffsOf(puppet, shot, piece)));
     const done = new Set<string>();
     if (ways.length === 0) notes.push(`film-${look.name} is not painted yet`);
     const heads: [Sheets[number], HTMLCanvasElement][] = [];
+    // Whoever has faces has the same head in every position, from whatever side.
+    const calm = ways.some(({ close }) => close)
+      ? calmHeads(
+          puppet,
+          all.first.filter(({ shot }) =>
+            ways.some(({ films }) =>
+              films.some(({ drawn }) => drawn.film.shots.some((one) => one.shot.side === shot.side)),
+            ),
+          ),
+          stuffs,
+        )
+      : undefined;
     for (const way of ways) {
-      const faces = await facesIn(puppet, way, notes);
+      const faces = await facesIn(puppet, way, stuffs, notes);
+      // Who has been painted standing once more, beside the steps, stands like that in the game.
+      const anew = new Set<Shot['side']>();
+      for (const { name, drawn } of way.films)
+        for (const { shot } of drawn.film.shots)
+          if (shot.name === AGAIN && (await painting(`film-${name}`))) anew.add(shot.side);
       // How large the painted heads are beside the painted bodies.
       let size: number | undefined;
       for (const { name, drawn } of way.films) {
@@ -227,9 +308,14 @@ export async function cutFilms({ made, cut, notes }: Out, wanted: Wanted): Promi
         const finished = canvasOf(raw.width, raw.height);
         const onto = finished.getContext('2d') as Ctx;
         // The finished one stands on every sheet beside the others, and is needed once.
-        const fresh = shotsOn(raw, drawn).filter(({ one }) => !done.has(keyOf(one.shot)));
-        const shots = fresh.map(({ one, box, piece: found, tall, covered }) => {
+        const fresh = (await chosenOf(name, drawn, shotsOn(raw, drawn))).filter(
+          ({ one }) => !done.has(keyOf(one.shot)),
+        );
+        const shots = fresh.flatMap(({ one, box, piece: found, tall, covered }) => {
           done.add(keyOf(one.shot));
+          // The first painting of it tells how large the heads are, and is not in the game.
+          const isIn = !(one.shot.name === 'rest' && anew.has(one.shot.side));
+          const named = one.shot.name === AGAIN ? { ...one, shot: { ...one.shot, name: 'rest' } } : one;
           const { canvas, apart } = evened(puppet, one.shot, found, stuffs);
           const piece = { ...found, source: canvas };
           const where = `${name} ${[one.shot.name, one.shot.side].filter(Boolean).join(' ')}`;
@@ -246,17 +332,20 @@ export async function cutFilms({ made, cut, notes }: Out, wanted: Wanted): Promi
                 : `${where}: what is drawn in ${drawn} is something else in the painting, ${by} apart. Is it still there?`,
             );
           positions.push({ name: keyOf(one.shot), shot: one.shot, piece });
-          const two = faces && one.shot.side === way.faces[0]?.side && inTwo(puppet, one.shot, piece);
-          if (!two) {
-            onto.drawImage(canvas, box.x, box.y);
-            return one;
-          }
-          onto.drawImage(two.body, box.x, box.y);
-          const fit = fitted(two.head, faces.rest, two.turn, size === undefined ? SIZES : [size]);
-          size ??= fit.size;
+          const speaks = one.shot.side === way.faces[0]?.side;
+          const goal = speaks ? faces?.rest : calm?.of(one.shot.side);
+          const two = goal && inTwo(puppet, one.shot, piece, stuffs);
+          if (isIn) onto.drawImage(two ? two.body : canvas, box.x, box.y);
+          if (!two) return isIn ? [named] : [];
+          const fit = fitted(two.head, goal, two.turn, !speaks ? [1] : size === undefined ? SIZES : [size]);
+          if (speaks) size ??= fit.size;
           if (fit.apart > 25) notes.push(`${where}: the head is not that of the faces`);
-          const at = two.at.map((units, n) => Number((units + (fit.by[n] as number)).toFixed(2)));
-          return { ...one, head: { at: at as [number, number], turn: Number(two.turn.toFixed(2)) } };
+          const seat = seated(goal, two.head, two.turn, fit, puppet.tall);
+          const at = two.at.map((units, n) =>
+            Number((units + (fit.by[n] as number) + (seat[n] as number)).toFixed(2)),
+          );
+          const head = { at: at as [number, number], turn: Number(two.turn.toFixed(2)) };
+          return isIn ? [{ ...named, head }] : [];
         });
         mine.push({ name: `film-${name}`, film: { ...drawn.film, shots } });
         sheets.push(finished);
@@ -269,6 +358,7 @@ export async function cutFilms({ made, cut, notes }: Out, wanted: Wanted): Promi
       });
     }
     if (mine.length === 0) continue;
+    if (calm) heads.push([{ name: `film-${key}-heads`, film: calm.film }, calm.sheet]);
     for (const [one, sheet] of heads) {
       mine.push(one);
       sheets.push(sheet);
@@ -284,7 +374,8 @@ export async function cutFilms({ made, cut, notes }: Out, wanted: Wanted): Promi
     );
     made[`look/film-${key}.png`] = png(contact(figure));
     const parts = comparedParts(puppet, positions);
-    made[`look/same-${key}.png`] = png(sideBySide(parts));
+    if (parts.size > 0) made[`look/same-${key}.png`] = png(sideBySide(parts));
+    made[`look/beside-${key}.png`] = png(besideDrawing(puppet, positions));
     for (const { part, name, changed } of [...parts.values()].flat())
       for (const { how } of changed)
         notes.push(

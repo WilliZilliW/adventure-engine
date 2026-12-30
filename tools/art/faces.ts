@@ -2,6 +2,7 @@ import { apartFrom, fromLab, type Lab } from '../../core/colour';
 import { headIn, poseOf, type Shot } from '../../core/film';
 import type { DrawnPuppet } from '../../view/figures';
 import { stamp } from '../../view/plain';
+import type { Stuffs } from './even';
 import { farFrom, inTwo, type Piece } from './heads';
 import { blurred, canvasOf, labAt, pixelsOf } from './paint-over';
 
@@ -17,19 +18,27 @@ type Weight = (i: number) => number;
 /** From this distance on, two colours of a face are not the same any more. */
 const OTHER = 7;
 
+/** Two paintings of a face are this far apart where one of them has a nose, or a line, that the other has somewhere else. */
+const ELSEWHERE = 20;
+
+/** If so much of the head is somewhere else, the head has turned. */
+const TURNED = 0.018;
+
 /** So much of the head has to look different at least, or nobody sees that it is another face. */
 const LITTLE = 0.004;
 
 /**
  * Puts the faces of somebody together. `heads` are the heads alone, upright and with the neck at their joint, by the name of
  * the face. They differ in what the drawing changes in a face, and in nothing else. `same` are those that nobody can tell
- * from each other.
+ * from each other. `turned` are those where the painter has turned the head: only the mouth or the eyes are taken from them,
+ * and the nose or the cheek would be seen twice.
  */
 export function oneHead(
   puppet: DrawnPuppet,
   shot: Shot,
   found: Found[],
-): { heads: Map<string, Piece>; same: [string, string][] } {
+  stuffs?: Stuffs,
+): { heads: Map<string, Piece>; same: [string, string][]; turned: Shot[] } {
   const [calm] = found as [Found];
   const { source, joint, density } = calm.piece;
   const { width: w, height: h } = source;
@@ -103,6 +112,7 @@ export function oneHead(
   };
 
   const done = new Map<string, HTMLCanvasElement>([[calm.face.name, source]]);
+  const turned: Shot[] = [];
   for (const { face, piece } of found.slice(1)) {
     const over = pixelsOf(
       canvasOf(w, h, (ctx) =>
@@ -116,6 +126,15 @@ export function oneHead(
         : face.shut
           ? near(eyes, mouth)
           : near(mouth, eyes);
+    const [before, after] = [pixelsOf(base), over].map((pixels) => softly(pixels, w, h)) as [
+      Uint8ClampedArray,
+      Uint8ClampedArray,
+    ];
+    let elsewhere = 0;
+    for (let i = 0; i < w * h; i++)
+      if (inFace(i) && !where(i) && apartFrom(labAt(before, i * 4), labAt(after, i * 4)) > ELSEWHERE)
+        elsewhere++;
+    if (elsewhere > TURNED * high * high) turned.push(face);
     done.set(face.name, patched(base, over, where, high));
   }
 
@@ -131,18 +150,19 @@ export function oneHead(
 
   const heads = new Map(
     [...done].flatMap(([name, canvas]) => {
-      const two = inTwo(puppet, shot, { source: canvas, joint, density });
+      const two = inTwo(puppet, shot, { source: canvas, joint, density }, stuffs);
       return two ? [[name, upright(two.head, two.turn)] as const] : [];
     }),
   );
-  return { heads, same };
+  return { heads, same, turned };
 }
 
 /** The face of the same mood that says nothing. */
 const silent = ({ mood }: Shot): string => (mood ? `rest~${mood}` : 'rest');
 
-function upright({ source, joint, density }: Piece, turn: number): Piece {
+export function upright({ source, joint, density, edge }: Piece, turn: number): Piece {
   const { width: w, height: h } = source;
+  const angle = (-turn * Math.PI) / 180;
   return {
     source: canvasOf(w, h, (ctx) => {
       ctx.translate(...joint);
@@ -151,6 +171,12 @@ function upright({ source, joint, density }: Piece, turn: number): Piece {
     }),
     joint,
     density,
+    ...(edge && {
+      edge: edge.map(([x, y]) => [
+        x * Math.cos(angle) - y * Math.sin(angle),
+        x * Math.sin(angle) + y * Math.cos(angle),
+      ]),
+    }),
   };
 }
 

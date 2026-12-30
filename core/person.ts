@@ -83,35 +83,40 @@ const HANDS = ['open', 'fist', 'point'];
 export const EYES = ['open', 'shut', 'wide', 'half'];
 export const MOUTHS = ['plain', 'smile', 'frown', 'grin', 'small', 'a', 'o', 'e'];
 
+/** The feelings that everybody has. */
+export const FEELS: Record<string, Feeling> = {
+  glad: { brows: 0.05 / 0.14, slant: -4, mouth: 'smile' },
+  merry: { brows: 0.08 / 0.14, slant: -6, mouth: 'grin', eyes: 'half', head: -3 },
+  cross: { brows: -1, slant: 14, mouth: 'frown', eyes: 'half', head: 3 },
+  sad: { brows: 0.02 / 0.14, slant: -14, mouth: 'frown', eyes: 'half', head: 8 },
+  afraid: { brows: 0.1 / 0.14, slant: -12, mouth: 'o', eyes: 'wide', head: -4 },
+  amazed: { brows: 1, mouth: 'o', eyes: 'wide', head: -3 },
+  sly: { brows: -0.5, slant: 8, mouth: 'smile', eyes: 'half', head: 4 },
+  proud: { brows: 0.5, slant: 2, mouth: 'small', eyes: 'half', head: -8 },
+};
+
 /** Feelings, for everybody with brows, eyes and a mouth. Up is negative. */
-function moodsFor(
+const moodsFor = (
   face: number,
   view: 'side' | 'front',
   own: Record<string, Feeling> = {},
-): Record<string, Pose> {
-  const mood = (y: number, turn: number, mouth: string, eyes = 'open', head = 0): Pose => ({
-    brows: { y: neat(y * face), ...(view === 'side' && { turn }) },
-    mouth: { shows: mouth },
-    ...(eyes !== 'open' && { eyes: { shows: eyes } }),
-    ...(head !== 0 && { head: { turn: head } }),
-  });
-  return {
-    glad: mood(-0.05, -4, 'smile'),
-    merry: mood(-0.08, -6, 'grin', 'half', -3),
-    cross: mood(0.06, 14, 'frown', 'half', 3),
-    sad: mood(-0.02, -14, 'frown', 'half', 8),
-    afraid: mood(-0.1, -12, 'o', 'wide', -4),
-    amazed: mood(-0.14, 0, 'o', 'wide', -3),
-    sly: mood(0.03, 8, 'smile', 'half', 4),
-    proud: mood(-0.07, 2, 'small', 'half', -8),
-    ...Object.fromEntries(
-      Object.entries(own).map(([name, { brows = 0, slant = 0, mouth = 'plain', eyes, head }]) => [
+): Record<string, Pose> =>
+  Object.fromEntries(
+    Object.entries({ ...FEELS, ...own }).map(
+      ([name, { brows = 0, slant = 0, mouth = 'plain', eyes = 'open', head = 0 }]): [string, Pose] => [
         name,
-        mood(brows * (brows > 0 ? -0.14 : -0.06), slant, mouth, eyes, head),
-      ]),
+        {
+          brows: {
+            y: neat(brows * (brows > 0 ? -0.14 : -0.06) * face),
+            ...(view === 'side' && { turn: slant }),
+          },
+          mouth: { shows: mouth },
+          ...(eyes !== 'open' && { eyes: { shows: eyes } }),
+          ...(head !== 0 && { head: { turn: head } }),
+        },
+      ],
     ),
-  };
-}
+  );
 
 /** Somebody on two legs, seen from the side, from the front and from behind. */
 export function person(shape: PersonShape = {}): Body {

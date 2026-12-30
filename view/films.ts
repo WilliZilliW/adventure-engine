@@ -30,7 +30,8 @@ export interface DrawnFilm extends Omit<DrawnSheet, 'sheet'> {
   film: Film;
 }
 
-type Box = [left: number, top: number, right: number, bottom: number];
+/** How far something reaches from its joint, in units. */
+export type Reach = [left: number, top: number, right: number, bottom: number];
 
 const canvasOf = (w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] => {
   const canvas = document.createElement('canvas');
@@ -42,7 +43,7 @@ const canvasOf = (w: number, h: number): [HTMLCanvasElement, CanvasRenderingCont
 };
 
 /** How far the figure reaches in one position, measured from the ground between its feet, in units. */
-export function reachOf(puppet: DrawnPuppet, shot: Shot): Box {
+export function reachOf(puppet: DrawnPuppet, shot: Shot): Reach {
   const { seen, pose } = poseOf(puppet, shot);
   // An animal with a tail is much longer than it is high.
   const half = Math.ceil(puppet.tall * 1.8);
@@ -95,7 +96,8 @@ function inRows(pieces: Piece[], size: SheetSize, scale: number, first?: number)
  *
  * `painted` has the positions that have been painted already, by `keyOf`. They are drawn into the sheets as they are, and
  * the first of them comes on every sheet: whoever paints the others sees who it is. `most` is how many pixels a unit gets
- * if there is room.
+ * if there is room. `reach` tells how far something reaches that is larger than its drawing, such as a painted head: it gets
+ * its room, and nothing of it is left out when it is taken from the sheet.
  */
 export function drawFilm(
   puppet: DrawnPuppet,
@@ -106,14 +108,25 @@ export function drawFilm(
     paper = '#e9e2d0',
     painted = new Map(),
     most = 2,
+    reach,
   }: {
     sheets?: number;
     paper?: string;
     painted?: Map<string, Drawing<HTMLCanvasElement>>;
     most?: number;
+    reach?: (shot: Shot) => Reach | undefined;
   } = {},
 ): DrawnFilm[] {
-  const reaches = shots.map((shot) => reachOf(puppet, shot));
+  const reaches = shots.map((shot): Reach => {
+    const [drawn, more] = [reachOf(puppet, shot), reach?.(shot)];
+    if (!more) return drawn;
+    return [
+      Math.min(drawn[0], more[0]),
+      Math.min(drawn[1], more[1]),
+      Math.max(drawn[2], more[2]),
+      Math.max(drawn[3], more[3]),
+    ];
+  });
   const [top, bottom] = [Math.min(...reaches.map((r) => r[1])), Math.max(...reaches.map((r) => r[3]))];
   const pieces = reaches.map(([left, , right]) => ({ w: right - left, h: bottom - top }));
   // Room between them for hair, hats and coats that are larger than the drawing.
@@ -133,7 +146,7 @@ export function drawFilm(
       const n = which[place] as number;
       const shot = shots[n] as Shot;
       const { w, h } = pieces[n] as { w: number; h: number };
-      const foot: [number, number] = [-(reaches[n] as Box)[0] * scale, -top * scale];
+      const foot: [number, number] = [-(reaches[n] as Reach)[0] * scale, -top * scale];
       const { seen, pose } = poseOf(puppet, shot);
       const ground: [number, number] = [at[0] + foot[0], at[1] + foot[1]];
       stamp(ctx, seen as DrawnPuppet, pose, ...ground, scale);
@@ -182,7 +195,7 @@ export function fromFilm(
   };
   const [placed, heads] = [drawings(false), drawings(true)];
   const shots = [...placed.values()].map(({ one }) => one.shot);
-  const headsFrom = (side?: 'other') =>
+  const headsFrom = (side?: Shot['side']) =>
     Object.fromEntries(
       [...heads.values()].flatMap((found) => {
         const drawing = found.one.shot.side === side && cutOut(found);
@@ -198,5 +211,6 @@ export function fromFilm(
     },
     headsFrom(),
     headsFrom('other'),
+    { front: headsFrom('front'), back: headsFrom('back') },
   );
 }

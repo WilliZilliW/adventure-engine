@@ -450,6 +450,60 @@ describe('what is asked of whoever paints', () => {
     for (const one of ask()) expect(one).not.toMatch(/details/);
   });
 
+  it('asks for the drawings of the positions to be painted over, and leaves the painter what is free', () => {
+    const ask = (film: object) =>
+      jobsOf(
+        {
+          folder: 'a',
+          out: 'o',
+          cut: 'c',
+          style: 'an ink drawing',
+          films: { ann: { words: 'Ann.', ...film } },
+        },
+        { films: { ann: ['ann-1'] } },
+      ).at(-1)?.prompt ?? '';
+    for (const film of [{}, { bare: true }, { made: 'dented tin plates with rivets' }]) {
+      expect(ask(film)).toMatch(
+        /The first one is finished and stays exactly as it is\..*Paint over every drawing.*stays exactly where it is drawn, at the same angle and of the same length\. What is hidden in a drawing stays hidden\./,
+      );
+      // Words for what is free forbid it, and words for the movement bring another one.
+      expect(ask(film)).not.toMatch(/\b(plain|smooth|only|walk\w*|step\w*)\b/);
+    }
+    expect(ask({})).toContain('Every arm, leg, hand and shoe and every pocket');
+    expect(ask({ bare: true })).not.toMatch(/pocket|collar|shoe/);
+  });
+
+  it('tells on a sheet of one side only what is seen from there', () => {
+    const pocket: Detail = { words: 'one pocket over the right hip', seen: ['side', 'front', 'other'] };
+    const film = {
+      words: 'Ann.',
+      details: [pocket, 'brown shoes'],
+      face: ['freckles', 'brown eyes'],
+      each: 2,
+    };
+    const rest = { name: 'rest', move: 'rest', at: 0 };
+    const all = [rest, ...(['front', 'other', 'back'] as const).map((side) => ({ ...rest, side }))];
+    const [look, side, back, other] = jobsOf(
+      { folder: 'a', out: 'o', cut: 'c', style: 'an ink drawing', films: { ann: film } },
+      {
+        looks: { ann: all },
+        films: { ann: ['ann-1', 'ann-2'] },
+        others: { ann: ['ann-other-1'] },
+        seen: { 'ann-1': 'side', 'ann-2': 'back', 'ann-other-1': 'other' },
+      },
+    ).map(({ prompt }) => prompt);
+    expect(look).toContain('one pocket over the right hip, on the front of the body; brown shoes.');
+    expect(side).toMatch(
+      /turned towards the right.*freckles; brown eyes; one pocket over the right hip; brown shoes\./,
+    );
+    expect(other).toMatch(/turned towards the left.*one pocket over the right hip;/);
+    // Whoever hears of a pocket sews it on the back, and whoever hears of eyes paints them there.
+    expect(back).toMatch(/Each is seen from behind\./);
+    expect(back).not.toMatch(/pocket|eyes|freckles|button/);
+    for (const one of [side, back, other])
+      expect(one).toMatch(/^The figure on the left is a finished painting/);
+  });
+
   it('tells from which side a detail is seen, and leaves it out where that side is not', () => {
     const ask = (sides: ('front' | 'back' | undefined)[], details: Detail[]) =>
       jobsOf(
