@@ -125,7 +125,7 @@ Return to Monkey Island takes 7 to 11 hours ([SVG](https://svg.com/1015157/how-l
 | An opening scene with a chase, a talk and a trial | 3 | 22 | 6400 | Nobody has measured it. 20 to 30 minutes at a guess |
 | A short story as a whole game, asked to be about twenty minutes | 3, each at several times | 29 | 12,000, of them 2,400 on the shortest way | Nobody has measured it. The text alone is 19 minutes straight to the end, and 48 with a look at everything |
 
-`npm run review` tells how long the text takes at the pace at which it goes on by itself: on the shortest way, and for somebody who also looks at everything and asks everything. Most people come between the two, and think and walk on top of it. That pace is slow on purpose, about 125 words a minute. Grown-ups read their own language at 240 to 260 ([Brysbaert 2019](https://www.gwern.net/doc/psychology/linguistics/2019-brysbaert.pdf)), and whoever clicks the text on is that much faster.
+`npm run review` tells how long the text takes at the pace at which it goes on by itself, if the player wants that: on the shortest way, and for somebody who also looks at everything and asks everything. Most people come between the two, and think and walk on top of it. That pace is slow on purpose, about 125 words a minute. Grown-ups read their own language at 240 to 260 ([Brysbaert 2019](https://www.gwern.net/doc/psychology/linguistics/2019-brysbaert.pdf)), and whoever clicks the text on is that much faster.
 
 Every place costs a picture, its people and a hundred replies. Drawing the places was what set the size of Thimbleweed Park ([its makers](https://blog.thimbleweedpark.com/maps_and_puzzles.html)). Few places that one comes back to, changed each time, are better than many (S6).
 

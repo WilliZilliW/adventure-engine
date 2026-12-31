@@ -287,6 +287,16 @@ describe('settings', () => {
     store.setItem('x.settings', JSON.stringify({ volume: 7, soft: 'yes', textSize: 3, captions: false }));
     expect(loadSettings('x', store)).toEqual({ ...DEFAULT_SETTINGS, captions: false });
   });
+
+  it('let a text wait for a click, unless the player has chosen otherwise', () => {
+    const store = memory();
+    expect(loadSettings('x', store).autoText).toBe(false);
+    // Kept with another setting, when every text still went on by itself.
+    store.setItem('x.settings', JSON.stringify({ autoText: true, volume: 0.3 }));
+    expect(loadSettings('x', store)).toMatchObject({ autoText: false, volume: 0.3 });
+    storeSettings('x', store, { ...DEFAULT_SETTINGS, autoText: true });
+    expect(loadSettings('x', store).autoText).toBe(true);
+  });
 });
 
 describe('hotspots', () => {

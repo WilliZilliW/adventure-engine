@@ -169,7 +169,7 @@ Everything in the first two groups is built. What is still missing has a ✗ or 
 | The only answer left is given by itself | A, W | ✓ `givesOnlyAnswer` | |
 | Voices, mouths that follow them, music lower while somebody speaks | All | ✓ `voices` | |
 | Somebody mutters in the background | All | ✓ `mutter` in `does` | |
-| Text goes on by itself, or by a click, and a click just after that is not taken twice | A: 15 letters a second, and half a second without clicks | ✓ | |
+| Text goes on by a click, or by itself if the player wants that, and a click just after that is not taken twice | A: 15 letters a second, and half a second without clicks | ✓ by a click, if nobody has chosen | |
 | Read again what was said | None of them | ✓ | |
 | Many answers side by side, so that they cover no faces | Not looked up | ✓ `answersBeside` | |
 | Earlier lines stay in sight while one talks | None of them | ✓ `textAt: 'column'` | |

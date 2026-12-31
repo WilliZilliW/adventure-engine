@@ -68,6 +68,7 @@ What a game changes if its style asks for it, and what it gets if it says nothin
 
 - The name of a hotspot stands beside the cursor, without a frame on the picture. One key shows them all (I2).
 - Replies come in the dark box. What happens stands at the top of the picture without a box (R6).
-- Text goes on by itself after ample time.
+- Text waits for a click, and a mark shows that it does. A player can let it go on by itself after ample time (the maker, 31 December 2026).
+- The picture stands still when the mouse moves. A look can let what is near go with it: `lean` (the maker, 31 December 2026).
 
 [docs/interface.md](docs/interface.md) lists what a good interface does, point by point with sources, and how it is here. Go through it whenever something on the screen changes.

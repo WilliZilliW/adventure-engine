@@ -38,7 +38,7 @@ What the interface of a point-and-click adventure should do, where that is said,
 
 | What | Said by | Here |
 |---|---|---|
-| The player sets the pace. Text that goes on by itself can be made to wait before the first line comes | R 5, R 12 | ✓ on the first page, and slower steps for those who read slowly |
+| The player sets the pace. Text that goes on by itself can be made to wait before the first line comes | R 5, R 12 | ✓ it waits for a click if nobody has chosen. Whoever lets it go on by itself has slower steps as well |
 | Time enough: 1.5 s and 65 ms for a letter is slower than the subtitles of films, but too fast for a slow reader of a foreign language, who needs about twice as long | R 13 | ✓ the player can have half as long again, or two and a half times as long |
 | A hurried click does not take the next line with it | V 11 | ✓ |
 | Every line can be skipped, and a whole scene too | V 14 | ✓ Esc asks once before a whole scene goes, so that nobody loses one by mistake |

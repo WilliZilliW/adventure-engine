@@ -162,7 +162,7 @@ These were forbidden until the maker changed it on 28 December 2026: some storie
 
 **A3. Never by sound alone.** Every sound that carries meaning has a caption, including where it comes from. [GAG]
 
-**A4. Readable text.** Large by default, high contrast, resizable. Handwriting always has a plain-text view. The player sets the pace and can read everything again. [GAG] The game never stops to wait for a click without saying so: text that has more after it goes on by itself after ample time to read, a click anywhere is faster, a hurried second click does not skip a line, and a setting turns the timing off. The rules on handwriting and waiting are [ours]
+**A4. Readable text.** Large by default, high contrast, resizable. Handwriting always has a plain-text view. The player sets the pace and can read everything again. [GAG] Text that has more after it waits for a click anywhere, and a mark at its end says so: the game never stops to wait without saying it. A setting lets the text go on by itself instead, after ample time to read. A hurried second click does not skip a line. The maker played with text that went on by itself, and wanted it off unless the player asks for it. The rules on handwriting and waiting are [ours]
 
 **A5. Settings before the first sound.** Content warnings, captions, volumes and the softer mode come up before anything else. Separate volumes for music, effects and speech. [GAG]; content warnings are [ours]
 

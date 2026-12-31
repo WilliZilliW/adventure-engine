@@ -2,6 +2,14 @@
 
 What each version means for a game that uses the engine. Newest first.
 
+## v0.12.0 (31 December 2026)
+
+Two things are the other way round if a game says nothing. A game whose look moves with `uPan` writes its own `lean`, or what stands in front of the picture and the figures no longer go with it: `lean: [12, 5]` is what it was.
+
+- Changed: a text with more after it waits for a click, and the mark at its end says so. Until now it went on by itself after time enough to read it. Whoever wants that turns it on in the settings. It is off as well for those whose settings were kept while it was on for everybody, because all settings were kept as soon as one was changed, and nobody had chosen it. Whoever had turned it off sees no difference.
+- Changed: the picture stands still when the mouse moves. Until now what is near went with it by twelve units if a look had no `lean`, and that was tiring.
+- A tool of a game that waits for a text without a click has to click now. `settle` of `tools/browser.mjs` does it already. `await running.act(…)` comes to its end only when somebody clicks: write `void running.act(…)` and then `settle`. The play-through of The Wrong Tree has one such place, and the check "what happens does not look like a reply" of A Hundred Years of Night needs a click after the first line.
+
 ## v0.11.2 (31 December 2026)
 
 No game has to change anything. Look whether the floor of every place is as large as it looks: players expect to walk wherever they see ground, also where nothing is to be done.

@@ -36,8 +36,8 @@ export interface Look {
   fragment: string;
   extras?: HTMLCanvasElement[] | (() => HTMLCanvasElement[]);
   /**
-   * How far the nearest layers and figures move when the player looks around, in stage units. The picture behind them
-   * moves only if the look itself does that with `uPan`.
+   * How far the nearest layers and figures move when the player looks around with the mouse, in stage units. Without it
+   * they stand still. The picture behind them moves only if the look itself does that with `uPan`.
    */
   lean?: [number, number];
   /** Drawings of large square pixels stay sharp when they are made larger, instead of soft. */
@@ -45,8 +45,8 @@ export interface Look {
   uniforms: (seconds: number) => Record<string, UniformValue>;
 }
 
-/** How far what is close moves, if a look says nothing. */
-export const LEAN: [number, number] = [12, 5];
+/** How far what is close moves, if a look says nothing: not at all. A picture that goes with the mouse tires the eyes. */
+export const LEAN: [number, number] = [0, 0];
 /** Above this part of the height a picture has walls and sky, and no ground to stand on. */
 const HORIZON = 0.55;
 

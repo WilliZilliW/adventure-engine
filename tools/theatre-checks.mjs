@@ -511,10 +511,10 @@ export const theatreChecks = (folder) => ({
   },
   async 'the ground of a painted place goes with the feet of whoever stands on it'(game) {
     const at = await game.run(`(async () => {
-      const { groundedLook, LEAN } = await import('/view/look.ts');
+      const { groundedLook } = await import('/view/look.ts');
       const { picture } = running;
       const line = (x, y, h) => (ctx) => { ctx.fillStyle = '#fff'; ctx.fillRect(x - 4, y, 8, h); };
-      picture.setLook(groundedLook());
+      picture.setLook(groundedLook([12, 5]));
       await picture.show({ key: 'lines', passes: { picture: [(ctx) => { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, 1920, 1080); }, line(960, 0, 1080)] },
         layers: [{ id: 'post', key: 'post', foot: 1000, box: { x: 1400, y: 960, w: 8, h: 40 }, paint: [line(1404, 960, 40)] }] }, 0);
       const seen = async (y, from, to) => {
@@ -532,7 +532,7 @@ export const theatreChecks = (folder) => ({
       };
       picture.pan = [1, 0]; picture.wantedPan = [1, 0]; picture.panTo = () => {};
       await new Promise((done) => setTimeout(done, 300));
-      return { lean: LEAN[0], ground: await seen(985, 900, 1020), post: await seen(985, 1350, 1450),
+      return { lean: 12, ground: await seen(985, 900, 1020), post: await seen(985, 1350, 1450),
         wall: await seen(400, 900, 1020), sky: await seen(60, 900, 1020) };
     })()`);
     const [ground, post] = [at.ground - 960, at.post - 1404];

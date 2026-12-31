@@ -322,6 +322,8 @@ export const worldChecks = (folder) => ({
     assert.equal((await camera(game)).y, 1080);
   },
   async 'a click on nothing is answered with a ring'(game) {
+    // The click that moved the last text on is over.
+    await game.until('performance.now() > running.ended + 400');
     await game.click(300, 200);
     assert.equal(await game.run('document.querySelectorAll(".ring").length'), 1);
     // That is a wall, so the hero goes to the ground below it.

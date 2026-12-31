@@ -85,7 +85,7 @@ async function enterUntilFree(game) {
 }
 
 const checks = {
-  async 'text goes on without a click'(game) {
+  async 'text goes on without a click if the player wants that'(game) {
     await watchText(game);
     await game.tap('[data-id="door"]');
     await game.until('!running.busy', 40_000);
@@ -105,7 +105,7 @@ const checks = {
     await game.tap(line);
     assert.equal(await game.run(`document.querySelector('${line}').hidden`), true);
   },
-  async 'text waits if the player wants that'(game) {
+  async 'text waits for a click'(game) {
     await game.tap('[data-id="door"]');
     await game.until(`${text}.startsWith("${OUTSIDE[0]}")`);
     await game.sleep(5000);
@@ -293,6 +293,8 @@ const checks = {
     await resume(game);
     assert.deepEqual(await game.state(), before);
     await game.until(`document.querySelectorAll('.options button').length === 3`);
+    // An answer that has only just come can not be picked by a hurried key.
+    await game.until('performance.now() > running.ended + 400');
     // The first answer has the focus, so Enter picks it.
     await game.press('Enter');
     await enterUntilFree(game);
@@ -2637,12 +2639,10 @@ const windows = {
   ...harbourWindows,
   ...theatreWindows,
   ...handsWindows,
-  'text goes on without a click': { stored: paid },
-  'text waits if the player wants that': {
-    width: 1200,
-    height: 900,
-    stored: { ...paid, ...settings({ autoText: false }) },
+  'text goes on without a click if the player wants that': {
+    stored: { ...paid, ...settings({ autoText: true, form: 2 }) },
   },
+  'text waits for a click': { width: 1200, height: 900, stored: paid },
   'hurried clicks skip no text': { stored: paid },
   'what happens does not look like a reply': { stored: paid },
   'a small window with the largest text': { width: 1024, height: 576, stored: settings({ textSize: 1.5 }) },
@@ -2711,8 +2711,29 @@ const worker = async () => {
     console.log(await runCheck(wanted[i], i));
   }
 };
+/** These are about something else than the text, or about voices, and look on while it goes on by itself. */
+const onlookers = new Set([
+  'Escape asks once before it skips a scene, and never skips a single line',
+  'a voice moves the mouth and lowers the music',
+  'a voice stands still while nobody looks',
+  'words stand over the head of whoever says them',
+  'the smallest phone has room for everything',
+  'people are asked about what is known and shown what is carried',
+  'with the keyboard the subjects are gone through one after another',
+  'names are looked up in a register',
+  'a witness is caught with what is known',
+  'what has been said stays in sight in a column',
+  'a game without words asks with pictures',
+  'everything that is known is large enough in the smallest window',
+]);
+const windowOf = (name) => {
+  const { stored = {}, ...size } = windows[name] ?? {};
+  if (!onlookers.has(name)) return { ...size, stored };
+  const id = `test-${/(\w+)\.html/.exec(pageOf(name))[1]}.settings`;
+  return { ...size, stored: { ...stored, [id]: { ...stored[id], autoText: true, form: 2 } } };
+};
 const runCheck = async ([name, check], i) => {
-  const game = await openGame(pageOf(name), windows[name] ?? {});
+  const game = await openGame(pageOf(name), windowOf(name));
   try {
     if (name.startsWith('every body is drawn')) await game.until('!!document.body.dataset.ready', 30_000);
     else if (name in artChecks || pageOf(name).includes('dolls.html'))

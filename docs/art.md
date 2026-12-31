@@ -281,7 +281,7 @@ While it paints, `paint.py` can be told more: names written into `queue.txt` in 
 - `look/film-….png` has the person in many positions and moods. Is it the same person in all of them? Are there two hands with five fingers? Can the moods be told apart in this size?
 - `look/same-….png` has one part in a row, upright, out of every position. Red frames are round what one of them has lost, yellow ones round what only that one has. The tool sees large things better than small ones: go through it yourself from the hair to the shoes, one row at a time, and count the buttons.
 - `look/faces-….png` has every face on its body, one mood in a row. Is the feeling the one that was asked for, and does nothing but the face change from one to the next? Is the neck whole?
-- In the game: move the pointer from side to side. The picture moves a little, what is close more than what is far away, and the ground goes with whoever stands on it. `look: { lean: [0, 0] }` stops it.
+- The picture stands still when the pointer moves. With `look: { lean: [12, 5] }` it moves a little, what is close more than what is far away, and the ground goes with whoever stands on it. In the first game that was played with it, it was tiring in a small room. If a game has it, move the pointer from side to side and look whether anything slides.
 - In the game: press F2. Hotspots shows whether everything is still where the rules think it is. Walk everywhere: the feet must be on the ground, and the hero as large as the doors.
 
 ### 4. Mend

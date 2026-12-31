@@ -13,7 +13,7 @@ export interface Settings {
   subtitles: boolean;
   /** Sounds are described in words. */
   captions: boolean;
-  /** Text goes on after time enough to read it, without a click. */
+  /** Text goes on after time enough to read it, without a click. If not, a mark shows that it waits for one. */
   autoText: boolean;
   /** How many times longer it stays than an ordinary reader needs. */
   textTime: 1 | 1.5 | 2.5;
@@ -47,7 +47,7 @@ export const DEFAULT_SETTINGS: Settings = {
   speech: 1,
   subtitles: true,
   captions: true,
-  autoText: true,
+  autoText: false,
   textTime: 1,
   textBack: false,
   soft: false,
@@ -60,12 +60,20 @@ export const DEFAULT_SETTINGS: Settings = {
   keys: {},
 };
 
+/**
+ * Stands beside the settings that are kept. All of them are kept as soon as the player changes one. Without this number
+ * they are from the time when every text went on by itself, and that it does so was nobody's choice.
+ */
+const FORM = 2;
+
 export function loadSettings(id: string, store: SaveStore, defaults: Partial<Settings> = {}): Settings {
   const base = { ...DEFAULT_SETTINGS, ...defaults };
   try {
     const saved: unknown = JSON.parse(store.getItem(`${id}.settings`) ?? '{}');
     if (typeof saved !== 'object' || saved === null) return base;
-    return { ...base, ...valid(saved as Record<string, unknown>) };
+    const { autoText, ...others } = saved as Record<string, unknown>;
+    const chosen = 'form' in others || autoText === false;
+    return { ...base, ...valid(chosen ? { ...others, autoText } : others) };
   } catch {
     return base;
   }
@@ -73,7 +81,7 @@ export function loadSettings(id: string, store: SaveStore, defaults: Partial<Set
 
 export function storeSettings(id: string, store: SaveStore, settings: Settings): void {
   try {
-    store.setItem(`${id}.settings`, JSON.stringify(settings));
+    store.setItem(`${id}.settings`, JSON.stringify({ ...settings, form: FORM }));
   } catch {
     // Storage can be full or switched off.
   }
