@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { HEAD } from '../core/film';
+import { HEAD, halvingsOf } from '../core/film';
 import {
   canShow,
   type Idles,
@@ -145,6 +145,22 @@ export function inOrder<Item>(
   shown: Item[],
 ): void {
   for (const [place, item] of shown.entries()) if (box.getIndex(item) !== place) box.moveTo(item, place);
+}
+
+/** The same drawing, halved so many times. Each time four pixels become one, so nothing is left out. */
+function halfOf(
+  source: HTMLCanvasElement | HTMLImageElement,
+  times: number,
+): HTMLCanvasElement | HTMLImageElement {
+  let small = source;
+  for (let n = 0; n < times; n++) {
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.ceil(small.width / 2);
+    canvas.height = Math.ceil(small.height / 2);
+    canvas.getContext('2d')?.drawImage(small, 0, 0, small.width / 2, small.height / 2);
+    small = canvas;
+  }
+  return small;
 }
 
 class Figure {
@@ -558,20 +574,22 @@ class Figure {
         image?.setVisible(false);
         continue;
       }
-      const texture = this.figures.textureOf(drawing.source);
+      const density = drawing.density ?? 1;
+      const halved = this.figures.halvingsOf(density, scale * Math.max(part.wide, part.tall));
+      const texture = this.figures.textureOf(drawing.source, halved);
       if (!image) {
         image = this.figures.scene.make.image({ key: texture }, false);
         this.images.set(part.id, image);
         box.add(image);
       }
       if (image.texture.key !== texture) image.setTexture(texture);
-      const density = drawing.density ?? 1;
+      const by = 2 ** halved;
       image
         .setVisible(true)
-        .setOrigin(drawing.joint[0] / image.width, drawing.joint[1] / image.height)
+        .setOrigin(drawing.joint[0] / by / image.width, drawing.joint[1] / by / image.height)
         .setPosition(part.x, part.y)
         .setAngle(part.turn)
-        .setScale(part.wide / density, part.tall / density);
+        .setScale((part.wide * by) / density, (part.tall * by) / density);
       if (image.tintTopLeft !== colour) image.setTint(colour);
       shown.push(image);
       if (!grounded) continue;
@@ -625,7 +643,8 @@ export class Figures {
   frame = 0;
   private puppets: Record<string, DrawnPuppet> = {};
   private readonly all = new Map<string, Figure>();
-  private readonly textures = new Map<HTMLCanvasElement | HTMLImageElement, string>();
+  /** The textures of each drawing: as it is, and halved once, twice and so on. */
+  private readonly textures = new Map<HTMLCanvasElement | HTMLImageElement, (string | undefined)[]>();
   private readonly soles = new WeakMap<HTMLCanvasElement | HTMLImageElement, [x: number, y: number][]>();
   private made = 0;
 
@@ -656,9 +675,9 @@ export class Figures {
         .flatMap((p) => p.parts.flatMap((q) => Object.values(q.drawings)))
         .flatMap((d) => (d.made === false ? [] : d.source)),
     );
-    for (const [source, key] of this.textures) {
+    for (const [source, keys] of this.textures) {
       if (used.has(source)) continue;
-      this.scene.textures.remove(key);
+      for (const key of keys) if (key) this.scene.textures.remove(key);
       this.textures.delete(source);
     }
   }
@@ -1001,14 +1020,22 @@ export class Figures {
     return found;
   }
 
-  textureOf(source: HTMLCanvasElement | HTMLImageElement): string {
-    const known = this.textures.get(source);
+  /** How often a drawing is halved for somebody who is seen in this size now. The pixels of pixel art stay as they are. */
+  halvingsOf(drawn: number, seen: number): number {
+    return this.pixels ? 0 : halvingsOf(drawn, seen * Math.max(1, this.scene.cameras.main.zoom));
+  }
+
+  textureOf(source: HTMLCanvasElement | HTMLImageElement, halved = 0): string {
+    const keys = this.textures.get(source) ?? [];
+    const known = keys[halved];
     if (known) return known;
     const key = `drawing-${++this.made}`;
-    if (source instanceof HTMLCanvasElement) this.scene.textures.addCanvas(key, source);
-    else this.scene.textures.addImage(key, source);
+    const seen = halfOf(source, halved);
+    if (seen instanceof HTMLCanvasElement) this.scene.textures.addCanvas(key, seen);
+    else this.scene.textures.addImage(key, seen);
     if (this.pixels) this.scene.textures.get(key).setFilter(1);
-    this.textures.set(source, key);
+    keys[halved] = key;
+    this.textures.set(source, keys);
     return key;
   }
 

@@ -352,3 +352,11 @@ function stepsOf(shots: Shot[], loop = false): [number, Pose][] {
   const last = frames.at(-1) as [number, Pose];
   return [...frames, [1, last[1]]];
 }
+
+/**
+ * How often a drawing is halved before the graphics card makes it as small as it is seen. The card looks at four pixels
+ * only: of what was drawn about three times as large it leaves lines out, and then feathers and hatching glitter. What is
+ * left is always 1.4 times too large or more, because a drawing in its own size, laid between the pixels, is soft.
+ */
+export const halvingsOf = (drawn: number, seen: number): number =>
+  seen > 0 ? Math.min(5, Math.max(0, Math.floor(Math.log2(drawn / seen / 1.4)))) : 0;

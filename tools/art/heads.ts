@@ -270,6 +270,19 @@ function byColour(
   for (const i of left) ofHead[i] = NOBODY;
   // Its soft edge goes with it.
   for (const i of left) for (const by of soft) if (!full(i + by) && !broad[i + by]) ofHead[i + by] = NOBODY;
+  // An open mouth can be as red as the dress, and a line of the pen lead from it to the collar. But what the head shuts in on
+  // all sides is the head, or one looks through its mouth. A hand before the face was drawn with the rest and stays there.
+  const isOpen = (i: number) =>
+    ofHead[i] !== 1 && ((head[i] as number) > 0 || [i - 1, i + 1, i - w, i + w].some((n) => !full(n)));
+  const reached = flood(
+    w,
+    h,
+    (function* () {
+      for (let i = 0; i < w * h; i++) if (isOpen(i)) yield i;
+    })(),
+    (i) => ofHead[i] !== 1,
+  );
+  for (let i = 0; i < w * h; i++) if (full(i) && ofHead[i] !== 1 && !reached[i]) ofHead[i] = 1;
   return ofHead;
 }
 

@@ -728,7 +728,7 @@ const yardChecks = {
         const nameOf = (part) => {
           const texture = figure.images.get(part)?.texture.key;
           const { drawings } = figure.seen.parts.find((one) => one.id === part);
-          return Object.keys(drawings).find((one) => running.picture.figures.textures.get(drawings[one].source) === texture);
+          return Object.keys(drawings).find((one) => running.picture.figures.textures.get(drawings[one].source)?.includes(texture));
         };
         const name = nameOf('body') + ' ' + nameOf('head');
         if (names.at(-1) !== name) names.push(name);
@@ -756,6 +756,31 @@ const yardChecks = {
       spoken.includes('rest rest~cross') && spoken.some((name) => /^rest rest~cross~[ao]$/.test(name)),
       `${spoken}`,
     );
+  },
+  async 'whoever is seen small has a drawing that was made small first'(game) {
+    // The graphics card alone leaves lines out of what is about three times too large, and feathers glitter.
+    const [near, far] = await game.run(`(async () => {
+      const { figures } = running.picture;
+      const figure = figures.all.get('keeper');
+      const body = figure.seen.parts.find(({ id }) => id === 'body');
+      const at = async (scale) => {
+        figure.hold = { scale, foot: figure.foot };
+        const drawn = () => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); });
+        await drawn();
+        const image = figure.images.get('body');
+        const { density } = Object.values(body.drawings)[0];
+        const [left, , wide] = [image.x - image.originX * image.displayWidth, 0, image.displayWidth];
+        return { smaller: 1 / (image.scaleX * scale), pixels: image.width, density, left, wide };
+      };
+      const both = [await at(1), await at(0.12)];
+      figure.hold = undefined;
+      return both;
+    })()`);
+    assert.ok(far.pixels < near.pixels / 2, `${far.pixels} pixels wide, and ${near.pixels} near by`);
+    for (const { smaller } of [near, far]) assert.ok(smaller < 2.81, `${smaller} times too large`);
+    // It stands on the same spot, and only the empty edge is wider: up to the last of the eight pixels that became one.
+    assert.ok(Math.abs(far.left - near.left) < 0.5, `${far.left} instead of ${near.left}`);
+    assert.ok(Math.abs(far.wide - near.wide) < 8, `${far.wide} instead of ${near.wide}`);
   },
   async 'nobody vanishes who is seen from the front without a drawing for it'(game) {
     await game.press('l');
@@ -1539,6 +1564,34 @@ const artChecks = {
     assert.equal(seen.neck[3], 0, 'the neck stayed on the body');
     assert.ok(near(seen.under, [0xa4, 0x7d, 0x6b, 255]), `under the collar is ${seen.under}`);
     assert.ok(near(seen.chin, [0xa4, 0x7d, 0x6b, 255]), `at the edge of the neck is ${seen.chin}`);
+  },
+  async 'an open mouth that is as red as the dress stays in the head'(game) {
+    const seen = await game.run(`(async () => {
+      const { dressed, stamp } = await import('/view/plain.ts');
+      const { canvasOf } = await import('/tools/art/paint-over.ts');
+      const { inTwo } = await import('/tools/art/heads.ts');
+      const bones = [
+        { id: 'head', at: [0, -120], box: { w: 60, h: 80, joint: [30, 80] }, shows: ['plain'] },
+        { id: 'body', at: [0, 0], box: { w: 80, h: 120, joint: [40, 120] }, shows: ['plain'] },
+      ];
+      const box = (ctx, colour, ...at) => { ctx.fillStyle = colour; ctx.fillRect(...at); };
+      const doll = dressed({ tall: 200, moves: { rest: { ms: 1000, frames: [[0, {}]] } }, bones }, (ctx, { id, box: { w, h } }) => {
+        box(ctx, id === 'head' ? '#d9b8a7' : '#9c5560', 0, 0, w, h);
+        if (id === 'body') box(ctx, '#f0ead6', 0, 0, w, 10);
+      });
+      const source = canvasOf(240, 440, (ctx) => {
+        stamp(ctx, doll, {}, 120, 420, 2);
+        // The dress in the shade, the mouth, a light under the lip as pale as the collar, and the line of the chin.
+        box(ctx, '#6e2c3a', 40, 215, 160, 30);
+        box(ctx, '#6e2c3a', 106, 158, 28, 10);
+        box(ctx, '#f0ead6', 112, 168, 16, 10);
+        box(ctx, '#6b2f38', 100, 178, 40, 2);
+      });
+      const { head, body } = inTwo(doll, { name: 'rest', move: 'rest', at: 0 }, { source, joint: [120, 420], density: 2 });
+      const at = (canvas, x, y) => canvas.getContext('2d').getImageData(x, y, 1, 1).data[3];
+      return { mouth: at(head.source, 120, 163), behind: at(body, 120, 163), collar: at(body, 60, 190), dress: at(body, 120, 230) };
+    })()`);
+    assert.deepEqual(seen, { mouth: 255, behind: 0, collar: 255, dress: 255 });
   },
   async 'grainy paper beside a white collar is paper, and the collar stays'(game) {
     const seen = await game.run(`(async () => {
@@ -2721,7 +2774,7 @@ const pageOf = (name) => {
     ).href;
   if (name in bareChecks) return new URL('bare.html', url).href;
   if (name in starterChecks) return new URL('../../starter/index.html', url).href;
-  if (/^(somebody who is drawn whole|nobody vanishes|whoever came towards us)/.test(name))
+  if (/^(somebody who is drawn whole|nobody vanishes|whoever (came towards us|is seen small))/.test(name))
     return new URL('yard.html?film', url).href;
   if (name.startsWith('only somebody without drawings')) return new URL('yard.html?both', url).href;
   return name in yardChecks ? new URL('yard.html', url).href : url;

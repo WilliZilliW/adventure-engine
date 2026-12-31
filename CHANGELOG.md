@@ -2,6 +2,13 @@
 
 What each version means for a game that uses the engine. Newest first.
 
+## v0.12.3 (31 December 2026)
+
+No game has to change anything.
+
+- Mended: whoever is painted large and seen small, as a hen beside people, no longer glitters. The graphics card left lines out of what is about three times too large, and the feathers became black dots. Such a drawing is halved first now. Everybody else is drawn as before.
+- Mended: an open mouth that is as red as the dress was cut out of the head, and one looked through it. What a head shuts in on all sides is the head now. Run `art.mjs cut` again for whoever has such a hole, even a small one in the corner of a shut mouth.
+
 ## v0.12.2 (31 December 2026)
 
 No game has to change anything.

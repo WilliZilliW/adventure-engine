@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { BEASTS, beast } from '../core/animals';
 import { bothWays, undrawn } from '../core/body';
 import { apartFrom, fromLab, relit, toLab } from '../core/colour';
-import { facesOf, filmed, headIn, headOf, poseOf, shotNamed, shotsOf } from '../core/film';
+import { facesOf, filmed, halvingsOf, headIn, headOf, poseOf, shotNamed, shotsOf } from '../core/film';
 import { person } from '../core/person';
 import {
   canShow,
@@ -548,6 +548,12 @@ describe('what is asked of whoever paints', () => {
     expect(back).not.toMatch(/pocket|eyes|freckles|button/);
     for (const one of [side, back, other])
       expect(one).toMatch(/^The figure on the left is a finished painting/);
+  });
+
+  it('halves a drawing that is much larger than it is seen, but never so far that it gets soft', () => {
+    expect([1, 2.7, 2.9, 5.5, 5.7, 12].map((drawn) => halvingsOf(drawn, 1))).toEqual([0, 0, 1, 1, 2, 3]);
+    // Seen larger than it was drawn, or not at all.
+    expect([halvingsOf(1, 3), halvingsOf(4, 0)]).toEqual([0, 0]);
   });
 
   it('calls many equal animals on one page a flock, and not a painting with drawings beside it', () => {
