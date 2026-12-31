@@ -8,14 +8,15 @@ import { stamp } from '../../view/plain';
 import { type Sheet, withSheets } from '../../view/sheets';
 import {
   AGAIN,
-  type Bounds,
   faceName,
   filmsOf,
   finishedPlace,
   H,
   itemsOf,
+  laidBack,
   PAPER,
   painting,
+  partOf,
   placeOf,
   plan,
   ROUND,
@@ -25,8 +26,10 @@ import {
   W,
   type Way,
 } from './drawn';
+import type { Bounds } from './enlarged';
 import { evened, type Stuffs, stuffsOf, surest } from './even';
 import { oneHead, upright } from './faces';
+import { freed } from './freed';
 import { fitted, inTwo, type Piece, seated } from './heads';
 import { contact, everyFace, fourWays } from './looks';
 import {
@@ -41,8 +44,10 @@ import {
   inside,
   larger,
   lookAt,
+  pixelsOf,
   recoloured,
   sameLight,
+  sharper,
 } from './paint-over';
 import { besideDrawing, comparedParts, type Position, sideBySide } from './same';
 
@@ -458,28 +463,56 @@ export async function cutPlaces({ made, cut, notes }: Out, wanted: Wanted): Prom
       };
     }
     made[`look/place-${name}.png`] = png(fourWays(whole([base.width, base.height]), big));
-    for (const [i, { ids, draw, bounds }] of thingsOf(name).entries()) {
-      const more = await painting(`things-${name}-${i + 1}`);
-      if (!more) {
+    const waiting = Object.entries(plan.places?.[name]?.things ?? {}).filter(([, { waits }]) => waits);
+    if (waiting.length > 0) {
+      notes.push(
+        `${name} shows these as they are drawn, and they wait: ${waiting.map(([id]) => id).join(', ')}`,
+      );
+      cut.open?.push(...waiting.map(([id]) => `thing-${name}-${id}`));
+    }
+    for (const [i, { ids, draw, bounds, view }] of thingsOf(name).entries()) {
+      const sheet = await painting(`things-${name}-${i + 1}`);
+      if (!sheet) {
         notes.push(`things-${name}-${i + 1} is not painted yet: ${ids.join(', ')}`);
         cut.open?.push(...ids.map((id) => `thing-${name}-${id}`));
         continue;
       }
-      const mask = canvasOf(base.width, base.height, draw);
-      // The rest of the picture may have come out a little lighter or darker than it was.
-      const even = sameLight(more, base, mask);
-      const [large, alone] = [larger(even, w, h), inSize(mask, w, h)];
-      for (const [id, [x, y, wide, high]] of bounds) {
-        const box: Bounds = [x - ROUND, y - ROUND, wide + 2 * ROUND, high + 2 * ROUND];
-        made[`out/thing-${name}-${id}.webp`] = webp(pieceOf(large, wider(alone), box));
-        place.things = { ...place.things, [id]: { box, foot: plan.places?.[name]?.things?.[id]?.foot ?? 0 } };
-      }
-      const asked = canvasOf(base.width, base.height, (ctx) => {
-        ctx.drawImage(base, 0, 0);
+      const shown = partOf(base, name, view);
+      const mask = canvasOf(shown.width, shown.height, draw);
+      const asked = canvasOf(shown.width, shown.height, (ctx) => {
+        ctx.drawImage(shown, 0, 0);
         draw(ctx);
       });
+      const more = laidBack(sheet, asked);
+      // The rest of the picture may have come out in other colours than it had. As far as the shadow goes that is not known.
+      const even = sameLight(more, shown, mask, (0.8 * ROUND * shown.width) / view[2]);
+      // What was enlarged is made small again, in its own spot.
+      const inPlace = (one: HTMLCanvasElement) =>
+        canvasOf(w, h, (ctx) => {
+          ctx.imageSmoothingQuality = 'high';
+          ctx.drawImage(one, ...view);
+        });
+      const large = view[2] === w ? larger(even, w, h) : sharper(inPlace(even), 0.5);
+      const alone = inPlace(mask);
+      for (const [id, [x, y, wide, high]] of bounds) {
+        const box: Bounds = [x - ROUND, y - ROUND, wide + 2 * ROUND, high + 2 * ROUND];
+        const { foot = 0, keep = 0 } = plan.places?.[name]?.things?.[id] ?? {};
+        // What is round it would have another colour than its place, and before a figure it would be ground in the air.
+        const itself = free(large, big, alone, box, foot > 0);
+        const lit = keep > 0 ? recoloured(itself, alone, Math.min(wide, high) / 4, keep) : itself;
+        made[`out/thing-${name}-${id}.webp`] = webp(pieceOf(lit, wider(alone), box));
+        place.things = { ...place.things, [id]: { box, foot } };
+      }
       made[`look/things-${name}-${i + 1}.png`] = png(fourWays(asked, even));
     }
+    // They are laid in the order of the plan, as the drawings are, and not in that of the sheets.
+    const { things } = place;
+    if (things)
+      place.things = Object.fromEntries(
+        Object.keys(plan.places?.[name]?.things ?? {}).flatMap((id) =>
+          things[id] ? [[id, things[id]]] : [],
+        ),
+      );
   }
 }
 
@@ -490,6 +523,22 @@ const pieceOf = (picture: HTMLCanvasElement, mask: HTMLCanvasElement, [x, y, w, 
     ctx.globalCompositeOperation = 'source-in';
     ctx.drawImage(picture, -x, -y);
   });
+
+/** A painted thing without the place that is seen round it and through it, in a box of the picture. */
+const free = (
+  painted: HTMLCanvasElement,
+  place: HTMLCanvasElement,
+  drawn: HTMLCanvasElement,
+  [x, y, w, h]: Bounds,
+  behind: boolean,
+): HTMLCanvasElement => {
+  const [one, ground, mask] = [painted, place, drawn].map((picture) =>
+    pixelsOf(canvasOf(w, h, (ctx) => ctx.drawImage(picture, -x, -y))),
+  ) as [Uint8ClampedArray, Uint8ClampedArray, Uint8ClampedArray];
+  return canvasOf(painted.width, painted.height, (ctx) =>
+    ctx.putImageData(new ImageData(freed(one, ground, mask, w, behind), w, h), x, y),
+  );
+};
 
 /** The outline with something of what is round it, which fades away: there lie the shadow and the light of a thing. */
 const wider = (mask: HTMLCanvasElement): HTMLCanvasElement =>

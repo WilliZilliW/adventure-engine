@@ -846,9 +846,29 @@ const paintOver = `(async (made) => {
     ctx.filter = 'hue-rotate(25deg) blur(1px)';
     if (away) ctx.drawImage(image, 0, 0, 2, image.height, 0, 0, away + 2, image.height);
     ctx.drawImage(image, away, 0);
+    // A whole picture is moved a little too.
+    if (kind === 'place' || kind === 'things') ctx.drawImage(image, -4, 7);
     ctx.filter = 'none';
-    // A dark thing that nobody asked for.
-    if (kind === 'place') ctx.fillRect(1000, 60, 120, 160);
+    // On the left everything has become yellower, also what was finished.
+    if (kind === 'things') {
+      ctx.fillStyle = 'rgb(255 220 0 / 25%)';
+      ctx.fillRect(0, 0, canvas.width * 0.4, canvas.height);
+    }
+    // A green tub that has become nearly white.
+    if (kind === 'things' && one === 'hall-4') {
+      ctx.fillStyle = 'rgb(255 255 255 / 80%)';
+      ctx.fillRect(1046, 609, 210, 56);
+    }
+    if (kind === 'place') {
+      // A dark thing that nobody asked for, and the edges of the sheet left white, as watercolour does.
+      ctx.fillRect(1048, 92, 120, 160);
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 80;
+      ctx.save();
+      ctx.scale(1, 0.6);
+      ctx.strokeRect(0, 0, canvas.width, canvas.height / 0.6);
+      ctx.restore();
+    }
     // A detail that is only in the paintings, and has to be the same in every position.
     if (kind === 'film' && /^ann-/.test(one))
       for (const [x, y] of await pointsOn('ann', one, 'body', 34, -92)) {
@@ -908,8 +928,12 @@ const artChecks = {
     assert.deepEqual(
       (await round()).filter((name) => !first.includes(name)),
       [
+        'place-hall-night',
+        'place-hall-late',
         'things-hall-1',
         'things-hall-2',
+        'things-hall-3',
+        'things-hall-4',
         'film-ann-1',
         'film-ann-face-a',
         'film-ann-face-blink',
@@ -918,7 +942,46 @@ const artChecks = {
         'film-ann-face-cross-blink',
       ],
     );
-    await game.run('cut().then((made) => { window.made = made; })');
+    // A thing whose drawing nobody has agreed to is not asked for.
+    const asked = JSON.parse(await game.run('made["jobs.json"]')).map(({ prompt }) => prompt);
+    assert.ok(
+      asked.some((words) => words.includes('a lamp')) && !asked.some((words) => /\bcat\b/.test(words)),
+    );
+    // The hall by night is the painting of the day in another light. What the painter has added is still in it, and what is
+    // only there by night has come.
+    const at = (name, ...points) =>
+      game.run(`(async () => {
+        const image = new Image();
+        image.src = made['sources/place-${name}.png'];
+        await image.decode();
+        const canvas = document.createElement('canvas');
+        [canvas.width, canvas.height] = [image.width, image.height];
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(image, 0, 0);
+        return ${JSON.stringify(points)}.map((at) => [...ctx.getImageData(...at, 1, 1).data]);
+      })()`);
+    const [wall, added, chest, lantern] = await at(
+      'hall-night',
+      [448, 332],
+      [1108, 172],
+      [348, 542],
+      [678, 242],
+    );
+    assert.ok(wall[0] < 80 && wall[2] > wall[0], `the wall by night is ${wall}`);
+    assert.ok(Math.max(...added.slice(0, 3)) < 20, `what was painted by day has gone: ${added}`);
+    assert.ok(chest[0] > 110 && chest[2] < 80, `the chest is ${chest}`);
+    assert.ok(
+      lantern[0] > 150 && lantern[0] > lantern[1] && lantern[1] > lantern[2] + 30,
+      `the light of the lantern is ${lantern}`,
+    );
+    // Where the plan names all that is new, nothing else is looked for.
+    const [late, cloth, again] = await at('hall-late', [348, 542], [979, 445], [1108, 172]);
+    assert.ok(late[0] > 110 && late[2] < 80, `the chest later that night is ${late}`);
+    assert.ok(cloth[1] < 110, `what the plan does not name has been drawn: ${cloth}`);
+    assert.ok(Math.max(...again.slice(0, 3)) < 20, `what was painted by day has gone later: ${again}`);
+    await game.run(
+      'window.drawnHall = made["sources/place-hall.png"]; cut().then((made) => { window.made = made; })',
+    );
     const names = await game.run('Object.keys(made)');
     for (const name of [
       'out/sheet-ann.webp',
@@ -929,6 +992,55 @@ const artChecks = {
       'out/layer-hall-table.webp',
     ])
       assert.ok(names.includes(name), `${name} is not there, only ${names}`);
+    // The painter has moved the whole picture. It has been laid back: its edges are in the rows and columns of the drawing.
+    const beside = await game.run(`(async () => {
+      const edgesOf = async (address, [left, top]) => {
+        const image = new Image();
+        image.src = address;
+        await image.decode();
+        const [w, h] = [960, 540];
+        const canvas = document.createElement('canvas');
+        [canvas.width, canvas.height] = [w, h];
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(image, left, top, image.width - 2 * left, image.height - 2 * top, 0, 0, w, h);
+        const { data } = ctx.getImageData(0, 0, w, h);
+        const [columns, rows] = [new Array(w).fill(0), new Array(h).fill(0)];
+        for (let y = 30; y < h - 30; y++)
+          for (let x = 30; x < w - 30; x++) {
+            const at = (y * w + x) * 4 + 1;
+            columns[x] += Math.abs(data[at + 4] - data[at - 4]);
+            rows[y] += Math.abs(data[at + w * 4] - data[at - w * 4]);
+          }
+        return [columns, rows];
+      };
+      const drawing = await edgesOf(drawnHall, [48, 32]);
+      const painting = await edgesOf(made['out/place-hall.webp'], [0, 0]);
+      return drawing.map((one, n) => {
+        let [best, most] = [0, 0];
+        for (let by = -12; by <= 12; by++) {
+          const sum = one.reduce((all, value, i) => all + value * (painting[n][i + by] ?? 0), 0);
+          if (sum > most) [best, most] = [by, sum];
+        }
+        return best;
+      });
+    })()`);
+    assert.ok(
+      beside.every((by) => Math.abs(by) <= 1),
+      `the painting lies ${beside} beside its drawing`,
+    );
+    // The painter has left the edges of the sheet white. Nothing of that is in the picture.
+    const corners = await game.run(`(async () => {
+      const image = new Image();
+      image.src = made['out/place-hall.webp'];
+      await image.decode();
+      const canvas = document.createElement('canvas');
+      [canvas.width, canvas.height] = [image.width, image.height];
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(image, 0, 0);
+      return [[2, 2], [1917, 2], [2, 1077], [1917, 1077]].map((at) => [...ctx.getImageData(...at, 1, 1).data]);
+    })()`);
+    for (const [, , blue] of corners)
+      assert.ok(blue < 190, `an edge is as pale as paper: ${corners.join(' / ')}`);
     const cut = JSON.parse(await game.run('made.cut'));
     assert.deepEqual(cut.places.hall.layers.table, { box: [500, 700, 900, 300], foot: 1000 });
     // Some of what is round a thing comes with it.
@@ -936,7 +1048,58 @@ const artChecks = {
       shut: { box: [186, 346, 228, 428], foot: 0 },
       lamp: { box: [1486, 186, 118, 148], foot: 0 },
       open: { box: [186, 346, 228, 428], foot: 0 },
+      mouse: { box: [986, 626, 68, 52], foot: 0 },
+      tub: { box: [1486, 846, 328, 108], foot: 940 },
     });
+    // What is later in the plan lies over the others, on whichever sheet it was painted.
+    assert.deepEqual(Object.keys(cut.places.hall.things), ['shut', 'open', 'lamp', 'mouse', 'tub']);
+    // Round a thing there is nothing but its place, on the yellow side as well as on the other one, and before somebody who
+    // stands behind it no floor hangs in the air. The thing itself is as thick as it was painted.
+    const thing = (id, ...points) =>
+      game.run(`(async () => {
+        const image = new Image();
+        image.src = made['out/thing-hall-${id}.webp'];
+        await image.decode();
+        const canvas = document.createElement('canvas');
+        [canvas.width, canvas.height] = [image.width, image.height];
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(image, 0, 0);
+        return ${JSON.stringify(points)}.map((at) => [...ctx.getImageData(...at, 1, 1).data]);
+      })()`);
+    for (const [id, beside, on] of [
+      ['shut', [7, 200], [114, 200]],
+      ['lamp', [7, 70], [59, 70]],
+      ['tub', [7, 54], [164, 54]],
+    ]) {
+      const [ground, itself] = await thing(id, beside, on);
+      assert.ok(ground[3] < 20, `what is beside the ${id} has come along: ${ground}`);
+      assert.ok(itself[3] > 250, `the ${id} is seen through: ${itself}`);
+    }
+    // The plan says that the tub gets the colours of its drawing back. It was painted nearly white.
+    const [[red, green, blue]] = await thing('tub', [164, 54]);
+    assert.ok(green < 185 && green > red + 8 && green > blue + 20, `the tub is ${red} ${green} ${blue}`);
+    // The mouse was painted four times as large. In the game it is small again, and as large and in the same spot as drawn.
+    const mouse = await game.run(`(async () => {
+      const image = new Image();
+      image.src = made['out/thing-hall-mouse.webp'];
+      await image.decode();
+      const canvas = document.createElement('canvas');
+      [canvas.width, canvas.height] = [image.width, image.height];
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(image, 0, 0);
+      const blue = ([x, y]) => {
+        const [r, , b, a] = ctx.getImageData(x, y, 1, 1).data;
+        return a > 200 && b > r + 30;
+      };
+      return { size: [image.width, image.height], at: [[34, 26], [18, 26], [50, 26], [34, 17], [34, 35]].map(blue), beside: [[9, 26], [59, 26], [34, 9], [34, 43]].map(blue) };
+    })()`);
+    assert.deepEqual(mouse, {
+      size: [68, 52],
+      at: [true, true, true, true, true],
+      beside: [false, false, false, false],
+    });
+    // What waits is on no sheet and is not cut out. The game knows that it has to draw it.
+    assert.ok(cut.open.includes('thing-hall-cat'), `the cat does not wait: ${cut.open}`);
     assert.deepEqual(cut.items, ['key', 'bag']);
     const shots = cut.films.ann.flatMap(({ film }) => film.shots.map(({ shot }) => shot.name));
     assert.deepEqual(shots, [
@@ -970,7 +1133,10 @@ const artChecks = {
     };
     await look();
     // Nothing is wrong with the outlines, so there is nothing to say.
-    assert.deepEqual(JSON.parse(await game.run('made.notes')), []);
+    // All that is told of is what waits.
+    assert.deepEqual(JSON.parse(await game.run('made.notes')), [
+      'hall shows these as they are drawn, and they wait: cat',
+    ]);
     // Between the legs of somebody who walks one sees through, and the coat is whole.
     const seen = await game.run(`(async () => {
       const { film } = JSON.parse(made.cut).films.ann[0];
@@ -1023,7 +1189,7 @@ const artChecks = {
     })()`);
     for (const [r, g, b] of await game.run('colours'))
       assert.ok(r > 130 && g > 170 && b < 110, `the yellow pocket is ${[r, g, b]} in one of the positions`);
-    const told = JSON.parse(await game.run('made.notes'));
+    const told = JSON.parse(await game.run('made.notes')).filter((note) => note.startsWith('ann'));
     assert.match(told.join('; '), /ann walk-2: the others have something that is not on body here/);
     assert.match(told.join('; '), /ann walk-3: something is on near-shin that the others do not have/);
     assert.equal(told.length, 2, told.join('; '));
@@ -1600,6 +1766,22 @@ const artChecks = {
     })()`);
     assert.ok(seen.bright < 8, `${seen.bright} % of the rim shines`);
     assert.ok(seen.collar > 90, `only ${seen.collar} % of the edge of the collar is there`);
+  },
+  async 'a place is seen with a stick of a metre where one asks for it'(game) {
+    const colours = await game.run(`(async () => {
+      const made = await see('hall', ['600,900', 'lamp']);
+      const image = new Image();
+      image.src = made['look/see.png'];
+      await image.decode();
+      const canvas = document.createElement('canvas');
+      [canvas.width, canvas.height] = [image.width, image.height];
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(image, 0, 0);
+      const at = (x, y) => [...ctx.getImageData(x, y, 1, 1).data.slice(0, 3)].join(' ');
+      // The foot of the stick, its top, a little over it, the lamp, and the door that nobody asked for.
+      return [at(600, 895), at(600, 655), at(600, 640), at(1545, 260), at(300, 500)];
+    })()`);
+    assert.deepEqual(colours, ['255 47 109', '255 255 255', '201 180 140', '232 217 160', '201 180 140']);
   },
   async 'whoever is painted beside the finished one is painted standing once more, and stands like that'(
     game,

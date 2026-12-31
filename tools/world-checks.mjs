@@ -89,6 +89,33 @@ export const worldChecks = (folder) => ({
     assert.equal(await game.run(cursor), 'Post box');
     await game.until('running.picture.camera.box.x < 860');
   },
+  async 'whoever stands in the light has a shadow under the feet, where the place wants one'(game) {
+    // From the middle of the figure in the picture, so to the right with more than 0.
+    const shades = (who) =>
+      game.run(`(({ shades, box }) => shades.filter((one) => one.visible)
+        .map((one) => [one.x * Math.sign(box.scaleX), one.displayWidth, one.alpha]))(running.picture.figures.all.get('${who}'))`);
+    const still = await shades('ann');
+    assert.ok(still.length >= 2, `there are ${still.length} spots`);
+    assert.ok(still[0][0] > 20, `the shadow falls to ${still[0][0]}`);
+    await clickAt(game, 200, 900);
+    // A lifted foot has a fainter one, and nobody has one that turns round with them.
+    const seen = new Set();
+    for (let i = 0; i < 25; i++) {
+      const [body, ...feet] = await shades('ann');
+      assert.ok(body && body[0] > 0, `the shadow falls to ${body?.[0]}`);
+      for (const [, , strong] of feet) seen.add(Math.round(strong * 20));
+      await game.sleep(30);
+    }
+    assert.ok(seen.size > 1, 'the feet do not leave the ground');
+    await game.until('!running.walking');
+    await game.shot(`${folder}/world-shadow.png`);
+    await game.run('running.picture.figures.place("ann", { x: 2000, y: 900 })');
+    await rests(game);
+    await game.tap(spot('tower-door'));
+    await game.until('running.state.view === "tower"');
+    await game.settle();
+    assert.deepEqual(await shades('ann'), []);
+  },
   async 'something happens where the hero walks, and the walk goes on'(game) {
     await clickAt(game, 1850, 900);
     await hears(game, 'Squelch.');

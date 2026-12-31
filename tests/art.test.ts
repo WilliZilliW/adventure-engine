@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BEASTS, beast } from '../core/animals';
 import { bothWays, undrawn } from '../core/body';
-import { apartFrom, fromLab, toLab } from '../core/colour';
+import { apartFrom, fromLab, relit, toLab } from '../core/colour';
 import { facesOf, filmed, headIn, headOf, poseOf, shotNamed, shotsOf } from '../core/film';
 import { person } from '../core/person';
 import {
@@ -15,8 +15,18 @@ import {
   together,
 } from '../core/puppet';
 import { largestScale, layOutSheets, spread } from '../core/sheet';
-import { merged, namesIn } from '../tools/art/merged';
-import { type ArtPlan, type Detail, jobsOf, wordsTooLong, wordsToThinkOf } from '../view/art-plan';
+import { type Bounds, partWith, roundAll, shareOut } from '../tools/art/enlarged';
+import { freed } from '../tools/art/freed';
+import { merged, mergedJobs, namesIn } from '../tools/art/merged';
+import {
+  type ArtPlan,
+  type Detail,
+  type Job,
+  jobsOf,
+  metreAt,
+  wordsTooLong,
+  wordsToThinkOf,
+} from '../view/art-plan';
 import type { Cut } from '../view/painted';
 
 describe('colours', () => {
@@ -618,6 +628,14 @@ describe('what is asked of whoever paints', () => {
     for (const one of ask()) expect(one).not.toContain('what this face has');
   });
 
+  it('say how large a metre is, near and far', () => {
+    const metre = { eye: 400, at: [900, 250] as [number, number] };
+    expect(metreAt(metre, 900)).toBe(250);
+    expect(metreAt(metre, 650)).toBe(125);
+    // Nothing stands on the ground above the height of the eye.
+    expect(metreAt(metre, 300)).toBe(0);
+  });
+
   it('are told when they are longer than a painter reads', () => {
     const job = { out: 'paintings/a.webp', images: [], w: 16, h: 16, seed: 1 };
     expect(wordsTooLong([{ ...job, prompt: 'word '.repeat(400) }])).toEqual([]);
@@ -683,6 +701,31 @@ describe('what is asked of whoever paints', () => {
   });
 });
 
+describe('the sheet of a place', () => {
+  const plan = {
+    folder: '',
+    out: '',
+    cut: '',
+    style: 'a watercolour',
+    size: [1344, 752] as [number, number],
+    places: { yard: { words: 'A yard.', draw: [], things: { key: { words: 'a key', paint: [] } } } },
+  };
+  const sizes = (bleed?: [number, number]) =>
+    jobsOf({ ...plan, ...(bleed && { bleed }) }, { things: { yard: [['key']] }, items: [['x']] }).map(
+      ({ out, w, h }) => [out, w, h],
+    );
+  it('is wider than the picture where the plan wants it, and only for the place itself', () => {
+    expect(sizes([48, 32])).toEqual([
+      ['paintings/place-yard.webp', 1440, 816],
+      ['paintings/things-yard-1.webp', 1344, 752],
+      ['paintings/items-1.webp', 1344, 752],
+    ]);
+  });
+  it('is as large as the picture without it', () => {
+    expect(new Set(sizes().map(([, w, h]) => `${w} x ${h}`))).toEqual(new Set(['1344 x 752']));
+  });
+});
+
 describe('cutting only some of the paintings', () => {
   const thing = { words: 'a key', foot: 1, paint: () => {} };
   const plan = {
@@ -724,6 +767,39 @@ describe('cutting only some of the paintings', () => {
   });
 });
 
+describe('asking a painter only for some of the paintings', () => {
+  const plan = {
+    films: { ann: { words: '' }, 'ann-old': { words: '' } },
+    places: { yard: { words: '' }, 'yard-old': { words: '' } },
+    items: { rope: 'a rope' },
+  } as unknown as ArtPlan;
+  const job = (name: string, prompt = 'old') => ({ out: `paintings/${name}.webp`, prompt }) as never as Job;
+  const before = ['place-yard', 'place-yard-old', 'things-yard-1', 'things-yard-old-1', 'items-1'].map(
+    (name) => job(name),
+  );
+  const asked = (now: Job[], names: string[], old = before) =>
+    mergedJobs(plan, old, now, names).map(({ out, prompt }) => `${out.slice(10, -5)} ${prompt}`);
+
+  it('leaves the words for the others, in their order', () => {
+    expect(asked([job('place-yard', 'new'), job('things-yard-1', 'new')], ['yard'])).toEqual([
+      'place-yard new',
+      'place-yard-old old',
+      'things-yard-1 new',
+      'things-yard-old-1 old',
+      'items-1 old',
+    ]);
+  });
+  it('takes away what is not asked for any more, and nothing with a similar name', () => {
+    expect(asked([job('place-yard', 'new')], ['yard'])).not.toContain('things-yard-1 old');
+    const films = [job('film-ann-look'), job('film-ann-2'), job('film-ann-old-look'), job('film-bob-look')];
+    expect(asked([job('film-ann-look', 'new'), job('film-ann-face')], ['ann'], films)).toEqual([
+      'film-ann-look new',
+      'film-ann-old-look old',
+      'film-ann-face old',
+    ]);
+  });
+});
+
 describe('a position that somebody wants to look at', () => {
   const ann = undrawn(person({}));
   it('is named like the drawings', () => {
@@ -733,5 +809,175 @@ describe('a position that somebody wants to look at', () => {
     expect(shotNamed(ann, 'rest~blink')).toMatchObject({ shut: true });
     expect(() => shotNamed(ann, 'flies')).toThrow(/No move flies/);
     expect(() => shotNamed(ann, 'rest/above')).toThrow(/No side above/);
+  });
+});
+
+describe('a small thing on a sheet of its own', () => {
+  const size: [number, number] = [1920, 1080];
+  const sheep: Bounds = [400, 640, 160, 60];
+
+  it('is in the middle of the part that the sheet shows', () => {
+    expect(partWith([sheep], size, 4, 14)).toEqual([240, 535, 480, 270]);
+  });
+  it('is on a sheet of the whole place if it is not enlarged, however large it is', () => {
+    expect(partWith([[0, 0, 1920, 1080]], size, 1, 14)).toEqual([0, 0, 1920, 1080]);
+  });
+  it('is shown without anything that lies beyond the edge of the place', () => {
+    expect(partWith([[0, 1050, 40, 30]], size, 4, 14)).toEqual([0, 810, 480, 270]);
+    expect(partWith([[1900, 0, 20, 30]], size, 4, 14)).toEqual([1440, 0, 480, 270]);
+  });
+  it('is not enlarged so much that it and its shadow no longer fit', () => {
+    expect(partWith([[400, 640, 460, 60]], size, 4, 14)).toBeUndefined();
+    expect(partWith([[400, 640, 452, 60]], size, 4, 14)).toBeDefined();
+  });
+  it('shares a sheet only with what is near enough', () => {
+    const beside: Bounds = [600, 660, 40, 40];
+    expect(roundAll([sheep, beside])).toEqual([400, 640, 240, 60]);
+    expect(partWith([sheep, beside], size, 4, 14)).toBeDefined();
+    expect(partWith([sheep, [1200, 660, 40, 40]], size, 4, 14)).toBeUndefined();
+  });
+});
+
+describe('things that are shared out on sheets', () => {
+  const size: [number, number] = [1920, 1080];
+  const door: Bounds = [200, 360, 200, 400];
+  const lamp: Bounds = [1500, 200, 90, 120];
+  const on = (things: Parameters<typeof shareOut<string>>[0]) =>
+    shareOut(things, size, 14).map(({ ids }) => ids);
+
+  it('share one if they are in different spots', () => {
+    const things: Parameters<typeof on>[0] = [
+      ['shut', { box: door }],
+      ['open', { box: door }],
+      ['lamp', { box: lamp }],
+    ];
+    expect(on(things)).toEqual([['shut', 'lamp'], ['open']]);
+  });
+  it('come after the others if they are enlarged, and last if they are alone', () => {
+    const things: Parameters<typeof on>[0] = [
+      ['mist', { box: [0, 300, 1920, 90], alone: true }],
+      ['sheep', { box: [400, 640, 160, 60], by: 6 }],
+      ['shut', { box: door }],
+      ['mouse', { box: [1000, 640, 40, 24], by: 6 }],
+      ['lamp', { box: lamp }],
+    ];
+    expect(on(things)).toEqual([['shut', 'lamp'], ['sheep'], ['mouse'], ['mist']]);
+  });
+  it('are alone with nobody, also not with another that is', () => {
+    const things: Parameters<typeof on>[0] = [
+      ['shut', { box: door, alone: true }],
+      ['lamp', { box: lamp, alone: true }],
+    ];
+    expect(on(things)).toEqual([['shut'], ['lamp']]);
+  });
+  it('say which one is too large to be enlarged', () => {
+    expect(() => on([['mist', { box: [0, 300, 1920, 90], by: 4 }]])).toThrow(/thing mist does not fit/);
+  });
+});
+
+describe('a thing that is cut free of its place', () => {
+  type Colour = [number, number, number];
+  const GRASS: Colour = [110, 140, 70];
+  const IRON: Colour = [40, 38, 44];
+  const SMOKE: Colour = [240, 240, 236];
+  /** A row of points, or some rows of them one below another. */
+  const row = (...colours: number[][]) =>
+    new Uint8ClampedArray(colours.flatMap((c) => [...c, ...(c.length === 3 ? [255] : [])]));
+  /** A drawing in one colour, and how thick it is in each point. */
+  const drawing = (colour: Colour, ...thick: number[]) => row(...thick.map((part) => [...colour, part]));
+  const point = (pixels: Uint8ClampedArray, n: number) => [...pixels.slice(n * 4, n * 4 + 4)];
+
+  it('leaves the ground round it behind, also where it was painted a little differently', () => {
+    const free = freed(
+      row(GRASS, [116, 146, 78], IRON, [104, 136, 60]),
+      row(GRASS, GRASS, GRASS, GRASS),
+      drawing(IRON, 0, 0, 255, 0),
+      4,
+    );
+    expect([0, 1, 3].map((n) => point(free, n)[3])).toEqual([0, 0, 0]);
+    expect(point(free, 2)).toEqual([...IRON, 255]);
+  });
+  it('keeps of thin smoke only the smoke, if somebody can be seen behind it', () => {
+    const thin = GRASS.map((c, n) => Math.round((c + (SMOKE[n] as number)) / 2)) as Colour;
+    const free = freed(
+      row(GRASS, thin, SMOKE),
+      row(GRASS, GRASS, GRASS),
+      drawing(SMOKE, 0, 128, 255),
+      3,
+      true,
+    );
+    const [r, g, b, part] = point(free, 1) as [number, number, number, number];
+    expect(point(free, 2)).toEqual([...SMOKE, 255]);
+    // Lighter than it looked on the grass, seen through, and laid on the grass it is what was painted.
+    expect(part).toBeGreaterThan(110);
+    expect(part).toBeLessThan(220);
+    expect(g).toBeGreaterThan(thin[1]);
+    for (const [now, ground, painted] of [
+      [r, GRASS[0], thin[0]],
+      [g, GRASS[1], thin[1]],
+      [b, GRASS[2], thin[2]],
+    ] as const)
+      expect(Math.abs(ground + ((now - ground) * part) / 255 - painted)).toBeLessThan(3);
+  });
+  it('takes no single point and no blade of grass along that the painter has moved', () => {
+    const wide = 7;
+    const field = Array.from({ length: wide * 5 }, () => GRASS);
+    const [drawn, painted] = [field.map(() => 0), [...field]];
+    // A thing of three by three on the left, a single dark point beside it, and a dark blade far on the right.
+    for (const y of [1, 2, 3])
+      for (const x of [0, 1, 2]) [painted[y * wide + x], drawn[y * wide + x]] = [IRON, 255];
+    painted[3] = IRON;
+    for (const y of [0, 1, 2, 3, 4]) for (const x of [5, 6]) painted[y * wide + x] = IRON;
+    const free = freed(row(...painted), row(...field), drawing(IRON, ...drawn), wide);
+    expect(point(free, 2 * wide + 1)).toEqual([...IRON, 255]);
+    expect([3, 2 * wide + 5, 4 * wide + 6].map((n) => point(free, n)[3])).toEqual([0, 0, 0]);
+  });
+  it('is not there where only the drawing had smoke, but fern on grass is, if somebody can be seen behind it', () => {
+    const fern: Colour = [104, 136, 62];
+    const [meadow, drawn] = [row(GRASS, GRASS), [255, 255]];
+    expect(point(freed(row(GRASS, GRASS), meadow, drawing(SMOKE, ...drawn), 2, true), 0)[3]).toBe(0);
+    expect(point(freed(row(fern, fern), meadow, drawing(fern, ...drawn), 2, true), 0)).toEqual([
+      ...fern,
+      255,
+    ]);
+  });
+  it('is left as it was painted where it was drawn, if nobody can be seen behind it', () => {
+    // Grey smoke before a grey wall.
+    const wall: Colour = [150, 140, 130];
+    const grey: Colour = [152, 146, 140];
+    const free = freed(row(grey, grey, wall), row(wall, wall, wall), drawing(SMOKE, 255, 255, 0), 3);
+    expect(point(free, 0)).toEqual([...grey, 255]);
+    expect(point(free, 2)[3]).toBe(0);
+  });
+  it('has no hole where it is as green as the grass, but one where the grass is seen between its parts', () => {
+    const wide = 7;
+    const inside = (n: number) => n % wide > 1 && n % wide < 5 && n > wide * 2 && n < wide * 5;
+    const ring = Array.from({ length: wide * wide }, (_, n) => (inside(n) ? GRASS : IRON));
+    const meadow = row(...ring.map(() => GRASS));
+    const middle = 3 * wide + 3;
+    // As if it had been drawn in the colour that it was painted in.
+    const patched = new Uint8ClampedArray(row(...ring));
+    expect(point(freed(row(...ring), meadow, patched, wide), middle)).toEqual([...GRASS, 255]);
+    const loop = drawing(IRON, ...ring.map((_, n) => (inside(n) ? 0 : 255)));
+    expect(point(freed(row(...ring), meadow, loop, wide), middle)[3]).toBe(0);
+  });
+});
+
+describe('a thing whose ground gets its old colour back', () => {
+  it('gives the ground the whole change', () => {
+    const [light, a, b] = relit([85, -10, 40], 85, [-15, 4, -12]);
+    expect(light).toBeCloseTo(70, 5);
+    expect([a, b]).toEqual([-6, 28]);
+  });
+  it('leaves white wool white and a black face black', () => {
+    const [wool, , yellow] = relit([97, 0, 4], 85, [-15, 4, -12]);
+    expect(wool).toBeGreaterThan(92);
+    expect(yellow).toBeGreaterThan(1);
+    expect(relit([0, 0, 0], 85, [-15, 4, -12])).toEqual([0, 0, 0]);
+    expect(relit([100, 0, 0], 40, [20, 4, -12])[0]).toBe(100);
+  });
+  it('never turns light and dark round', () => {
+    const lights = [5, 20, 40, 60, 80, 95].map((light) => relit([light, 0, 0], 98, [-60, 0, 0])[0]);
+    expect(lights).toEqual([...lights].sort((one, other) => one - other));
   });
 });

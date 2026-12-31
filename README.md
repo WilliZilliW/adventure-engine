@@ -147,6 +147,7 @@ Everything else about figures is there for a game that wants it. The test world,
 | Somebody is walked around, or steps aside                    | `solid` and `yields` in the `cast`               |
 | The hand is stretched out before a thing is taken            | `move` of the `stand`, and `at` of the move      |
 | Shadow and light on those who stand in it                    | `lights` and `tint` of the `floor`               |
+| A soft shadow on the ground under everybody                  | `shadow` of the `floor`                          |
 
 A hotspot says with `stand` where something is done, and with `on` that it belongs to a figure. A line says with `mood`, `move` and `others` how everybody looks while it is spoken. Longer shows are cues, with `move`, `walk` and `glide`.
 

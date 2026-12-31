@@ -175,8 +175,8 @@ export async function openGame(url, { width = 1920, height = 1080, stored = {}, 
   };
   const click = async (x, y, button = 'left') => {
     await mouse('mouseMoved', x, y);
-    await mouse('mousePressed', x, y, button);
-    await mouse('mouseReleased', x, y, button);
+    // Nothing is waited for in between: on a computer with much to do the game would rightly take it for a held button.
+    await Promise.all(['mousePressed', 'mouseReleased'].map((t) => mouse(t, x, y, button)));
   };
   const finger = (type, x, y) =>
     send('Input.dispatchTouchEvent', { type, touchPoints: x === undefined ? [] : [{ x, y }] });
@@ -276,8 +276,7 @@ export async function openGame(url, { width = 1920, height = 1080, stored = {}, 
     /** Touches with a finger: an element, or a place. Needs `touch: true`. */
     async touch(where) {
       const [x, y] = Array.isArray(where) ? where : await findSpot(where);
-      await finger('touchStart', x, y);
-      await finger('touchEnd');
+      await Promise.all([finger('touchStart', x, y), finger('touchEnd')]);
       // The browser waits a moment to see whether it is more than a touch, and then for a frame.
       await sleep(60);
       await run('new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))');

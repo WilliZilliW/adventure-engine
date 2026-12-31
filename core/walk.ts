@@ -1,5 +1,6 @@
 /** Where somebody can walk in a room, and how. Plain geometry in stage units, no screen. */
 
+import type { Shadow } from './shade';
 import type { Area } from './types';
 
 export interface Spot {
@@ -21,6 +22,8 @@ export interface Floor {
   lights?: { area: Corner[]; tint: number }[];
   /** The colour that the light of the room gives to everybody. White without this. */
   tint?: number;
+  /** Everybody who stands on it has a soft shadow under the feet. Nobody has one without this. `{}` is an even light. */
+  shadow?: Shadow;
 }
 
 /** How far a path stays from a corner, so that it never runs along the very edge. */

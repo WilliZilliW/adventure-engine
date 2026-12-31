@@ -1,4 +1,4 @@
-import { apartFrom, fromLab, type Lab, toLab } from '../../core/colour';
+import { apartFrom, fromLab, type Lab, relit, toLab } from '../../core/colour';
 
 /** What is done to a painting before it is cut: pixels in, pixels out. */
 
@@ -19,6 +19,113 @@ export const pixelsOf = (canvas: HTMLCanvasElement): Uint8ClampedArray =>
 
 export const inSize = (image: CanvasImageSource, w: number, h: number): HTMLCanvasElement =>
   canvasOf(w, h, (ctx) => ctx.drawImage(image, 0, 0, w, h));
+
+/** A picture on a larger sheet. Round it, it goes on as in a mirror. */
+export function onLargerSheet(picture: HTMLCanvasElement, [x, y]: [number, number]): HTMLCanvasElement {
+  const { width: w, height: h } = picture;
+  return canvasOf(w + 2 * x, h + 2 * y, (ctx) => {
+    for (const across of [-1, 1, 0])
+      for (const down of [-1, 1, 0]) {
+        ctx.setTransform(
+          across ? -1 : 1,
+          0,
+          0,
+          down ? -1 : 1,
+          x + (across > 0 ? 2 * w : 0),
+          y + (down > 0 ? 2 * h : 0),
+        );
+        ctx.drawImage(picture, 0, 0);
+      }
+  });
+}
+
+/**
+ * The picture on its larger sheet, without what is round it. One that was painted in the size `w` x `h` is whole already.
+ * `moved` is how many pixels of the sheet it was painted beside its place.
+ */
+export function offLargerSheet(
+  sheet: HTMLCanvasElement,
+  [w, h]: [number, number],
+  [x, y]: [number, number],
+  [across, down]: [number, number] = [0, 0],
+): HTMLCanvasElement {
+  const { width, height } = sheet;
+  const isWhole = Math.abs(width / w - height / h) < 0.002;
+  if (isWhole && !across && !down) return sheet;
+  const by = isWhole ? width / w : width / (w + 2 * x);
+  const [left, top] = isWhole ? [0, 0] : [x * by, y * by];
+  return canvasOf(w * by, h * by, (ctx) => {
+    // Without anything round it, what is missing at one edge after it has been moved stays as it was.
+    if (isWhole) ctx.drawImage(sheet, 0, 0);
+    ctx.drawImage(sheet, -left - across, -top - down);
+  });
+}
+
+/** Where a picture has edges, and how strong they are: that is what a drawing and its painting have in common. */
+function edgesOf(image: HTMLCanvasElement, w: number, h: number): Float32Array {
+  const pixels = pixelsOf(
+    canvasOf(w, h, (ctx) => ctx.drawImage(blurred(image, image.width / w), 0, 0, w, h)),
+  );
+  const light = (i: number) =>
+    0.3 * (pixels[i * 4] as number) +
+    0.59 * (pixels[i * 4 + 1] as number) +
+    0.11 * (pixels[i * 4 + 2] as number);
+  const edges = new Float32Array(w * h);
+  for (let y = 1; y < h - 1; y++)
+    for (let x = 1; x < w - 1; x++) {
+      const i = y * w + x;
+      // A few black lines must not outweigh all the rest.
+      edges[i] = Math.min(Math.hypot(light(i + 1) - light(i - 1), light(i + w) - light(i - w)), 28);
+    }
+  return edges;
+}
+
+/**
+ * How many pixels a whole painting lies beside what it was painted over, up to `far`. A painter of whole pictures moves
+ * everything a little, always about the same way: four pixels to the left and six down in the first places. That is enough for
+ * a lamp to stand over its table when something new is drawn into the painting. Nothing if it lies as well where it is.
+ */
+export function besideBy(
+  painted: HTMLCanvasElement,
+  under: HTMLCanvasElement,
+  far: number,
+): [across: number, down: number] {
+  const search = (by: number, around: [number, number], reach: number) => {
+    const [w, h] = [Math.round(painted.width * by), Math.round(painted.height * by)];
+    const [one, two] = [edgesOf(under, w, h), edgesOf(painted, w, h)];
+    const rim = Math.ceil(far * by) + 2;
+    /** How much alike they are, from -1 to 1. */
+    const alike = (dx: number, dy: number) => {
+      let [n, a, b, aa, bb, ab] = [0, 0, 0, 0, 0, 0];
+      for (let y = rim; y < h - rim; y++)
+        for (let x = rim; x < w - rim; x++) {
+          const [p, q] = [one[y * w + x] as number, two[(y + dy) * w + x + dx] as number];
+          n++;
+          a += p;
+          b += q;
+          aa += p * p;
+          bb += q * q;
+          ab += p * q;
+        }
+      return (n * ab - a * b) / Math.sqrt((n * aa - a * a) * (n * bb - b * b) + 1e-6);
+    };
+    const middle = around.map((at) => Math.round(at * by)) as [number, number];
+    const still = alike(0, 0);
+    let [best, most] = [middle, alike(...middle)];
+    for (let dy = middle[1] - reach; dy <= middle[1] + reach; dy++)
+      for (let dx = middle[0] - reach; dx <= middle[0] + reach; dx++) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) > rim - 1) continue;
+        const sum = alike(dx, dy);
+        if (sum > most) [best, most] = [[dx, dy], sum];
+      }
+    return { best: best.map((at) => at / by) as [number, number], better: most > still + 0.01 };
+  };
+  const rough = Math.min(1, 480 / painted.width);
+  const first = search(rough, [0, 0], Math.ceil(far * rough));
+  if (!first.better) return [0, 0];
+  const { best, better } = search(1, first.best, Math.ceil(0.6 / rough));
+  return better ? best : [0, 0];
+}
 
 /** Only what is inside the outline. What is not there has no weight when it is blurred. */
 export const inside = (image: HTMLCanvasElement, mask: HTMLCanvasElement): HTMLCanvasElement =>
@@ -57,7 +164,8 @@ export function recoloured(
       Uint8ClampedArray,
     ];
     for (let i = 0; i < data.data.length; i += 4) {
-      if (data.data[i + 3] === 0) continue;
+      // Where nothing is painted there is nothing to do, and far from what is drawn no colour is known.
+      if (data.data[i + 3] === 0 || goal[i + 3] === 0) continue;
       const [now, there, wanted] = [labAt(data.data, i), labAt(broad, i), labAt(goal, i)];
       const by = [keep * 0.65, keep, keep];
       const [r, g, b] = fromLab(
@@ -102,11 +210,15 @@ export function boundsOf(canvas: HTMLCanvasElement): [number, number, number, nu
 /** To the size at which it is shown. What gets soft on the way is sharpened a little. */
 export function larger(image: HTMLCanvasElement, w: number, h: number, sharpen = 0.6): HTMLCanvasElement {
   const big = inSize(image, w, h);
-  if (w <= image.width) return big;
-  const soft = pixelsOf(blurred(big, 1.6));
-  return canvasOf(w, h, (ctx) => {
-    ctx.drawImage(big, 0, 0);
-    const data = ctx.getImageData(0, 0, big.width, big.height);
+  return w > image.width ? sharper(big, sharpen) : big;
+}
+
+/** The fine lines a little clearer. */
+export function sharper(image: HTMLCanvasElement, sharpen: number): HTMLCanvasElement {
+  const soft = pixelsOf(blurred(image, 1.6));
+  return canvasOf(image.width, image.height, (ctx) => {
+    ctx.drawImage(image, 0, 0);
+    const data = ctx.getImageData(0, 0, image.width, image.height);
     // The outermost pixels have nothing beside them to be compared with.
     for (let i = 0; i < data.data.length; i++)
       if (i % 4 !== 3 && soft[i - (i % 4) + 3] === 255)
@@ -925,28 +1037,252 @@ export function strangers(painting: HTMLCanvasElement, drawing: HTMLCanvasElemen
   return found.sort((a, b) => b.by - a.by).slice(0, 8);
 }
 
-/** The same painting twice should be equally light where nothing was changed. Brings the second one to the first. */
+/** A value of a pixel as an amount of light, and back. */
+const LINEAR = Float32Array.from({ length: 256 }, (_, i) => (i / 255) ** 2.2);
+const shown = (value: number) => 255 * Math.min(Math.max(value, 0), 1) ** (1 / 2.2);
+
+/**
+ * The light in broad strokes, for each of the four numbers of a pixel, and only from where `is` says so. In the middle of a
+ * wide piece where nothing is, it comes from that piece itself. A canvas can not do this: what is nearly transparent there
+ * keeps hardly anything of its colour, and a lantern got green and pink rings.
+ */
+export function broadLight(
+  from: Uint8ClampedArray,
+  width: number,
+  height: number,
+  reach: number,
+  is: (i: number) => boolean,
+): Float32Array {
+  // A quarter of the size is more than enough for what is so soft.
+  const [w, h] = [Math.ceil(width / 4), Math.ceil(height / 4)];
+  let sums = new Float32Array(w * h * 4);
+  for (let i = 0; i < width * height; i++) {
+    const weight = is(i) ? 1 : 1e-5;
+    const at = (Math.floor(Math.floor(i / width) / 4) * w + Math.floor((i % width) / 4)) * 4;
+    for (let n = 0; n < 3; n++)
+      sums[at + n] = (sums[at + n] as number) + weight * (LINEAR[from[i * 4 + n] as number] as number);
+    sums[at + 3] = (sums[at + 3] as number) + weight;
+  }
+  // Three times a box is as good as a bell.
+  const box = Math.max(Math.round(reach / 4), 1);
+  const along = (all: Float32Array, length: number, step: number, lines: number, next: number) => {
+    const made = new Float32Array(all.length);
+    for (let line = 0; line < lines; line++)
+      for (let n = 0; n < 4; n++) {
+        const at = (k: number) => (line * next + Math.min(Math.max(k, 0), length - 1) * step) * 4 + n;
+        for (let k = 0; k < length; k++) {
+          let sum = 0;
+          for (let d = -box; d <= box; d++) sum += all[at(k + d)] as number;
+          made[at(k)] = sum;
+        }
+      }
+    return made;
+  };
+  for (let turn = 0; turn < 3; turn++) sums = along(along(sums, w, 1, h, w), h, w, w, 1);
+  const whole = 16 * (2 * box + 1) ** 6;
+  const made = new Float32Array(width * height * 4);
+  for (let y = 0; y < height; y++) {
+    const v = Math.min(Math.max((y + 0.5) / 4 - 0.5, 0), h - 1);
+    const [top, down] = [Math.floor(v), v - Math.floor(v)];
+    for (let x = 0; x < width; x++) {
+      const u = Math.min(Math.max((x + 0.5) / 4 - 0.5, 0), w - 1);
+      const [left, across] = [Math.floor(u), u - Math.floor(u)];
+      const [right, under] = [Math.min(left + 1, w - 1), Math.min(top + 1, h - 1)];
+      const mix = (n: number) => {
+        const at = (cx: number, cy: number) => sums[(cy * w + cx) * 4 + n] as number;
+        return (
+          (at(left, top) * (1 - across) + at(right, top) * across) * (1 - down) +
+          (at(left, under) * (1 - across) + at(right, under) * across) * down
+        );
+      };
+      const weight = mix(3);
+      for (let n = 0; n < 3; n++) made[(y * width + x) * 4 + n] = mix(n) / weight;
+      // How much of what is near counts, from 0 to 1.
+      made[(y * width + x) * 4 + 3] = weight / whole;
+    }
+  }
+  return made;
+}
+
+/** How far the light reaches that falls on two drawings of one place in different ways, in pixels of a painting. */
+const REACH = 26;
+/** Colours that are further apart than this in the same light belong to different things. */
+const OTHER = 16;
+
+/**
+ * One painting at another hour: it gets the light that `other` has and `drawing` has not. What stands only in one of the two
+ * is taken from `other`, drawn as it is, and so is all that lies outside `stays` or under `anew`. Whoever paints over it finds the same
+ * place again, down to the last blade of grass. With `only` nothing has changed but what is under `anew`.
+ */
+export function inLight(
+  painting: HTMLCanvasElement,
+  drawing: HTMLCanvasElement,
+  other: HTMLCanvasElement,
+  stays?: HTMLCanvasElement,
+  anew?: HTMLCanvasElement,
+  only = false,
+): HTMLCanvasElement {
+  const { width, height } = painting;
+  const soft = [drawing, other].map((one) => blurred(inSize(one, width, height), 1.2));
+  const [then, now] = soft.map(pixelsOf) as [Uint8ClampedArray, Uint8ClampedArray];
+  const count = width * height;
+  const apart = new Float32Array(count);
+  let light: [Float32Array, Float32Array] | undefined;
+  /** What a colour becomes there, or what it was before with `undone`. */
+  const lit = (value: number, i: number, undone = false): number => {
+    const [before, after] = light as [Float32Array, Float32Array];
+    const [from, to] = [(before[i] as number) + 1e-3, (after[i] as number) + 1e-3];
+    return value * Math.min(undone ? from / to : to / from, 40);
+  };
+  const inThe = (from: Uint8ClampedArray, k: number, undone: boolean) => {
+    const [r, g, b] = [0, 1, 2].map((n) =>
+      shown(lit(LINEAR[from[k + n] as number] as number, k + n, undone)),
+    ) as [number, number, number];
+    return toLab(r, g, b);
+  };
+  const broad = (from: Uint8ClampedArray, is: (i: number) => boolean) =>
+    broadLight(from, width, height, REACH, is);
+  /** The same in the middle of something large and new too, where nothing near counts: there it comes from farther away. */
+  const across = (from: Uint8ClampedArray, is: (i: number) => boolean) => {
+    const [near, far] = [broad(from, is), broadLight(from, width, height, REACH * 5, is)];
+    return near.map((value, i) => {
+      const share = near[i - (i % 4) + 3] as number;
+      return (value * share + (far[i] as number) * 0.02) / (share + 0.02);
+    });
+  };
+  // First from everything, and then only from what is the same in both.
+  for (let round = 0; round < 4; round++) {
+    const same = (i: number) => (apart[i] as number) <= OTHER;
+    light = [broad(then, same), broad(now, same)];
+    for (let i = 0; i < count; i++) {
+      const k = i * 4;
+      // By night everything is nearly the same dark, and only in the light of the day one sees what has changed.
+      apart[i] = Math.max(
+        apartFrom(inThe(then, k, false), labAt(now, k)),
+        apartFrom(labAt(then, k), inThe(now, k, true)) * 0.7,
+      );
+    }
+  }
+  const masked = (is: (i: number) => boolean) =>
+    canvasOf(width, height, (ctx) => {
+      const data = ctx.createImageData(width, height);
+      for (let i = 0; i < count; i++) if (is(i)) data.data[i * 4 + 3] = 255;
+      ctx.putImageData(data, 0, 0);
+    });
+  /** At the edge of a picture half of a blurred mask would come from outside, where nothing is, and be seen as a pale line. */
+  const softMask = (mask: HTMLCanvasElement, by: number) => {
+    const more = Math.ceil(by * 4);
+    const large = blurred(onLargerSheet(mask, [more, more]), by);
+    return pixelsOf(canvasOf(width, height, (ctx) => ctx.drawImage(large, -more, -more)));
+  };
+  /** Threads along an edge go, and what is left gets a rim. */
+  const alphaOf = (mask: HTMLCanvasElement, by: number, over: number) => {
+    const pixels = softMask(mask, by);
+    return masked((i) => (pixels[i * 4 + 3] as number) > over);
+  };
+  const outside = stays && pixelsOf(inSize(stays, width, height));
+  const told = anew && pixelsOf(inSize(anew, width, height));
+  const found = pixelsOf(
+    alphaOf(
+      masked((i) => !only && (apart[i] as number) > OTHER),
+      2,
+      190,
+    ),
+  );
+  const all = masked((i) => (found[i * 4 + 3] as number) > 0 || (told?.[i * 4 + 3] ?? 0) > 128);
+  const things = pixelsOf(alphaOf(all, 5, 20));
+  const share = softMask(
+    masked((i) => (things[i * 4 + 3] as number) > 0 || (outside?.[i * 4 + 3] ?? 255) < 128),
+    2,
+  );
+  const drawn = pixelsOf(inSize(other, width, height));
+  const under = pixelsOf(inSize(painting, width, height));
+  // What is drawn into it gets the tone that the painter has given to everything round it.
+  const kept = (i: number) => share[i * 4 + 3] === 0;
+  const [tone, plain, before, after] = [
+    across(under, kept),
+    across(drawn, kept),
+    across(then, kept),
+    across(now, kept),
+  ];
+  const toned = (i: number) => {
+    const lighter = Math.min(((after[i] as number) + 1e-3) / ((before[i] as number) + 1e-3), 40);
+    const [from, to] = [plain[i] as number, Math.min((tone[i] as number) * lighter, 1)];
+    const by = Math.min(Math.max((to + 0.01) / (from + 0.01), 0.4), 2.5);
+    return shown((LINEAR[drawn[i] as number] as number) * by);
+  };
+  return canvasOf(width, height, (ctx) => {
+    const data = ctx.createImageData(width, height);
+    for (let i = 0; i < data.data.length; i++) {
+      if (i % 4 === 3) {
+        data.data[i] = 255;
+        continue;
+      }
+      const at = i - (i % 4) + 3;
+      const part = (share[at] as number) / 255;
+      const old = part < 1 ? shown(lit(LINEAR[under[i] as number] as number, i)) : 0;
+      const out = (outside?.[at] ?? 255) < 128;
+      const fresh = part > 0 ? (out ? (drawn[i] as number) : toned(i)) : 0;
+      data.data[i] = old * (1 - part) + fresh * part;
+    }
+    ctx.putImageData(data, 0, 0);
+  });
+}
+
+/**
+ * The same painting twice should have the same colours where nothing was changed. Brings the second one to the first, spot by
+ * spot: a painter who makes sunny grass yellower and leaves the shade as it was would give everything on the grass a rim.
+ * Within `away` pixels of what was changed nothing is compared, because its shadow lies there. It gets what is round that.
+ */
 export function sameLight(
   painting: HTMLCanvasElement,
   before: HTMLCanvasElement,
   changed: HTMLCanvasElement,
+  away = 8,
 ): HTMLCanvasElement {
   const { width, height } = before;
   const now = inSize(painting, width, height);
-  const [a, b, mask] = [pixelsOf(now), pixelsOf(before), pixelsOf(blurred(changed, 8))];
-  const by: Lab = [0, 0, 0];
-  let count = 0;
-  for (let i = 0; i < a.length; i += 4 * 11) {
-    if ((mask[i + 3] as number) > 0) continue;
-    const [one, other] = [labAt(a, i), labAt(b, i)];
-    for (const n of [0, 1, 2] as const) by[n] += other[n] - one[n];
+  const near = blurred(changed, away);
+  const itself = pixelsOf(changed);
+  // Where nothing is left to compare there is a hole. A blur fills it from its edge, and `full` says how much it found.
+  const round = (one: HTMLCanvasElement) =>
+    canvasOf(width, height, (ctx) => {
+      ctx.drawImage(one, 0, 0);
+      ctx.globalCompositeOperation = 'destination-out';
+      for (let turn = 0; turn < 6; turn++) ctx.drawImage(near, 0, 0);
+    });
+  const [a, b] = [round(now), round(before)];
+  const [allA, allB] = [pixelsOf(a), pixelsOf(b)];
+  const mean: Lab = [0, 0, 0];
+  let [count, middle] = [0, 0];
+  for (let i = 0; i < allA.length; i += 4 * 11) {
+    if (allA[i + 3] !== 255) continue;
+    const [one, other] = [labAt(allA, i), labAt(allB, i)];
+    for (const n of [0, 1, 2] as const) mean[n] += other[n] - one[n];
+    middle += one[0];
     count++;
   }
+  const [broadA, broadB] = [a, b].map((one) => pixelsOf(blurred(one, away * 4))) as [
+    Uint8ClampedArray,
+    Uint8ClampedArray,
+  ];
   return canvasOf(width, height, (ctx) => {
     ctx.drawImage(now, 0, 0);
     const data = ctx.getImageData(0, 0, width, height);
     for (let i = 0; i < data.data.length; i += 4) {
-      const lab = labAt(data.data, i).map((c, n) => c + (by[n] ?? 0) / Math.max(count, 1)) as Lab;
+      const full = Math.min((broadA[i + 3] as number) / 64, 1);
+      const [one, other] = [labAt(broadA, i), labAt(broadB, i)];
+      const by = [0, 1, 2].map(
+        (n) =>
+          ((other[n] as number) - (one[n] as number)) * full +
+          ((mean[n] as number) / Math.max(count, 1)) * (1 - full),
+      ) as Lab;
+      // The ground beside it grows darker or lighter as a whole. Only the thing itself keeps its white and its black. What is
+      // nearly white takes little of the colour in both: paper between two blades of grass would become blue.
+      const old = labAt(data.data, i);
+      const [light, ...tint] = relit(old, full > 0.5 ? one[0] : middle / Math.max(count, 1), by);
+      const part = (itself[i + 3] as number) / 255;
+      const lab: Lab = [(old[0] + by[0]) * (1 - part) + light * part, ...tint];
       const [r, g, blue] = fromLab(lab);
       data.data[i] = r;
       data.data[i + 1] = g;

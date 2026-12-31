@@ -5,15 +5,19 @@ import type { DrawnPuppet } from '../../view/figures';
 import { type DrawnFilm, drawFilm, keyOf, reachOf, SPARE } from '../../view/films';
 import { loadImage } from '../../view/painted';
 import { drawSheets, FACE } from '../../view/sheets';
+import { type Bounds, shareOut, type Wanted } from './enlarged';
 import type { Piece } from './heads';
 import {
   type Box,
+  besideBy,
   boundsOf,
   type Ctx,
   canvasOf,
   cutOut,
+  inLight,
   inSize,
   movedBy,
+  offLargerSheet,
   pixelsOf,
   recoloured,
 } from './paint-over';
@@ -23,9 +27,11 @@ export const plan = (await import(/* @vite-ignore */ new URLSearchParams(locatio
   .plan as ArtPlan;
 if (!plan) throw new Error('The module has to export `plan`');
 export const [W, H] = plan.size ?? [1344, 752];
+/** What is painted round the picture of a place, and never used. */
+export const bleed = plan.bleed ?? ([0, 0] as [number, number]);
+/** So many pixels a painting of a place is looked for beside where it was drawn. */
+const FAR = 14;
 export const paper = plan.paper ?? '#e9e2d0';
-
-export type Bounds = [x: number, y: number, w: number, h: number];
 
 /** Units round a thing that are taken along with it, for its shadow and its light. */
 export const ROUND = 14;
@@ -296,43 +302,55 @@ export function likePaper(mask: HTMLCanvasElement): number {
   return same / Math.max(all, 1);
 }
 
-/**
- * The things of a place, in as few further pictures as it takes. Those that are in the same spot, such as an open door and
- * a shut one, are never in the same picture.
- */
-export function thingsOf(
-  name: string,
-): { ids: string[]; draw: (ctx: Ctx) => void; bounds: Map<string, Bounds> }[] {
+/** The things on one sheet. `view` is the part of the place that the sheet shows: all of it, unless they are enlarged. */
+export interface Round {
+  ids: string[];
+  draw: (ctx: Ctx) => void;
+  bounds: Map<string, Bounds>;
+  view: Bounds;
+}
+
+/** The things of a place, in as few further pictures as it takes (`shareOut`). What waits is in none. */
+export function thingsOf(name: string): Round[] {
   const { things = {}, w, h, drawn } = placeOf(name);
-  const rounds: { ids: string[]; bounds: Map<string, Bounds> }[] = [];
-  for (const [id, { paint }] of Object.entries(things)) {
-    const box = boundsOf(drawn(paint, [w, h]));
-    if (!box) throw new Error(`The thing ${id} of ${name} is empty`);
-    const [x, y, wide, high] = box;
-    const free = ({ bounds }: { bounds: Map<string, Bounds> }) =>
-      [...bounds.values()].every(
-        ([ox, oy, ow, oh]) =>
-          x > ox + ow + ROUND * 2 ||
-          ox > x + wide + ROUND * 2 ||
-          y > oy + oh + ROUND * 2 ||
-          oy > y + high + ROUND * 2,
-      );
-    const round: (typeof rounds)[number] = rounds.find(free) ?? { ids: [], bounds: new Map() };
-    if (round.ids.length === 0) rounds.push(round);
-    round.ids.push(id);
-    round.bounds.set(id, box);
-  }
-  return rounds.map((round) => ({
-    ...round,
+  const wanted = Object.entries(things)
+    .filter(([, { waits }]) => !waits)
+    .map(([id, { paint, enlarged, alone }]): [string, Wanted] => {
+      const box = boundsOf(drawn(paint, [w, h]));
+      if (!box) throw new Error(`The thing ${id} of ${name} is empty`);
+      return [id, { box, by: enlarged, alone }];
+    });
+  const boxes = new Map(wanted.map(([id, { box }]) => [id, box]));
+  return shareOut(wanted, [w, h], ROUND).map(({ ids, view }) => ({
+    ids,
+    view,
+    bounds: new Map(ids.map((id) => [id, boxes.get(id) as Bounds])),
     draw: (ctx) => {
+      const { width, height } = ctx.canvas;
+      const [x, y, wide, high] = view;
       const all = drawn(
-        round.ids.flatMap((id) => things[id]?.paint ?? []),
-        [ctx.canvas.width, ctx.canvas.height],
+        ids.flatMap((id) => things[id]?.paint ?? []),
+        [Math.round((width * w) / wide), Math.round((height * h) / high)],
       );
-      ctx.drawImage(all, 0, 0);
+      ctx.drawImage(all, (-x * width) / wide, (-y * height) / high);
     },
   }));
 }
+
+/** What a sheet of things shows of a picture of the whole place. */
+export const partOf = (
+  picture: HTMLCanvasElement,
+  name: string,
+  [x, y, wide, high]: Bounds,
+  [width, height] = [picture.width, picture.height],
+): HTMLCanvasElement => {
+  const { w, h } = placeOf(name);
+  const [across, down] = [picture.width / w, picture.height / h];
+  return canvasOf(width, height, (ctx) => {
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(picture, x * across, y * down, wide * across, high * down, 0, 0, width, height);
+  });
+};
 
 /** So many carried things go on one sheet, and still have some detail. */
 const MOST = 15;
@@ -394,10 +412,33 @@ export const painting = async (name: string): Promise<HTMLCanvasElement | undefi
   return inSize(image, image.naturalWidth, image.naturalHeight);
 };
 
+/** What a place is painted over: the drawing of it, or the painting of the same place at the hour that comes `after`. */
+export async function underPlace(name: string): Promise<HTMLCanvasElement | undefined> {
+  const { after, whole, drawn } = placeOf(name);
+  if (!after) return whole([W, H]);
+  const base = await finishedPlace(after.place);
+  if (!base) return undefined;
+  return inLight(
+    inSize(base, W, H),
+    placeOf(after.place).whole([W, H]),
+    whole([W, H]),
+    after.stays && drawn(after.stays, [W, H]),
+    after.anew && drawn(after.anew, [W, H]),
+    after.only,
+  );
+}
+
+/** A painting of a whole place, so that everything in it lies where it was drawn. */
+export function laidBack(sheet: HTMLCanvasElement, under: HTMLCanvasElement): HTMLCanvasElement {
+  const moved = besideBy(offLargerSheet(sheet, [W, H], bleed), under, FAR);
+  return offLargerSheet(sheet, [W, H], bleed, moved);
+}
+
 /** The painting of a place with its broad colours brought back towards those of the drawing. Everything goes by this one. */
 export async function finishedPlace(name: string): Promise<HTMLCanvasElement | undefined> {
-  const raw = await painting(`place-${name}`);
-  if (!raw) return undefined;
+  const sheet = await painting(`place-${name}`);
+  if (!sheet) return undefined;
+  const raw = laidBack(sheet, (await underPlace(name)) as HTMLCanvasElement);
   const { whole, keep = 0.35 } = placeOf(name);
   return recoloured(raw, whole([raw.width, raw.height]), (60 * raw.width) / W, keep);
 }

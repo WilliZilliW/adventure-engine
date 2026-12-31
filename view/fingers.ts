@@ -30,8 +30,8 @@ export class Fingers {
   /** The thing whose name has been told. */
   private told: string | undefined;
   private usedFinger = false;
-  /** When a finger last came down, and whether what it does has been done already. */
-  private down = 0;
+  /** When a finger was last on the screen, and whether what it does has been done already. */
+  private last = 0;
   private done = false;
   private known = false;
 
@@ -48,6 +48,15 @@ export class Fingers {
       },
       early,
     );
+    // The click comes when the finger goes up, however long it has rested.
+    for (const type of ['pointerup', 'pointercancel'] as const)
+      window.addEventListener(
+        type,
+        ({ pointerType, isPrimary }) => {
+          if (pointerType === 'touch' && isPrimary) this.last = performance.now();
+        },
+        early,
+      );
     stage.addEventListener('click', (event) => this.click(event), early);
     // Some browsers have a long press of their own and others do not. This way it is the same in all of them.
     stage.addEventListener(
@@ -67,7 +76,7 @@ export class Fingers {
   }
 
   private press(down: PointerEvent): void {
-    this.down = performance.now();
+    this.last = performance.now();
     this.done = false;
     const on = down.target as Element;
     const thing = on.closest('.hotspot, .item');
@@ -121,7 +130,7 @@ export class Fingers {
 
   private click(event: MouseEvent): void {
     // A screen reader clicks without a finger, and has told the name already.
-    if (!this.usedFinger || !event.isTrusted || performance.now() - this.down > 2 * LONG + 1000) return;
+    if (!this.usedFinger || !event.isTrusted || performance.now() - this.last > 2 * LONG + 1000) return;
     const on = event.target as Element;
     const stop = () => {
       event.stopPropagation();

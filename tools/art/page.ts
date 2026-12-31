@@ -1,12 +1,23 @@
 import { HEAD, headIn, poseOf, type Shot, shotNamed, shotsOf } from '../../core/film';
 import { type Laid, layOut } from '../../core/puppet';
-import { CLOSE, type Drawn, type FilmPlan, jobsOf, wordsTooLong, wordsToThinkOf } from '../../view/art-plan';
+import {
+  CLOSE,
+  type Drawn,
+  type FilmPlan,
+  type Job,
+  jobsOf,
+  metreAt,
+  type PlacePlan,
+  wordsTooLong,
+  wordsToThinkOf,
+} from '../../view/art-plan';
 import type { DrawnPuppet } from '../../view/figures';
 import { type DrawnFilm, drawFilm } from '../../view/films';
 import type { Cut } from '../../view/painted';
 import { stamp } from '../../view/plain';
 import { cutFilms, cutItems, cutPlaces, cutSheets, type Out, png } from './cutting';
 import {
+  bleed,
   faceName,
   filmsOf,
   finishedPlace,
@@ -14,24 +25,74 @@ import {
   itemsOf,
   likePaper,
   paper,
+  partOf,
   placeOf,
   plan,
   sheetsOf,
   thingsOf,
+  underPlace,
   W,
 } from './drawn';
 import { contact } from './looks';
-import { merged, namesIn } from './merged';
-import { type Box, canvasOf } from './paint-over';
+import { merged, mergedJobs, namesIn } from './merged';
+import { type Box, canvasOf, onLargerSheet } from './paint-over';
 
 /**
  * The part of `tools/art.mjs` that needs a canvas. What is made waits in `window.made` until the tool has written it down.
  */
 
-/** One figure in a few positions, as large as they go. For somebody who is drawing it. */
+/** Where the sticks stand in a place, if nobody says where: near and far, from side to side. */
+const STICKS = Array.from({ length: 15 }, (_, i): [x: number, near: number] => [
+  0.04 + ((i * 0.382) % 1) * 0.92,
+  [0.96, 0.72, 0.5, 0.32, 0.16][i % 5] as number,
+]);
+
+/**
+ * A place as it is drawn, with sticks of one metre in it, in four parts. A word such as `640,700` puts one there, and every
+ * other word is a thing. Without any thing all of them are seen.
+ */
+function seePlace(name: string, wanted: string[]): Record<string, string> {
+  const { w, h, metre, things = {}, drawn, whole } = placeOf(name);
+  const spots = wanted.filter((one) => /^[\d.]+,[\d.]+$/.test(one)).map((one) => one.split(',').map(Number));
+  const ids = wanted.filter((one) => !one.includes(','));
+  const strange = ids.filter((id) => !things[id]);
+  if (strange.length > 0)
+    throw new Error(`No ${strange.join(', ')} in ${name}. There are ${Object.keys(things).join(', ')}`);
+  if (spots.length > 0 && !metre) throw new Error(`Say in the plan of ${name} how large a \`metre\` is`);
+  const shown = ids.length > 0 ? ids : Object.keys(things);
+  const picture = canvasOf(w, h, (ctx) => {
+    ctx.drawImage(whole([w, h]), 0, 0);
+    ctx.drawImage(
+      drawn(
+        shown.flatMap((id) => things[id]?.paint ?? []),
+        [w, h],
+      ),
+      0,
+      0,
+    );
+    if (!metre) return;
+    const all =
+      spots.length > 0 ? spots : STICKS.map(([x, near]) => [x * w, metre.eye + near * (h - metre.eye)]);
+    ctx.fillStyle = '#ff2f6d';
+    ctx.fillRect(0, metre.eye - 1, w, 2);
+    for (const [x = 0, y = 0] of all.sort(([, a = 0], [, b = 0]) => a - b)) {
+      const high = metreAt(metre, y);
+      const wide = Math.max(3, high * 0.045);
+      for (let i = 0; i < 4; i++) {
+        ctx.fillStyle = i % 2 ? '#ffffff' : '#ff2f6d';
+        ctx.fillRect(x - wide / 2, y - (high * (i + 1)) / 4, wide, high / 4);
+      }
+    }
+  });
+  return { 'look/see.png': png(picture), notes: '[]' };
+}
+
+/** One figure in a few positions, as large as they go, or a place with everything in it. For somebody who is drawing it. */
 async function see(name: string, wanted: string[]): Promise<Record<string, string>> {
   const puppet = plan.figures?.[name];
-  if (!puppet) throw new Error(`No figure ${name}. There are ${Object.keys(plan.figures ?? {}).join(', ')}`);
+  if (!puppet && plan.places?.[name]) return seePlace(name, wanted);
+  if (!puppet)
+    throw new Error(`No ${name}. There are ${Object.keys({ ...plan.figures, ...plan.places }).join(', ')}`);
   const shots = (wanted.length > 0 ? wanted : ['rest']).map((one) =>
     shotNamed(puppet, one, plan.films?.[name]?.moves),
   );
@@ -39,12 +100,22 @@ async function see(name: string, wanted: string[]): Promise<Record<string, strin
   return { 'look/see.png': png((drawn as DrawnFilm).picture), notes: '[]' };
 }
 
-/** Everything that whoever paints needs. */
-async function sources(): Promise<Record<string, string>> {
+/** These names, or everything without any. */
+function wantedOf(names: string[]): (name: string) => boolean {
+  const known = namesIn(plan);
+  const strange = names.filter((name) => !known.includes(name));
+  if (strange.length > 0) throw new Error(`${strange.join(', ')}? In the plan are ${known.join(', ')}`);
+  return (name) => names.length === 0 || names.includes(name);
+}
+
+/** Everything that whoever paints needs. With names only for those, and what was asked for the others `before` stays. */
+async function sources(asked: string[] = [], before?: Job[]): Promise<Record<string, string>> {
+  const wanted = wantedOf(asked);
   const made: Record<string, string> = {};
   const names: Record<string, string[]> = {};
   const notes: string[] = wordsToThinkOf(plan);
   for (const [name, sheet] of Object.entries(plan.sheets ?? {})) {
+    if (!wanted(name)) continue;
     names[name] = [];
     for (const { name: one, picture, mask } of sheetsOf(name, sheet)) {
       made[`sources/sheet-${one}.png`] = png(picture);
@@ -52,8 +123,16 @@ async function sources(): Promise<Record<string, string>> {
       names[name].push(one);
     }
   }
-  for (const name of Object.keys(plan.places ?? {})) {
-    made[`sources/place-${name}.png`] = png(placeOf(name).whole([W, H]));
+  const places: string[] = [];
+  for (const name of Object.keys(plan.places ?? {}).filter(wanted)) {
+    const under = await underPlace(name);
+    if (under) {
+      places.push(name);
+      made[`sources/place-${name}.png`] = png(onLargerSheet(under, bleed));
+    } else
+      notes.push(
+        `${name} is painted over the painting of ${plan.places?.[name]?.after?.place}. Paint that one, and run \`sources\` again`,
+      );
   }
   const tooPale = (what: string, mask: HTMLCanvasElement) => {
     const share = likePaper(mask);
@@ -63,7 +142,7 @@ async function sources(): Promise<Record<string, string>> {
       );
   };
   const things: Record<string, string[][]> = {};
-  for (const name of Object.keys(plan.places ?? {})) {
+  for (const name of places) {
     const rounds = thingsOf(name);
     if (rounds.length === 0) continue;
     const base = await finishedPlace(name);
@@ -71,16 +150,16 @@ async function sources(): Promise<Record<string, string>> {
       notes.push(`${name} has things that are drawn into its painting. Paint it, and run \`sources\` again`);
       continue;
     }
-    rounds.forEach(({ draw }, i) => {
+    rounds.forEach(({ draw, view }, i) => {
       const drawnInto = canvasOf(W, H, (ctx) => {
-        ctx.drawImage(base, 0, 0, W, H);
+        ctx.drawImage(partOf(base, name, view, [W, H]), 0, 0);
         draw(ctx);
       });
       made[`sources/things-${name}-${i + 1}.png`] = png(drawnInto);
     });
     things[name] = rounds.map(({ ids }) => ids);
   }
-  const items = itemsOf().map(({ ids, boxes, picture, mask }, i) => {
+  const items = (wanted('items') ? itemsOf() : []).map(({ ids, boxes, picture, mask }, i) => {
     made[`sources/items-${i + 1}.png`] = png(picture);
     ids.forEach((id, n) => {
       const { x, y, w, h } = boxes[n] as Box;
@@ -90,13 +169,14 @@ async function sources(): Promise<Record<string, string>> {
     return ids;
   });
   for (const [name, puppet] of Object.entries(plan.figures ?? {}))
-    made[`sources/figure-${name}.png`] = png(contact(puppet));
+    if (wanted(name)) made[`sources/figure-${name}.png`] = png(contact(puppet));
   const films: Record<string, string[]> = {};
   const others: Record<string, string[]> = {};
   const heads: NonNullable<Drawn['heads']> = {};
   const looks: Record<string, Shot[]> = {};
   const seen: NonNullable<Drawn['seen']> = {};
   for (const [name, film] of Object.entries(plan.films ?? {})) {
+    if (!wanted(name)) continue;
     const { look, ways } = await filmsOf(name, film);
     for (const { name: one, drawn } of [look, ...ways.flatMap((way) => way.films)])
       made[`sources/film-${one}.png`] = png(drawn.picture);
@@ -114,7 +194,12 @@ async function sources(): Promise<Record<string, string>> {
       heads[name] = [...(heads[name] ?? []), ...faces.map((face) => ({ name: faceName(way, face), face }))];
     });
   }
-  const jobs = jobsOf(plan, { sheets: names, looks, films, others, seen, heads, things, items });
+  const only = <T>(all: Record<string, T> = {}) =>
+    Object.fromEntries(Object.entries(all).filter(([name]) => wanted(name)));
+  const ready = Object.fromEntries(places.map((name) => [name, plan.places?.[name] as PlacePlan]));
+  const some = { ...plan, places: ready, sheets: only(plan.sheets), films: only(plan.films) };
+  const now = jobsOf(some, { sheets: names, looks, films, others, seen, heads, things, items });
+  const jobs = before && asked.length > 0 ? mergedJobs(plan, before, now, asked) : now;
   notes.push(...wordsTooLong(jobs));
   if (notes.length > 0) made.notes = JSON.stringify(notes);
   made['jobs.json'] = JSON.stringify(jobs, null, 1);
@@ -126,11 +211,8 @@ async function sources(): Promise<Record<string, string>> {
  * stays as it was cut `before`.
  */
 async function cut(names: string[] = [], before?: Cut): Promise<Record<string, string>> {
-  const known = namesIn(plan);
-  const strange = names.filter((name) => !known.includes(name));
-  if (strange.length > 0) throw new Error(`${strange.join(', ')}? In the plan are ${known.join(', ')}`);
+  const wanted = wantedOf(names);
   const out: Out = { made: {}, cut: { sheets: {}, places: {}, open: [] }, notes: [] };
-  const wanted = (name: string) => names.length === 0 || names.includes(name);
   await cutSheets(out, wanted);
   await cutFilms(out, wanted);
   if (wanted('items')) await cutItems(out);

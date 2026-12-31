@@ -94,7 +94,8 @@ export const handsChecks = (folder) => ({
     assert.equal(await told(game), null);
   },
   async 'a finger that rests is the right button'(game) {
-    await game.rest(spot('book'));
+    // However long it rests: after two seconds the click at the end was once taken for that of a screen reader.
+    await game.rest(spot('book'), () => game.sleep(2300));
     await game.until(`${line} === "A book."`);
     await game.settle();
     assert.equal((await game.state()).flags.read, false);

@@ -10,9 +10,24 @@ export interface PlacePlan {
   light?: string;
   /** Draws it, with everything that stands in it. Figures are left out. */
   draw: Paint[];
+  /**
+   * The place at another hour, or after something has happened there: the name of the one that is painted first. This one is
+   * then painted over that painting, in the light of the drawing here, and only what is drawn in another way here is drawn
+   * into it. So both are seen to be the same place. `stays` covers what keeps its painting where the rest is something else
+   * altogether, such as the ground under another sky. Without it that is everything. `anew` covers what has gone, come or
+   * changed. Most of that is found without it, but not what is hard to see in the dark. With `only` nothing else is looked
+   * for: a strong light, such as a fire by night, is easily taken for something else.
+   */
+  after?: { place: string; stays?: Paint[]; anew?: Paint[]; only?: boolean };
   /** What stands in front of the figures. It is cut out of the picture with the outline that is drawn here. */
   layers?: Omit<Layer, 'key' | 'box'>[];
   size?: [w: number, h: number];
+  /**
+   * How large a metre is. `eye` is the height of the eyes of whoever looks, where the ground would end if it were flat, and
+   * `at: [750, 231]` says that something a metre high which stands at the height of 750 is 231 high in the picture. `see yard`
+   * then puts sticks of a metre all over the place, and one sees what is too large and what is too small.
+   */
+  metre?: { eye: number; at: [y: number, high: number] };
   /**
    * What comes and goes. The place is painted without it. Then `sources` draws it into the finished painting, it is painted
    * there, and only it is cut out. The best names are those of the hotspots.
@@ -25,6 +40,10 @@ export interface PlacePlan {
   keep?: number;
 }
 
+/** How high something of one metre is in the picture, if it stands on the ground at the height `y`. */
+export const metreAt = ({ eye, at: [y0, high] }: NonNullable<PlacePlan['metre']>, y: number): number =>
+  Math.max(0, (high * (y - eye)) / (y0 - eye));
+
 /** Something in a place that is not always there, or that changes: what can be taken, a door that has been opened. */
 export interface ThingPlan {
   /** What it is. `an old iron horseshoe on a nail over the door` */
@@ -32,6 +51,26 @@ export interface ThingPlan {
   paint: Paint[];
   /** Where it meets the ground, if figures can go behind it. It is a part of the picture behind them without this. */
   foot?: number;
+  /**
+   * It is not painted yet, and is on no sheet: somebody has to agree to its drawing first, as with people and animals that
+   * are drawn into a place. Until then the game shows it as it is drawn.
+   */
+  waits?: boolean;
+  /**
+   * So many times larger it is painted, on a sheet that shows only what is round it, and `cut` makes it small again. For
+   * what is small in its place, such as sheep far away: a painter makes them as large as sheep in a picture usually are.
+   */
+  enlarged?: number;
+  /**
+   * It gets a sheet of its own. For what a painter makes like something else that is on the same sheet: veils of mist became
+   * columns of smoke beside a fire that smoked.
+   */
+  alone?: boolean;
+  /**
+   * 0 to 1: how far its broad colours go back to those of its drawing. None of the way without this. For what comes out in
+   * the light of a day whatever was drawn: a white banner by night, a white cloth in the evening.
+   */
+  keep?: number;
 }
 
 /** Something that can be carried, as it is seen in the pocket. */
@@ -116,6 +155,12 @@ export interface ArtPlan {
   paper?: string;
   /** The size of what is painted. Models want multiples of 16. */
   size?: [w: number, h: number];
+  /**
+   * How much wider the sheet of a place is than the picture, to the left and right and above and below: `[48, 32]`. The
+   * drawing goes on there as in a mirror, and what is painted there is never used. A painter in watercolour leaves the edges
+   * of the sheet ragged and white, whatever is asked for, and with this they do not reach the picture. Not without this.
+   */
+  bleed?: [x: number, y: number];
   figures?: Record<string, DrawnPuppet>;
   sheets?: Record<string, SheetPlan>;
   places?: Record<string, PlacePlan>;
@@ -288,17 +333,20 @@ export function jobsOf(
   { sheets = {}, looks = {}, films = {}, others = {}, seen = {}, heads = {}, things = {}, items = [] }: Drawn,
 ): Job[] {
   const [w, h] = plan.size ?? [1344, 752];
+  const [bx, by] = plan.bleed ?? [0, 0];
   const jobs: Job[] = [];
   const manner = (like: string[]) =>
     like.length > 0 ? ' It is painted by the same hand and with the same colours as the other picture.' : '';
   const even = ', in soft even light';
-  for (const [name, { words, light = plan.light, seed = 4, like = [] }] of Object.entries(plan.places ?? {}))
+  for (const [name, { words, light = plan.light, seed = 4, like = [], after }] of Object.entries(
+    plan.places ?? {},
+  ))
     jobs.push({
       out: `paintings/place-${name}.webp`,
       images: [`sources/place-${name}.png`, ...like],
-      prompt: `Repaint this picture as ${plan.style}${light ? `, in ${light}` : ''}. ${words}${manner(like)} Keep the composition and every single thing exactly where it is, with the same size, shape and colour.`,
-      w,
-      h,
+      prompt: `Repaint this picture as ${plan.style}${light ? `, in ${light}` : ''}. ${words}${manner(like)}${after ? ' Whatever in it is still only a flat simple shape becomes painted like the rest.' : ''} Keep the composition and every single thing exactly where it is, with the same size, shape and colour.`,
+      w: w + 2 * bx,
+      h: h + 2 * by,
       seed,
     });
   for (const [name, rounds] of Object.entries(things)) {

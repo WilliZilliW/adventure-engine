@@ -31,6 +31,8 @@ export const FLOORS: Record<string, Floor> = {
     ],
     far: { y: 720, scale: 0.75 },
     near: { y: 1000, scale: 1 },
+    // A low sun on the left. In the tower nobody has a shadow.
+    shadow: { falls: 0.6 },
     // Under the arch it is dark.
     lights: [
       {

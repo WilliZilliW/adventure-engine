@@ -33,6 +33,7 @@ export const plan: ArtPlan = {
   folder: 'art/gouache',          // the work: sources, paintings and pages to look at
   out: 'public/art/gouache',      // the finished pictures
   cut: 'src/show/gouache.json',   // where everything lies in them
+  bleed: [48, 32],                // so much more is painted round a place, for the edges of the paper
   style: 'a hand-painted gouache picture with ...',
   figures,                        // the same bodies as in the game, dressed in simple colours
   places: { mill: { words: '...', draw: [...], layers: [...], things: { horseshoe: { ... } } } },
@@ -43,9 +44,11 @@ export const plan: ArtPlan = {
 
 - **`style`** is the same for every picture: with what it is painted, how the lines and the edges are, how much detail there is. The light goes into `light`. Name materials and qualities, never a living artist or a studio.
 - **`draw`** is the place in simple shapes, 1920 x 1080 or larger. It decides everything that matters for the game: where things are, how large they are, what is light and what is dark. Draw every thing that can be clicked, and nothing that looks as if it could be and can not. Where faces have to be, so that no text lies over them, is told in stage 7 of the guide. The painter adds leaves, stones and light by itself.
-- **`words`** tell what the shapes are, from the back to the front. What is not told is guessed.
+- **`words`** tell what kind of place it is, what it is made of, and what must stay empty. They do not list what stands in it: what is drawn and told as well is painted twice. See [the words that work](#the-words-that-work).
+- **`bleed`**, such as `[48, 32]`, makes the sheet of every place wider than the picture, as a printer does. A painter in watercolour leaves the edges of the sheet white and ragged, whatever one asks for (three wordings, six paintings), and with this they stay outside. The drawing goes on there as in a mirror, and nothing of it is used. A painter of whole pictures also moves everything by a few pixels, always about the same way. The engine measures that and lays the painting back on its drawing, and with `bleed` there is something to fill the edge with.
 - **`layers`** stand in front of people. They are cut out of the same painting, with the outline that you draw.
-- **`things`** come and go: what can be taken, a door that opens. The place is painted without them. Name them like their hotspots, and they are seen as long as the hotspot can be clicked.
+- **`things`** come and go: what can be taken, a door that opens. The place is painted without them. Name them like their hotspots, and they are seen as long as the hotspot can be clicked. With `waits: true` one is on no sheet yet, and the game shows it as it is drawn: for people and animals in a place whose drawing somebody has to agree to first. With `enlarged: 6` one is painted six times as large, on a sheet that shows only what is round it, and `cut` makes it small again: for what is far away or tiny, such as sheep in a valley. With `alone: true` one has a sheet to itself. Give one a `foot` if somebody can stand behind it. `cut` compares each with the painting of its place: what is the same in both is left out, a shadow comes along, and of thin smoke with a `foot` only its own colour. They are laid in the order of the plan: what hangs before a curtain is written after it.
+- **`after`** is for a place that is seen at another hour, or after something has happened there. `after: { place: 'mill' }` paints it over the finished painting of the mill, in the light of its own drawing, and draws into it only what is different. So it is seen to be the same place. Under another sky `stays` covers what keeps its painting, the ground and the houses, and everything else comes from the drawing. `anew` covers what has gone, come or changed: most of that is found without it, but not in the dark. A strong light, such as a fire by night, is easily taken for something else, and then smooth patches of the drawing lie in the painting: with `only: true` nothing is drawn but what is under `anew`. Put as little there as can be: for a window in the evening the sky, and not the hill under it. A small brown hill drawn before a brown evening sky lost its cave in five versions of eight, while the hill of the day in the light of the evening was the same hill. Paint the hour first that shows the most, and that is broad daylight.
 - **`light`** of the plan falls on the places. People and loose things are painted in even light, because they go from one place to the next.
 - **`paper`** is what people and loose things lie on. Whatever has the same colour is cut away with it, so white clothes ask for a darker paper. `sources` warns about it.
 - **`films`** are people frame by frame. A walk has eight drawings, a gesture two or three, whatever is held one. The head is painted apart, once for every mood with a shut mouth, with every one of the `mouths` and with shut eyes, and goes on the body in every position. So somebody can be cross and speak in the middle of a step. Every face is a small picture of its own, a minute or two each: a painter who gets several at once mixes them up. From the front and from behind there is one face.
@@ -136,6 +139,46 @@ So look at the pictures that `cut` has made, beside their neighbours and in the 
 - **Of versions that are equally right, take those that are alike.** A stitched line on the collar in steps 2 and 4, and none in 1 and 3, blinks with every step.
 - **Somebody else judges the row before the maker sees it**, with the drawings beside the paintings, and is asked to say for each one whether it is in or out. Give the judge the pictures that have been cut out, and the table above. Here ten out of 26 went out that had seemed right.
 
+### The drawing of a place
+
+What is wrong here is painted too, and more finely: hair in a zigzag became a crown of thorns in eight paintings out of eight, boots like mittens stayed mittens, and sheep that were too large stayed too large. So a drawing is finished first, and only then does the painter get it. Learned with the first places that were painted with care, on 30 December 2026.
+
+**One measure for everything.** Say in the plan how large a metre is: `metre: { eye: 357, at: [750, 231] }` is a room in which the eye of whoever looks is at the height of 357, and something a metre high that stands on the ground at the height of 750 is 231 units high. Everything on the same ground follows from that: it gets smaller evenly towards the height of the eye, and what stands on a line through it is as high as the eye. `npm run art -- see yard` puts sticks of a metre all over the place, with all its things, into `look/see.png`, and `see yard 640,700 key` puts one stick there, with only the key. Take the measure from the people of the game, because they walk in it, and then go through every thing with it:
+
+- **How large is it in metres?** Look up what you do not know. A sheep is 1.1 m long, a seat 0.45 m high, a table 0.75, a door 2, a loaf 0.3, a helmet 0.3, a spear 3 m or more. What is wrong is nearly always too large, because one draws it for itself and wants to show it.
+- **Does whoever lives there fit through the door?** The largest one too.
+- **Is what is farther away smaller, and by as much as it should be?** Compare it with what stands beside it at the same distance: sheep with the cottage behind them, and not with the people in front.
+- **Is it all seen from the same height?** What lies below the eye shows a little of its top, and the more the lower it is: a table under the eye of a man shows a narrow band, a rug much more. One table seen from above in a street seen from the side is the first thing that looks wrong, and a painter does not mend it.
+
+If something has to be clicked and becomes too small, the hotspot may be larger than it, or it comes nearer. It does not grow.
+
+**Look at every thing alone and enlarged,** four times as large, and ask what it is if one has not been told. A nosebag was a barrel, a badger had the eyelashes of a doll, a heap of straw was half a cake. What it is made of has to be seen: straws that slide down, whole leaves on a stalk, a sole and a heel.
+
+**What a thing is has to be seen in its shape.** Six things that were clear to whoever drew them were painted as something else in nearly all of eight versions. After the drawing was mended they were right in all eight, with the same words:
+
+| Drawn                                     | Painted                     | What mended it                                                                             |
+| ----------------------------------------- | --------------------------- | ------------------------------------------------------------------------------------------ |
+| the open half of a door, as a dark square | shut boards, once a window  | the leaf that stands open beside it, the thickness of the wall, something that lies inside |
+| a rope as a smooth line with corners      | a pipe with a tap           | it hangs and sags, and its strands are seen                                                |
+| the end of the rope in loops over a peg   | a basket                    | a round coil with the wall seen through the middle                                         |
+| a cloth on a table as a straight strip    | a thick board               | folds, a hem, and corners that hang lower                                                  |
+| smoke as an even pale haze                | a thin veil                 | billows that overlap, pale above and grey below, without an outline                        |
+| smoke that hides the hearth               | a bright fire under it      | the opening is black, and what smokes lies in it: then nobody lights a fire                |
+
+**What is tiny in its place is painted too large**, whatever the words say: `small and far off` did not help. Eight sheep of 30 units came back as large as the cottage beside them in all eight versions. With `enlarged: 6` they were right in seven out of eight, each in its place. Give it to everything that has to keep a shape or a number and is smaller than about 40 units.
+
+**A thing is painted once more where the picture has room for it.** A curtain in a window was hung on the bare wall beside it as well, and a heap of straw was painted under everything that stood in the same grass, in nearly every version. On a sheet of its own, `enlarged` so that little is seen but its own spot, there is no room for a second one. What is too wide for that gets `alone: true`: it has the whole sheet for itself, and nothing beside it that the painter could take it for. Veils of haze became columns of smoke in all eight versions beside a heap that smoked.
+
+**A thing is drawn in the light of its hour**, as dark as what is beside it, warm on the side of the lamp and cold on the other. A banner that was drawn in the cream of a day was the brightest spot of the night, brighter than the moon. The drawing alone is not enough: linen that the words call cream was painted cream, and a cloth in the evening as white and blue as at noon, in all eight versions. So the words tell the light as well, and `keep: 0.9` of the thing brings its broad colours back to those of the drawing, as it does for a place.
+
+**A thing has the size of its like.** A bitten pie on a stone was nearly twice as large as the same pies on a table in another place, because each had been drawn for itself. Measure both against somebody who stands beside them.
+
+**What lies on a thing or under it is drawn whole.** A cloth of which only a corner looked out from under a pot was painted under all of it, in all eight versions, and `cut` goes by the drawing: it would have ended in the middle.
+
+When all versions have the same fault, the drawing has it, and more versions do not help. Mend the drawing and paint again.
+
+**Then somebody else looks** who has not drawn it and is not told what has been mended: size, perspective, whether it is built rightly, whether it is recognised, what is ugly, what is not needed. Only then paint.
+
 ### Somebody stays the same
 
 Every position is painted as a whole picture of its own. That gives natural shoulders, folds and hands. But whoever paints a figure thirty times paints thirty people: a pocket goes, a button comes, the nose grows (V1). This is what holds them together:
@@ -222,6 +265,8 @@ arts: [gouache],
 icons: iconsOf(cut as Cut, folder),
 ```
 
+People are painted in even light and without a shadow, so by themselves they look as if they were glued onto the place. Two settings of the `floor` in the presentation put them into it: `shadow: { falls: 0.5 }` lays a soft shadow under the feet of everybody, and `tint` gives them the colour of the light, a blue grey by night and a warm pale one in the evening. Look at the hero in a photograph of the game at each hour: nobody may be brighter than the brightest wall beside them.
+
 A place, a person or a thing that has no painting yet is still drawn by the engine. With `drawings` they are seen as you drew them for the painter, so the game can be played and judged long before all is painted:
 
 ```ts
@@ -250,8 +295,15 @@ Learned with FLUX.2 klein 4B. Other models differ, so try one place and one pers
 - "Repaint this picture as …" keeps the composition. "A picture of …" makes a new one.
 - "Keep the composition and every single thing exactly where it is, with the same size, shape and colour" is needed every time. The tool adds it.
 - Broad colours drift towards the favourites of the model. `keep` brings them back towards the drawing.
+- The dark is painted too light. A room by night came back as bright as in the evening in eight paintings out of eight, with night in its windows. `keep: 0.95` on that place gave it the dark of its drawing, and the brushwork stayed. Lay the hours of a place beside each other as they are cut, and look whether each is darker than the one before.
+- The sky is painted too pale. A morning sky came back nearly as white as the smoke that had to be seen before it, eight times out of eight. Look at every place together with what will lie on it before you choose, and not only at the empty place. `keep: 0.5` gave the sky back its blue. More than that tinted the white path as well.
 - The model reads the drawing more than the words. If they disagree, the drawing wins.
 - Name a thing once. Eight sheep were drawn and named, and "with the sheep alone on it" further down brought two more.
-- Say where each thing is, and between what. "Eight sheep sit in the grass" stood after the cave and the clover, and two different models painted a second flock there, on the empty hill.
+- What is named needs its place, between what and what. "Eight sheep sit in the grass" stood after the cave and the clover, and two different models painted a second flock there, on the empty hill.
+- **Of a place the words tell what it is, what it is made of, the light, and what must stay empty. They do not list what stands in it.** What is drawn and named as well is painted twice. A room with a list of its things came back with two hats more, a third boot by the fire, and the man in the bed sitting up, in eight paintings out of eight. With one sentence, "One low room in a thatched cottage, seen from inside: warm old lime plaster between oak timbers, heavy oak beams, a floor of worn flagstones", every single thing was there once and in its place. Eight sheep that were told with their number and place got a second flock in ten paintings out of ten, and without a word none.
+- **Name what is seen, and not whom it belongs to.** Whoever is named is painted whole, wherever there is room. "A very large dragon looks in at the window, so close that one sees only blue scales and one amber eye" gave a whole dragon at the open door in eight paintings out of eight, and an empty window in seven. "The four panes of the window are filled with blue scales and with one single large amber eye" gave the eye in all eight. The same goes for size: "far away on the hill outside the window, very small, a knight" sat as large as life before the fire, in all eight.
+- What is not named has to be drawn so that nobody takes it for something else. Sheep with small round heads became stones and bushes, and boots like two boards became a part of the bed. Draw what makes it that thing: ears and a long face, laces and a heel. What is small, and there are several of it, is better a thing of its own (`things`), with its own words, painted into the finished place.
+- Name what an empty place consists of: "the slope between the slab of stone and the cave is wide smooth empty grass".
+- "Hazy" and "mist" bleach everything. A meadow that was only a little hazy lost nearly all its green. Say "rich fresh greens, a little blue haze only far away at the horizon".
 - A flat look keeps the outlines to the pixel, but not the tones: three greens for near, middle and far grass came back as one. Where the tones carry the depth, look at them first, and raise `keep` or draw a line between them.
 - Letters come out as nonsense. Leave signs empty, and write on them in the game.

@@ -39,3 +39,15 @@ export function apartFrom(a: Lab, b: Lab): number {
   const [x, y, z] = [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
   return Math.sqrt(x * x + y * y + z * z);
 }
+
+/**
+ * A colour as it is when what is as light as `ground` changes `by` so much. The nearer it is to white or to black, the less of
+ * that it gets: sheep on grass that was painted too light would be grey if they grew darker with it, and what is burnt would
+ * be a hole.
+ */
+export function relit(colour: Lab, ground: number, by: Lab): Lab {
+  const light = Math.min(Math.max(colour[0], 0), 100);
+  const from = Math.min(Math.max(ground, 5), 95);
+  const share = light < from ? light / from : (100 - light) / (100 - from);
+  return colour.map((c, n) => c + (by[n] as number) * share) as Lab;
+}

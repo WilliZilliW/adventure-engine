@@ -17,6 +17,7 @@ export const plan: ArtPlan = {
   out: 'tests/room/art/out',
   cut: 'tests/room/art/cut.json',
   style: 'a painting',
+  bleed: [48, 32],
   figures: {
     ann: dressed(person({ heads: 5 }), plain({ skin: '#d8a27a', coat: '#7a3b4b', legs: '#39465e' }), 2),
   },
@@ -29,6 +30,7 @@ export const plan: ArtPlan = {
   places: {
     hall: {
       words: 'A hall.',
+      metre: { eye: 400, at: [900, 250] },
       draw: [rect('#c9b48c', 0, 0, 1920, 760), rect('#8a6c46', 0, 760, 1920, 320)],
       layers: [{ id: 'table', foot: 1000, paint: table }],
       // An open door is where the shut one is, so they are in two pictures.
@@ -36,7 +38,41 @@ export const plan: ArtPlan = {
         shut: { words: 'a shut door', paint: [rect('#7a4a24', 200, 360, 200, 400)] },
         open: { words: 'an open door', paint: [rect('#1c1510', 200, 360, 200, 400)] },
         lamp: { words: 'a lamp', paint: [rect('#e8d9a0', 1500, 200, 90, 120)] },
+        // Far too small for a painter on a sheet of the whole hall, so it gets one of its own, four times as large.
+        mouse: { words: 'a small mouse', paint: [rect('#2f3f8c', 1000, 640, 40, 24)], enlarged: 4 },
+        // It would fit beside the lamp, and is on a sheet of its own all the same.
+        tub: {
+          words: 'a tub',
+          paint: [rect('#5d7a4a', 1500, 860, 300, 80)],
+          alone: true,
+          foot: 940,
+          keep: 1,
+        },
+        // Nobody has agreed to its drawing yet.
+        cat: { words: 'a sleeping cat', paint: [rect('#4a4a52', 1200, 640, 120, 60)], waits: true },
       },
+    },
+    // The same hall by night, with a chest that was not there by day, and the wide light of a lantern on the wall.
+    'hall-night': {
+      words: 'A hall by night.',
+      draw: [
+        rect('#2c3350', 0, 0, 1920, 760),
+        rect('#1c2036', 0, 760, 1920, 320),
+        rect('#8a3a2c', 300, 640, 260, 180),
+        rect('#c89a48', 620, 100, 560, 400),
+      ],
+      after: { place: 'hall' },
+    },
+    // Later that night. Only the chest is new. The green cloth is not told of, so it is not drawn into the painting.
+    'hall-late': {
+      words: 'A hall late at night.',
+      draw: [
+        rect('#2c3350', 0, 0, 1920, 760),
+        rect('#1c2036', 0, 760, 1920, 320),
+        rect('#8a3a2c', 300, 640, 260, 180),
+        rect('#3fae4c', 1300, 560, 60, 60),
+      ],
+      after: { place: 'hall', anew: [rect('#000', 290, 630, 280, 200)], only: true },
     },
   },
 };

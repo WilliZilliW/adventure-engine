@@ -12,6 +12,7 @@ import {
   poseAt,
   together,
 } from '../core/puppet';
+import { lowestOf, SHADE, shadesOf } from '../core/shade';
 import type { Faces } from '../core/types';
 import {
   alongAll,
@@ -67,6 +68,8 @@ export interface Cast {
   solid?: number;
   /** Steps aside when the hero comes that way. */
   yields?: boolean;
+  /** `false` for whoever hangs, flies or sits on something, where the floor has a `shadow`. */
+  shadow?: boolean;
 }
 
 /** One thing in what somebody does by themselves. */
@@ -99,6 +102,10 @@ const LIGHT = 260;
 /** How near somebody who follows stays. */
 const NEAR = 170;
 const BLINK = 130;
+const SPOT = 'soft-spot';
+/** In how many columns the soles of a drawing are looked for, and in how many rows at most. */
+const COLUMNS = 40;
+const ROWS = 256;
 
 /** How long a mouth moves for a text. */
 export const speakingTime = (text: string): number => 300 + 42 * text.length;
@@ -168,6 +175,7 @@ class Figure {
   private seen: DrawnPuppet;
   private tint: [number, number, number] = [255, 255, 255];
   private images = new Map<string, Phaser.GameObjects.Image>();
+  private shades: Phaser.GameObjects.Image[] = [];
   private loop: string;
   private loopPassed = 0;
   private gesture?: { move: Move; passed: number };
@@ -276,6 +284,7 @@ class Figure {
     this.seen = seen;
     this.box.removeAll(true);
     this.images.clear();
+    this.shades = [];
     this.soft = undefined;
   }
 
@@ -535,6 +544,10 @@ class Figure {
     const { box, seen: puppet, scale, colour } = this;
     // Moves and moods of another side may name parts that this one does not have.
     const shown: Phaser.GameObjects.Image[] = [];
+    const soles: Spot[] = [];
+    const { shadow } = this.figures.floor ?? {};
+    // Somebody in the air has none.
+    const grounded = shadow && this.cast.shadow !== false && !this.hold;
     for (const part of layOut(puppet, pose)) {
       const drawing = puppet.parts.find((p) => p.id === part.id)?.drawings[part.shows];
       let image = this.images.get(part.id);
@@ -558,10 +571,38 @@ class Figure {
         .setScale(part.wide / density, part.tall / density);
       if (image.tintTopLeft !== colour) image.setTint(colour);
       shown.push(image);
+      if (!grounded) continue;
+      const turn = (part.turn * Math.PI) / 180;
+      for (const [x, y] of this.figures.solesOf(drawing.source)) {
+        const across = ((x - drawing.joint[0]) * part.wide) / density;
+        const down = ((y - drawing.joint[1]) * part.tall) / density;
+        soles.push({
+          x: part.x + across * Math.cos(turn) - down * Math.sin(turn),
+          y: part.y + across * Math.sin(turn) + down * Math.cos(turn),
+        });
+      }
     }
-    inOrder(box, shown);
     // Only whoever has no drawings of the other side is turned over.
     const mirrored = puppet === this.puppet && this.side !== (puppet.faces ?? 'right');
+    // The light does not turn round with somebody.
+    const falls = (shadow?.falls ?? 0) * (mirrored ? -1 : 1);
+    const spots = grounded ? shadesOf(soles, this.puppet.tall, { ...shadow, falls }) : [];
+    while (this.shades.length < spots.length) {
+      const image = this.figures.shade();
+      this.shades.push(image);
+      box.add(image);
+    }
+    for (const [i, image] of this.shades.entries()) {
+      const spot = spots[i];
+      image.setVisible(spot !== undefined);
+      if (spot)
+        image
+          .setPosition(spot.x, spot.y)
+          .setDisplaySize(spot.w, spot.h)
+          .setAlpha(spot.strong)
+          .setTint(shadow?.colour ?? SHADE);
+    }
+    inOrder(box, [...this.shades.slice(0, spots.length), ...shown]);
     box.setScale(mirrored ? -scale : scale, scale).setDepth(this.foot);
   }
 }
@@ -582,6 +623,7 @@ export class Figures {
   private puppets: Record<string, DrawnPuppet> = {};
   private readonly all = new Map<string, Figure>();
   private readonly textures = new Map<HTMLCanvasElement | HTMLImageElement, string>();
+  private readonly soles = new WeakMap<HTMLCanvasElement | HTMLImageElement, [x: number, y: number][]>();
   private made = 0;
 
   constructor(
@@ -910,6 +952,48 @@ export class Figures {
       const [dx, dy] = offset(nearness(figure.foot, this.stageHeight));
       figure.box.setPosition(figure.at.x + dx, figure.at.y + dy);
     }
+  }
+
+  /** A soft round spot for a shadow. */
+  shade(): Phaser.GameObjects.Image {
+    const { textures, make } = this.scene;
+    if (!textures.exists(SPOT)) {
+      const spot = document.createElement('canvas');
+      spot.width = 128;
+      spot.height = 128;
+      const ctx = spot.getContext('2d') as CanvasRenderingContext2D;
+      const soft = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+      for (const [at, strong] of [
+        [0, 1],
+        [0.5, 0.92],
+        [0.78, 0.45],
+        [1, 0],
+      ] as const)
+        soft.addColorStop(at, `rgb(255 255 255 / ${strong * 100}%)`);
+      ctx.fillStyle = soft;
+      ctx.fillRect(0, 0, 128, 128);
+      textures.addCanvas(SPOT, spot);
+    }
+    return make.image({ key: SPOT }, false);
+  }
+
+  /** The lowest points of a drawing, in its pixels. */
+  solesOf(source: HTMLCanvasElement | HTMLImageElement): [x: number, y: number][] {
+    const known = this.soles.get(source);
+    if (known) return known;
+    const [w, h] = [COLUMNS, Math.min(source.height, ROWS)];
+    const small = document.createElement('canvas');
+    small.width = w;
+    small.height = h;
+    const ctx = small.getContext('2d', { willReadFrequently: true }) as CanvasRenderingContext2D;
+    ctx.drawImage(source, 0, 0, w, h);
+    const { data } = ctx.getImageData(0, 0, w, h);
+    const found = lowestOf((x, y) => (data[(y * w + x) * 4 + 3] as number) > 140, w, h).flatMap(
+      (low, x): [number, number][] =>
+        low === undefined ? [] : [[((x + 0.5) / w) * source.width, low * source.height]],
+    );
+    this.soles.set(source, found);
+    return found;
   }
 
   textureOf(source: HTMLCanvasElement | HTMLImageElement): string {

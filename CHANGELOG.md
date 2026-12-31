@@ -2,6 +2,29 @@
 
 What each version means for a game that uses the engine. Newest first.
 
+## v0.9.0 (31 December 2026)
+
+No game has to change anything.
+
+What the first painted places have shown.
+
+- New: `shadow` of a `Floor`. Everybody who stands on it has a soft shadow on the ground: a spot under each foot, fainter when the foot is lifted, and a wide one for the body that `falls` away from a low sun. `shadow: false` in the `cast` is for whoever hangs or sits on something. Without the setting there is none, as before.
+- New: `after` of a place in the plan for the pictures. The place at another hour is painted over the finished painting of the first one, in its own light, and only what is different is drawn into it. So the evening, the night and the morning are the same place as the day. `stays` and `anew` say what keeps its painting and what does not, and `only` that nothing else has changed.
+- New: `bleed` of the plan for the pictures. The sheet of a place is wider than the picture on every side, and what is painted there is not used. So the white ragged edges that a watercolour gets do not reach the game. A place that was painted without it is used as it is.
+- New: a painting of a place is laid back on its drawing. Painters of whole pictures move everything by some pixels, and a candle that was drawn into the evening stood beside its table. The engine measures how far, for places and for the things in them.
+- New: `waits: true` of a thing in a place. It is not painted yet and the game shows it as it is drawn, until somebody has agreed to its drawing.
+- New: `enlarged: 6` of a thing in a place. It is painted so many times as large on a sheet of its own, and is as small as it was drawn in the game. Eight sheep far away, 30 units long, were painted as large as the cottage beside them in all eight versions of a sheet that showed the whole hill.
+- New: `alone: true` of a thing in a place. It is painted on a sheet of its own, also when it is too wide to be enlarged. Thin veils of haze over a valley came back as columns of smoke in all eight versions, because a fire smoked on the same sheet.
+- New: `keep: 0.9` of a thing in a place brings its broad colours back to those of its drawing, as it does for a place. White linen came out as white by night as by day, whatever was drawn.
+- Mended: a thing no longer takes the ground round it along, only its shadow. The painting of its place is known, so whatever is the same in both goes, and thin smoke with a `foot` keeps only its own colour. Smoke before a dragon had a piece of the cave behind him round it and hid his belly, and forty pies had a pale rim on their wall. Cut the paintings again for it.
+- Mended: painted things are laid in the order of the plan, as the drawn ones are, and not in that of the sheets they were painted on. A garland hung behind the curtain of the window that it hangs before.
+- What is round a thing that is cut out of its sheet gets the colours of the place spot by spot, and no longer only on the average. A lance on sunny grass had a pale rim. The thing itself keeps its white and its black.
+- New: `art.mjs see yard` shows a place with everything that comes and goes in it, and with sticks of a metre near and far, if its plan says how large a `metre` is. The guide has a chapter on the drawing of a place, because what is wrong in it is painted too: sizes, perspective, every thing alone and enlarged, and somebody else who looks.
+- Mended: a finger that rested on a thing for longer than two seconds told about it and then did it as well, as soon as it went up. Now it only tells, however long it rests.
+- Mended: on a computer with much to do, a click of the checks and of the play-through could take so long that the game took it for a held button, and a touch for a finger that rests. Then a check failed that was right.
+- The guide says what the words of a place are for, which is now the opposite of what it said: they tell what it is made of and what stays empty, and do not list what stands in it.
+- New: `art.mjs sources yard hero` draws only what is needed to paint these, and leaves what was asked for the others in `jobs.json` as it was. In a game with many figures that is seconds instead of minutes.
+
 ## v0.8.0 (30 December 2026)
 
 No game has to change anything. A game whose figures are still to be painted makes its list of pictures again with `art.mjs sources`, because the words for the painter are others.

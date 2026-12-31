@@ -470,6 +470,7 @@ export const theatreChecks = (folder) => ({
     assert.match(await game.run('files[0].name'), /^test-theatre-\d{4}-\d\d-\d\d\.json$/);
     await game.press('Escape');
     await game.spot('ladder');
+    await game.until('running.state.view === "loft"');
     await settings(game);
     await game.run('window.gives = "something else"');
     await game.tap('.from-file');

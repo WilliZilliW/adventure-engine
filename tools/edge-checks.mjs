@@ -2,9 +2,7 @@ import assert from 'node:assert/strict';
 
 /** Checks of what happens at a bad moment: twice, at the same time, too early, or when the browser does not help. */
 const spot = (id) => `.hotspots [data-id="${id}"]`;
-const text = 'document.querySelector(".captions .line .text").textContent';
 const same = (value) => JSON.stringify(value);
-const says = (game, words) => game.until(`${text}.startsWith(${same(words)})`);
 const titled = '!!document.querySelector(".title-screen .main:not(:disabled)")';
 const plays = '!document.querySelector(".title-screen") && running.started';
 const middle = (game, selector) =>
@@ -336,7 +334,8 @@ export const edgeChecks = () => ({
   },
   async 'the key that opens the notebook is not written into it'(game) {
     await game.run(`running.jump({ ...running.state, signs: { sea: { guess: 'water', known: false } } })`);
-    await game.until('!running.busy');
+    await game.until('!running.busy && running.state.signs?.sea?.guess === "water"');
+    await game.settle();
     for (let i = 0; i < 2; i++) {
       await game.press('n');
       await game.until('!!document.querySelector(".notebook")');

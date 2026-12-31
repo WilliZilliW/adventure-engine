@@ -10,10 +10,12 @@ import { openGame } from './browser.mjs';
  *   (whoever paints makes paintings/<name>.webp out of sources/<name>.png, for example src/engine/tools/art/paint.py)
  *   node src/engine/tools/art.mjs cut art/plan.ts        cuts the paintings for the game, and compares them with the plan
  *   node src/engine/tools/art.mjs cut hero yard items    only this figure, this place and the carried things
+ *   node src/engine/tools/art.mjs sources yard           only what is needed to paint this one
  *
  * While drawing and painting:
  *
  *   node src/engine/tools/art.mjs see hero rest walk-3 rest~cross~a rest/back    one figure in these positions
+ *   node src/engine/tools/art.mjs see yard                                       a place with sticks of a metre in it
  *   node src/engine/tools/art.mjs again film-hero-2                              puts a painting aside
  *
  * What is put aside goes into `turned-down/`, to compare. `paint.py` then paints it anew with another seed.
@@ -41,6 +43,8 @@ try {
   // Without anything cut before, a part of it would be a game with nearly nothing in it.
   const before =
     step === 'cut' && words.length > 0 && existsSync(cut) ? readFileSync(cut, 'utf8') : 'undefined';
+  const jobs = join(folder, 'jobs.json');
+  const told = words.length > 0 && existsSync(jobs) ? readFileSync(jobs, 'utf8') : 'undefined';
   if (step === 'again') {
     const [from, to] = [join(folder, 'paintings'), join(folder, 'turned-down')];
     const found = readdirSync(from).filter((one) => words.includes(one.replace(/\.\w+$/, '')));
@@ -59,7 +63,7 @@ try {
       ? `see(${JSON.stringify(words[0])}, ${JSON.stringify(words.slice(1))})`
       : step === 'cut'
         ? `cut(${JSON.stringify(words)}, ${before})`
-        : `${step}()`;
+        : `sources(${JSON.stringify(words)}, ${told})`;
   if (step !== 'again') await page.run(`Promise.resolve(${asked}).then((made) => { window.made = made; })`);
   // One at a time: all of them at once are too much for one answer.
   for (const name of await page.run('Object.keys(window.made)')) {
