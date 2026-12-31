@@ -2,6 +2,12 @@
 
 What each version means for a game that uses the engine. Newest first.
 
+## v0.12.1 (31 December 2026)
+
+No game has to change anything. The sheets of a figure change only if less than three fifths of their height was used: run `art.mjs sources` again for a small or a long low animal that has not been painted yet.
+
+- Mended: a small animal is drawn as large as its first sheet allows, and a long low one gets a sheet that is only as high as it takes. Until now both stood at the top of a page that was mostly empty, and the painter filled it: a badger on four feet came back on two in eight paintings out of eight.
+
 ## v0.12.0 (31 December 2026)
 
 Two things are the other way round if a game says nothing. A game whose look moves with `uPan` writes its own `lean`, or what stands in front of the picture and the figures no longer go with it: `lean: [12, 5]` is what it was.

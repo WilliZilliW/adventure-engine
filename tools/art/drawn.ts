@@ -39,6 +39,26 @@ export const paper = plan.paper ?? '#e9e2d0';
 const WIDEST = 1.4;
 /** Painters like sizes that are a multiple of this. */
 const EVEN = 16;
+/** A sheet of which less than this part of the height is used is made lower. */
+const LOW = 0.6;
+
+/**
+ * A long low animal lies in the uppermost part of a sheet. A painter fills the empty paper below: a badger that was drawn
+ * on its four feet stood upright on two in all eight paintings. So its sheet is only as high as it takes.
+ */
+function asLowAs(draw: (high: number) => DrawnFilm): DrawnFilm {
+  const drawn = draw(H);
+  const used = Math.max(...drawn.film.shots.map(({ at, size }) => at[1] + size[1]));
+  if (used > H * LOW) return drawn;
+  for (let high = Math.ceil(used / EVEN) * EVEN; high < H; high += EVEN)
+    try {
+      const low = draw(high);
+      if (low.film.scale === drawn.film.scale) return low;
+    } catch {
+      // Not even the smallest drawing has room on so low a sheet.
+    }
+  return drawn;
+}
 
 /** Units round a thing that are taken along with it, for its shadow and its light. */
 export const ROUND = 14;
@@ -172,7 +192,15 @@ export async function filmsOf(
   ];
   const look = {
     name: `${name}-look`,
-    drawn: drawFilm(puppet, all, size, { paper, most: each ? CLEAR : 2 })[0] as DrawnFilm,
+    drawn: asLowAs(
+      (h) =>
+        drawFilm(
+          puppet,
+          all,
+          { w: W, h },
+          { paper, most: each ? Math.max(CLEAR, H / puppet.tall) : 2 },
+        )[0] as DrawnFilm,
+    ),
   };
   const raw = await painting(`film-${look.name}`);
   if (!raw) return { look, first: [], ways: [], waiting: [] };
@@ -287,7 +315,7 @@ function onlyThese({ film, picture, mask }: DrawnFilm, shots: Shot[]): DrawnFilm
   return { film: { ...film, shots: film.shots.filter(({ shot }) => mine.has(keyOf(shot))) }, picture, mask };
 }
 
-/** Pixels for a unit, if there is room: with a few on a sheet they may be as high as the sheet. */
+/** Pixels for a unit, if there is room: with a few on a sheet they may be as high as the sheet. A hen gets more of them. */
 const CLEAR = 3;
 
 /**
@@ -320,7 +348,7 @@ function besideFinished(
     }));
   });
   const draw = (one: Shot[], scale: number, w = wide ? Math.floor((W * WIDEST) / EVEN) * EVEN : W) =>
-    drawFilm(puppet, one, { w, h: H }, { paper, painted: ready, most: scale })[0] as DrawnFilm;
+    asLowAs((h) => drawFilm(puppet, one, { w, h }, { paper, painted: ready, most: scale })[0] as DrawnFilm);
   const scale = Math.min(most, ...sheets.map(({ shots: one }) => draw(one, most).film.scale));
   return sheets.map(({ seen, shots: one }) => {
     const drawn = draw(one, scale);

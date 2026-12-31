@@ -179,6 +179,10 @@ async function sources(asked: string[] = [], before?: Job[]): Promise<Record<str
   const seen: NonNullable<Drawn['seen']> = {};
   const worn: NonNullable<Drawn['worn']> = {};
   const sizes: NonNullable<Drawn['sizes']> = {};
+  const sized = ({ name, drawn }: { name: string; drawn: DrawnFilm }) => {
+    const [w, h] = drawn.film.size;
+    if (w !== W || h !== H) sizes[name] = [w, h];
+  };
   for (const [name, film] of Object.entries(plan.films ?? {})) {
     if (!wanted(name)) continue;
     const { look, ways, waiting } = await filmsOf(name, film);
@@ -191,12 +195,14 @@ async function sources(asked: string[] = [], before?: Job[]): Promise<Record<str
         `${name} is first painted from all sides, and that goes into every other sheet. Paint it, and run \`sources\` again`,
       );
     looks[name] = look.drawn.film.shots.map(({ shot }) => shot);
+    sized(look);
     ways.forEach(({ name: way, films: all, faces, close }, i) => {
       (i === 0 ? films : others)[name] = all.filter(({ from }) => !from).map((one) => one.name);
-      for (const { name: one, seen: side, worn: on, drawn } of all) {
+      for (const film of all) {
+        const { name: one, seen: side, worn: on } = film;
+        sized(film);
         if (side) seen[one] = side;
         if (on) worn[one] = on;
-        if (drawn.film.size[0] !== W) sizes[one] = drawn.film.size;
       }
       if (!close) return;
       made[`sources/film-${way}-face.png`] = png(close.picture);

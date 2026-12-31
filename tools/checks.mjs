@@ -2064,23 +2064,45 @@ const artChecks = {
     })()`);
     assert.deepEqual(colours, ['255 47 109', '255 255 255', '201 180 140', '232 217 160', '201 180 140']);
   },
-  async 'what is put on is drawn over the finished figure, a long one gets a wide sheet, and whoever only stands comes out of the first painting'(
+  async 'what is put on is drawn over the finished figure, a long one gets a wide sheet and a low one a low sheet, and whoever only stands comes out of the first painting'(
     game,
   ) {
     const round = async () => {
       await game.run('window.given ??= {}; sources().then((made) => { window.made = made; })');
       await game.run(`${paintOver}(made)`);
-      return JSON.parse(await game.run('made["jobs.json"]')).map(({ out, images, prompt, w }) => ({
+      return JSON.parse(await game.run('made["jobs.json"]')).map(({ out, images, prompt, w, h }) => ({
         name: out.slice(10, -5),
         prompt,
         w,
+        h,
         images: images.length,
       }));
     };
     const names = (jobs) => jobs.map(({ name }) => name);
-    assert.deepEqual(names(await round()), ['film-cob-look', 'film-joe-look']);
+    const first = await round();
+    assert.deepEqual(names(first), ['film-cob-look', 'film-joe-look', 'film-pup-look']);
+    // Below a low animal there is no empty paper that a painter would fill.
+    const [high, , low] = first.map(({ w, h }) => [w, h]);
+    assert.deepEqual(high, [1344, 752]);
+    assert.ok(low[0] === 1344 && low[1] < 752 && low[1] % 16 === 0, `the sheet of the low one is ${low}`);
+    const filled = await game.run(`(async () => {
+      const image = new Image();
+      image.src = made['sources/film-pup-look.png'];
+      await image.decode();
+      const canvas = document.createElement('canvas');
+      [canvas.width, canvas.height] = [image.width, image.height];
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(image, 0, 0);
+      const { data } = ctx.getImageData(0, 0, image.width, image.height);
+      let last = 0;
+      for (let i = 0; i < data.length; i += 4)
+        if ([0, 1, 2].some((n) => Math.abs(data[i + n] - data[n]) > 30)) last = Math.floor(i / 4 / image.width);
+      return [image.height, last / image.height];
+    })()`);
+    assert.equal(filled[0], low[1]);
+    assert.ok(filled[1] > 0.8, `the low one fills ${filled[1]} of the height`);
     const second = await round();
-    assert.deepEqual(names(second), ['film-cob-look', 'film-cob-saddled', 'film-joe-look']);
+    assert.deepEqual(names(second), ['film-cob-look', 'film-cob-saddled', 'film-joe-look', 'film-pup-look']);
     assert.match(
       second[1].prompt,
       /^Paint only what is still a flat drawing .*: a blue blanket under a brown saddle\./,
@@ -2111,7 +2133,13 @@ const artChecks = {
     assert.ok(horse > 0.85, `${Math.round(horse * 100)} % is still as it was painted`);
     assert.ok(blanket > 800, `${blanket} pixels of the drawn blanket`);
     const third = await round();
-    assert.deepEqual(names(third), ['film-cob-look', 'film-cob-saddled', 'film-cob-1', 'film-joe-look']);
+    assert.deepEqual(names(third), [
+      'film-cob-look',
+      'film-cob-saddled',
+      'film-cob-1',
+      'film-joe-look',
+      'film-pup-look',
+    ]);
     const goes = third[2];
     assert.equal(goes.images, 1);
     assert.match(
