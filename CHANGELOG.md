@@ -2,6 +2,12 @@
 
 What each version means for a game that uses the engine. Newest first.
 
+## v0.12.2 (31 December 2026)
+
+No game has to change anything.
+
+- New: `flock` of a film, for an animal of which three or more stand on a page: `flock: 'a flock of equal hens'`. With the words for one finished figure and its drawings the painter took such a page for a lesson in painting, from the bare lines to the finished hen, in 24 paintings out of 24. Run `art.mjs sources` again for whoever gets it.
+
 ## v0.12.1 (31 December 2026)
 
 No game has to change anything. The sheets of a figure change only if less than three fifths of their height was used: run `art.mjs sources` again for a small or a long low animal that has not been painted yet.

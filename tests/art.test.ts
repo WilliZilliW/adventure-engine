@@ -550,6 +550,21 @@ describe('what is asked of whoever paints', () => {
       expect(one).toMatch(/^The figure on the left is a finished painting/);
   });
 
+  it('calls many equal animals on one page a flock, and not a painting with drawings beside it', () => {
+    const film = { words: 'It is a hen.', bare: true, each: 3, flock: 'a flock of equal hens' };
+    const [, page] = jobsOf(
+      { folder: 'a', out: 'o', cut: 'c', style: 'an ink drawing', films: { hen: film } },
+      {
+        looks: { hen: [{ name: 'rest', move: 'rest', at: 0 }] },
+        films: { hen: ['hen-1'] },
+        seen: { 'hen-1': 'side' },
+      },
+    ).map(({ prompt }) => prompt);
+    expect(page).toMatch(/^A flock of equal hens stands in a row, every one of them complete/);
+    expect(page).toMatch(/just like the first one: an ink drawing/);
+    expect(page).not.toMatch(/finished painting|simple drawings/);
+  });
+
   it('tells from which side a detail is seen, and leaves it out where that side is not', () => {
     const ask = (sides: ('front' | 'back' | undefined)[], details: Detail[]) =>
       jobsOf(

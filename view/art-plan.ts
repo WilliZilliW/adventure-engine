@@ -123,6 +123,11 @@ export interface FilmPlan extends FilmOf {
    */
   pale?: boolean;
   /**
+   * For an animal of which three or more stand on a page (`each`), what so many equal ones are called: `a flock of equal
+   * hens`. Without it a painter takes the page for a lesson in painting, from the bare lines to the finished hen.
+   */
+  flock?: string;
+  /**
    * What somebody is made of who is not of flesh and blood: `rough bark with deep cracks, twigs for fingers and a crown of
    * small leaves`, `dented tin plates with rivets`. A painter who is asked for anatomy gives a tree muscles.
    */
@@ -435,9 +440,10 @@ export function jobsOf(
       });
   const emptyFor = (pale?: boolean) =>
     `There are exactly as many figures as in the drawing. The background stays ${pale ? 'the flat sage green of the drawing' : 'one flat even colour'} from edge to edge, clean and empty, also between the feet and right under the soles.`;
-  for (const [name, { words, details = [], face: has = [], bare, made, pale, seed = 4 }] of Object.entries(
-    plan.films ?? {},
-  )) {
+  for (const [
+    name,
+    { words, details = [], face: has = [], bare, made, pale, flock, seed = 4 },
+  ] of Object.entries(plan.films ?? {})) {
     const empty = emptyFor(pale);
     const same = made
       ? 'exactly the same shape, face, marks, things worn and colours'
@@ -511,11 +517,12 @@ export function jobsOf(
         side === 'side' || side === 'other'
           ? ' The leg that is drawn darker is the farther one: it passes behind the other leg and lies in its shade, in the same colours.'
           : '';
-      const given =
-        'The figure on the left is a finished painting and stays exactly as it is. On the right are simple drawings of the same one in other positions. Paint over every drawing,';
+      const given = flock
+        ? `${flock.charAt(0).toUpperCase()}${flock.slice(1)} stands in a row, every one of them complete and in the same full colours. The one on the left is painted already and stays exactly as it is. The others are still simple dolls. Repaint them just like the first one:`
+        : 'The figure on the left is a finished painting and stays exactly as it is. On the right are simple drawings of the same one in other positions. Paint over every drawing, so that it becomes the same living figure, by the same hand:';
       film(
         one,
-        `${given} so that it becomes the same living figure, by the same hand: ${plan.style}${even}. ${side === 'back' && !made && !bare ? 'Every arm, leg, hand and shoe and everything that is worn' : drawn} that is drawn stays exactly where it is drawn, at the same angle and of the same length. What is hidden in a drawing stays hidden, and the outline stays as it is drawn.${legs} ${its} and all the colours are those of the finished one. Each is seen ${viewOf({ name: 'rest', move: 'rest', at: 0, ...(side !== 'side' && { side }) }, ways, { whole: false, bare })}. ${words}${careOf([side], on && [on.words])}`,
+        `${given} ${plan.style}${even}. ${side === 'back' && !made && !bare ? 'Every arm, leg, hand and shoe and everything that is worn' : drawn} that is drawn stays exactly where it is drawn, at the same angle and of the same length. What is hidden in a drawing stays hidden, and the outline stays as it is drawn.${legs} ${its} and all the colours are those of the finished one. Each is seen ${viewOf({ name: 'rest', move: 'rest', at: 0, ...(side !== 'side' && { side }) }, ways, { whole: false, bare })}. ${words}${careOf([side], on && [on.words])}`,
       );
     };
     for (const one of films[name] ?? []) {
