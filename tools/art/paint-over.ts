@@ -554,6 +554,8 @@ export interface Round {
  * like to put a grey one there, whatever they are told, and in the game the figure has a shadow of its own.
  *
  * `head` is where the head is, if there is one. Nothing is seen through that.
+ *
+ * `onGreen` is for whoever is as white as paper, and stands on the green of the drawing instead: `pale` in the plan.
  */
 export function cutOut(
   painting: HTMLCanvasElement,
@@ -561,6 +563,7 @@ export function cutOut(
   { x, y, w, h }: Box,
   ground = 0,
   head?: Round,
+  onGreen = false,
 ): CutOut {
   const take = (from: HTMLCanvasElement) => (from.getContext('2d') as Ctx).getImageData(x, y, w, h).data;
   const [pixels, drawing] = [take(painting), take(mask)];
@@ -606,8 +609,26 @@ export function cutOut(
     hueApart(labAt(drawing, i * 4), paper) > 6;
   const isPaper = (i: number) => (kept(i) ? distance(i) < 3 || isBare(i) : distance(i) < even);
   const middleOf = (all: number[]) => [...all].sort((a, b) => a - b)[Math.floor(all.length / 2)] ?? 0;
+  /** A painter who gave a white horse pale paper all the same is not asked for its hue. */
+  const isGreen = onGreen && paper[0] < 88 && paper[1] < -2.5;
+  /** How much of its hue the green has here, when it is in the shade: 1 is all of it, and grey has none. */
+  const hueLeft = ([light, a, b]: Lab): number =>
+    isGreen ? (a * paper[1] + b * paper[2]) / (paper[1] ** 2 + paper[2] ** 2) / (light / paper[0]) : 1;
+  /**
+   * Whatever has the hue of such a paper where another one was drawn, or nothing, is paper, however small it is and whatever
+   * is round it.
+   */
+  const isGround = (i: number) => {
+    // Such a paper came out very even, and a shade on a white breast has a little of its green.
+    if (!isGreen || distance(i) > 4) return false;
+    const seen = labAt(pixels, i * 4);
+    if (hueLeft(seen) < 0.65) return false;
+    const drawn = labAt(drawing, i * 4);
+    return isFree(i) || hueApart(drawn, paper) > 4.5 || Math.abs(drawn[0] - paper[0]) > 20;
+  };
   const outside = flood(w, h, edge, isPaper);
-  for (const i of leaks(w, h, outside, (at) => (drawing[at * 4 + 3] as number) > 128)) outside[i] = 0;
+  for (const i of leaks(w, h, outside, (at) => (drawing[at * 4 + 3] as number) > 128))
+    if (!isGround(i)) outside[i] = 0;
   /** How wide and how high a spot is. */
   const sizeOf = (spot: number[]): [number, number] => {
     let [left, right, top, bottom] = [w, -1, h, -1];
@@ -662,6 +683,14 @@ export function cutOut(
       const hue = middleOf(hole.map((n) => hueApart(labAt(pixels, n * 4), paper)));
       const isNarrow = hole.length < sizeOf(hole)[1] * 10;
       if (line > 20 && hue < 3 && isNarrow && !liesAcross(hole)) for (const n of hole) outside[n] = 1;
+    }
+  }
+  if (isGreen) {
+    const known = new Uint8Array(outside);
+    for (let i = 0; i < known.length; i++) {
+      if (known[i] || !isGround(i)) continue;
+      const spot = spotAt(w, h, i, known, isGround);
+      if (spot.length > 3) for (const n of spot) outside[n] = 1;
     }
   }
   const beside = (i: number) => {
@@ -720,6 +749,7 @@ export function cutOut(
   const isWash = (i: number) => {
     if (!isFree(i) || distance(i) >= 14) return false;
     const seen = labAt(pixels, i * 4);
+    if (isGreen) return distance(i) < 7 && hueLeft(seen) > 0.65;
     return seen[0] > paper[0] - 10 && !isDrawnNear(i, seen);
   };
   const bared = Array.from({ length: w * h }, (_, i) => i).filter((i) => outside[i]);
@@ -925,6 +955,8 @@ export function cutOut(
       if (sharp < 18 || Math.hypot(sa, sb) > 18) return false;
       const [light, a, b] = labAt(calm, i * 4);
       const free = isFree(i);
+      // On green a shadow is green, and the light on a hoof is grey.
+      if (hueLeft([light, a, b]) < 0.45) return false;
       // The line round a foot is much darker than what is beside it, and the lines of a hatched shadow only a little.
       if (light < 28 || sharp < light - 21) return false;
       const off = offHue(i);
@@ -943,7 +975,10 @@ export function cutOut(
       without.set(flood(w, h, around, (i) => without[i] === 1 || isShadow(i)));
       // When the light between the lines is gone, the lines are what is thin.
       const thin = thinIn(w, h, without, low).filter(
-        (i) => offHue(i) < 6 && ((drawing[i * 4 + 3] as number) <= 128 || other(i, labAt(calm, i * 4), 14)),
+        (i) =>
+          offHue(i) < 6 &&
+          hueLeft(labAt(calm, i * 4)) >= 0.45 &&
+          ((drawing[i * 4 + 3] as number) <= 128 || other(i, labAt(calm, i * 4), 14)),
       );
       if (thin.length === 0) break;
       for (const i of thin) without[i] = 1;
@@ -960,6 +995,7 @@ export function cutOut(
       if (i < low || (drawing[i * 4 + 3] as number) > 128) return false;
       return [broad, calm].some((from) => {
         const [light, a, b] = labAt(from, i * 4);
+        if (hueLeft([light, a, b]) < 0.45) return false;
         const dark = light / paper[0];
         const off = Math.hypot(a - paper[1] * dark, b - paper[2] * dark);
         return light > 25 && (off < 5 || (off < 12 && !isLikeDrawn(i)));

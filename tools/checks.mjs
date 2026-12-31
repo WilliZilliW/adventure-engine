@@ -1793,6 +1793,53 @@ const artChecks = {
     assert.ok(seen.claw > 97, `only ${seen.claw} % of the claw is there`);
     assert.equal(seen.back, 100, 'the back has holes');
   },
+  async 'a white animal on green paper stays whole, and the green goes from everywhere round it'(game) {
+    const seen = await game.run(`(async () => {
+      const { canvasOf, cutOut } = await import('/tools/art/paint-over.ts');
+      const PAPER = '#bec7b7';
+      const box = (ctx, colour, ...at) => { ctx.fillStyle = colour; ctx.fillRect(...at); };
+      const painting = canvasOf(320, 320, (ctx) => {
+        box(ctx, PAPER, 0, 0, 320, 320);
+        // The shadow on the ground is a darker green.
+        box(ctx, '#98a091', 60, 280, 220, 14);
+        box(ctx, '#3a2c24', 78, 78, 164, 104);
+        box(ctx, '#f6f5f0', 80, 80, 160, 100);
+        // A shade on the breast has a little of the green, and lies partly where nothing was drawn.
+        box(ctx, '#d8d9c8', 80, 110, 30, 50);
+        for (const [x, colour] of [[90, '#f6f5f0'], [140, '#e9e4e6']]) {
+          box(ctx, '#3a2c24', x - 2, 176, 34, 110);
+          box(ctx, colour, x, 170, 30, 100);
+        }
+        // Its hooves are grey, with a light on them.
+        for (const x of [90, 140]) { box(ctx, '#55524f', x, 270, 30, 14); box(ctx, '#8d8a87', x + 8, 270, 6, 14); }
+        // The tail hangs farther from the body than it was drawn.
+        box(ctx, '#3a2c24', 262, 90, 20, 150);
+        box(ctx, '#8f8d94', 264, 92, 16, 146);
+        box(ctx, '#3a2c24', 240, 88, 24, 4);
+        box(ctx, '#3a2c24', 240, 180, 24, 4);
+      });
+      const mask = canvasOf(320, 320, (ctx) => {
+        box(ctx, '#f4f0e6', 88, 80, 152, 100);
+        box(ctx, '#f4f0e6', 90, 170, 30, 100);
+        box(ctx, '#aeaaa2', 140, 170, 30, 100);
+        for (const x of [90, 140]) box(ctx, '#3c3a3a', x, 270, 30, 14);
+        box(ctx, '#a29d96', 240, 90, 40, 150);
+      });
+      const { canvas } = cutOut(painting, mask, { x: 0, y: 0, w: 320, h: 320 }, 60, undefined, true);
+      const { data } = canvas.getContext('2d').getImageData(0, 0, 320, 320);
+      const share = (x, y, w, h) => {
+        let n = 0;
+        for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (data[(j * 320 + i) * 4 + 3] > 128) n++;
+        return Math.round((n / (w * h)) * 100);
+      };
+      return {
+        stays: { back: share(82, 82, 156, 96), legs: share(92, 184, 26, 84), farther: share(142, 184, 26, 84), hooves: share(92, 271, 26, 12), tail: share(266, 94, 12, 140) },
+        goes: { gap: share(124, 190, 12, 70), behind: share(244, 96, 16, 80), shadow: share(180, 282, 90, 10) },
+      };
+    })()`);
+    for (const [what, share] of Object.entries(seen.stays)) assert.ok(share > 97, `${what}: ${share} %`);
+    for (const [what, share] of Object.entries(seen.goes)) assert.ok(share < 3, `${what}: ${share} % left`);
+  },
   async 'one sees through a bow and through narrow slits, and a light on dark cloth stays'(game) {
     const seen = await game.run(`(async () => {
       const { canvasOf, cutOut } = await import('/tools/art/paint-over.ts');

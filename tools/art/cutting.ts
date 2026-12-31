@@ -1,6 +1,7 @@
 import { apartFrom, type Lab } from '../../core/colour';
 import { headOf, poseOf, type Shot } from '../../core/film';
 import { eachSide } from '../../core/puppet';
+import type { FilmPlan } from '../../view/art-plan';
 import type { DrawnPuppet } from '../../view/figures';
 import { type DrawnFilm, drawFilm, type Film, fromFilm, keyOf, type Reach } from '../../view/films';
 import type { Cut } from '../../view/painted';
@@ -218,12 +219,13 @@ async function chosenOf(
   drawn: DrawnFilm,
   heads: ReturnType<typeof headsOf>,
   all: ReturnType<typeof shotsOn>,
+  planned: FilmPlan,
 ) {
   return Promise.all(
     all.map(async (mine, i) => {
       const { name: position, side } = mine.one.shot;
       const own = await painting(`film-${name}~${position}${side && side !== 'other' ? `-${side}` : ''}`);
-      return (own && shotsOn(own, drawn, heads)[i]) ?? mine;
+      return (own && shotsOn(own, drawn, heads, planned)[i]) ?? mine;
     }),
   );
 }
@@ -304,9 +306,9 @@ export async function cutFilms({ made, cut, notes }: Out, wanted: Wanted): Promi
         const finished = canvasOf(raw.width, raw.height);
         const onto = finished.getContext('2d') as Ctx;
         // The finished one stands on every sheet beside the others, and is needed once.
-        const fresh = (await chosenOf(from ?? name, drawn, headAt, shotsOn(raw, drawn, headAt))).filter(
-          ({ one }) => !done.has(keyOf(one.shot)),
-        );
+        const fresh = (
+          await chosenOf(from ?? name, drawn, headAt, shotsOn(raw, drawn, headAt, planned), planned)
+        ).filter(({ one }) => !done.has(keyOf(one.shot)));
         const shots = fresh.flatMap(({ one, box, piece: found, tall, covered }) => {
           done.add(keyOf(one.shot));
           // The first painting of it tells how large the heads are, and is not in the game.

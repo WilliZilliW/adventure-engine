@@ -2,6 +2,12 @@
 
 What each version means for a game that uses the engine. Newest first.
 
+## v0.11.1 (31 December 2026)
+
+No game has to change anything.
+
+- New: `pale: true` of a film, for whoever is as white as paper: a white horse, somebody under a lace curtain. The painter leaves the green of the drawing round them, and `cut` knows that green by its hue. On pale paper a white forehead and a farther leg were cut out like the gap between two legs.
+
 ## v0.11.0 (31 December 2026)
 
 A game with `apart: true` in the plan of its pictures writes `wide: true` instead, and runs `art.mjs sources` again. No other game has to change anything.

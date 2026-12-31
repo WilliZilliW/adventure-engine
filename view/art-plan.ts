@@ -118,6 +118,11 @@ export interface FilmPlan extends FilmOf {
   /** An animal, or anything else that wears nothing: a horse, a dragon. The painter is told so. */
   bare?: boolean;
   /**
+   * For whoever is as white as paper: a white horse, a sheet with a ghost in it. The painter leaves the green of the drawing
+   * round it instead of pale paper, so that it is known where the white one ends.
+   */
+  pale?: boolean;
+  /**
    * What somebody is made of who is not of flesh and blood: `rough bark with deep cracks, twigs for fingers and a crown of
    * small leaves`, `dented tin plates with rivets`. A painter who is asked for anatomy gives a tree muscles.
    */
@@ -428,11 +433,12 @@ export function jobsOf(
         h,
         seed,
       });
-  const empty =
-    'There are exactly as many figures as in the drawing. The background stays one flat even colour from edge to edge, clean and empty, also between the feet and right under the soles.';
-  for (const [name, { words, details = [], face: has = [], bare, made, seed = 4 }] of Object.entries(
+  const emptyFor = (pale?: boolean) =>
+    `There are exactly as many figures as in the drawing. The background stays ${pale ? 'the flat sage green of the drawing' : 'one flat even colour'} from edge to edge, clean and empty, also between the feet and right under the soles.`;
+  for (const [name, { words, details = [], face: has = [], bare, made, pale, seed = 4 }] of Object.entries(
     plan.films ?? {},
   )) {
+    const empty = emptyFor(pale);
     const same = made
       ? 'exactly the same shape, face, marks, things worn and colours'
       : bare

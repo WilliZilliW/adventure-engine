@@ -512,6 +512,9 @@ describe('what is asked of whoever paints', () => {
     );
     expect(page).toContain('Each is seen turned to the right and partly towards us.');
     expect(look + page).not.toMatch(/eye|nose|shoulder/);
+    // Whoever is as white as paper stands on the green of the drawing.
+    for (const one of ask({ bare: true, pale: true }, both)) expect(one).toContain('sage green');
+    expect(look + page).toContain('one flat even colour');
     // Also whoever is painted to one side only is told where it looks.
     expect(ask({ bare: true }, [rest])[0]).toContain('turned to the right and partly towards us');
   });

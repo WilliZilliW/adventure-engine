@@ -74,7 +74,7 @@ export function shotsOn(
   raw: HTMLCanvasElement,
   { film, mask: small }: DrawnFilm,
   heads: (shot: Shot) => Spot | undefined,
-  spare = SPARE,
+  { spare = SPARE, pale }: { spare?: number; pale?: boolean | undefined } = {},
 ) {
   const by = raw.width / film.size[0];
   const mask = inSize(small, raw.width, raw.height);
@@ -105,6 +105,7 @@ export function shotsOn(
         y: (one.foot[1] + spare + head.y * film.scale) * by,
         r: head.r * film.scale * by,
       },
+      pale,
     );
     // It stands where its own feet are. Heads are compared with each other instead.
     const foot: [number, number] = [one.foot[0], one.foot[1] + (film.heads ? 0 : painted[1] - drawn[1]) / by];
@@ -176,10 +177,12 @@ export async function filmsOf(
   const raw = await painting(`film-${look.name}`);
   if (!raw) return { look, first: [], ways: [], waiting: [] };
   const heads = headsOf(puppet, of);
-  const painted = shotsOn(raw, look.drawn, heads, roomIn(look.drawn)).map(({ one, piece }) => ({
-    shot: one.shot,
-    piece,
-  }));
+  const painted = shotsOn(raw, look.drawn, heads, { spare: roomIn(look.drawn), pale: of.pale }).map(
+    ({ one, piece }) => ({
+      shot: one.shot,
+      piece,
+    }),
+  );
   const ready = new Map(painted.map(({ shot, piece }) => [keyOf(shot), piece]));
   // Large enough for hands, buttons and pockets: what is only a few pixels large, a painter paints as they please.
   const large = look.drawn.film.scale * (each ? 1 : 0.9);
@@ -234,7 +237,7 @@ export async function filmsOf(
       const raw = await painting(`film-${page.name}`);
       const made = raw && onlyWorn(raw, finished, put);
       over.push({ ...page, drawn, ...(made && { made }) });
-      const own = made && shotsOn(made, drawn, heads)[0]?.piece;
+      const own = made && shotsOn(made, drawn, heads, of)[0]?.piece;
       if (own) ready.set(keyOf(shot), own);
       else if (also.length > 0) waiting.push(`film-${page.name}, before ${also.join(', ')}`);
       if (own)
