@@ -13,7 +13,7 @@ export interface FilmShot {
   /** The point on the ground between the feet, measured from `at`. */
   foot: [x: number, y: number];
   /** Where the head goes, in units measured from the ground between the feet, if it has a drawing of its own. */
-  head?: { at: [x: number, y: number]; turn: number };
+  head?: { at: [x: number, y: number]; turn: number; before?: true };
 }
 
 /** A sheet with whole figures in several positions, as it is written into a file. */

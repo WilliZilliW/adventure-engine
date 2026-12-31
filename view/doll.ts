@@ -240,6 +240,35 @@ function pictured(one: Pictured): DrawnPuppet {
     calm.set(name, made);
     return made;
   };
+  /** So much of a figure is looked at for another face: where its head is seen, and room for a mouth that opens. */
+  const roundHead = (position: Position): Looking['reach'] => {
+    const { w, h, parts: pictures } = lookAt(position, {}, position.name);
+    let [first, last, top, bottom] = [w, -1, h, -1];
+    for (const { id, head } of dollIn(position).parts) {
+      const { data } = (head && pictures.get(id)) || { data: [] };
+      for (let i = 3; i < data.length; i += 4) {
+        if (!data[i]) continue;
+        const [x, y] = [(i >> 2) % w, Math.floor((i >> 2) / w)];
+        [first, last, top, bottom] = [
+          Math.min(first, x),
+          Math.max(last, x),
+          Math.min(top, y),
+          y > bottom ? y : bottom,
+        ];
+      }
+    }
+    if (last < 0) return reach;
+    // In whole pixels, so that the same head is the same in every one of them.
+    const room = Math.ceil(Math.max(last - first, bottom - top) * 0.25);
+    const [sideways, upright] = [reach.left, reach.up];
+    const scale = by * density;
+    return {
+      left: sideways - Math.max(first - room, 0) / scale,
+      right: Math.min(last + room, w) / scale - sideways,
+      up: upright - Math.max(top - room, 0) / scale,
+      down: Math.min(bottom + room, h) / scale - upright,
+    };
+  };
   /** One look gives all the parts, so it is kept until each of them has been taken. */
   const lookAt = ({ name, doll, farther }: Position, now: Feeling, key: string): Looked => {
     const kept = known.get(key);
@@ -247,8 +276,8 @@ function pictured(one: Pictured): DrawnPuppet {
     const looked = lookedAt(doll(now), {
       turned: way,
       scale: by * density,
-      // Another face is another head, and everything below the shoulders is known.
-      reach: key === name || !neck?.[1] ? reach : { ...reach, down: -neck[1] },
+      // Another face is another head, and everything else is known.
+      reach: key === name ? reach : neck?.[1] ? { ...reach, down: -neck[1] } : roundHead({ name, doll }),
       ...(deep !== undefined && { deep }),
       ...(farther !== undefined && { farther }),
     });
@@ -288,9 +317,20 @@ function pictured(one: Pictured): DrawnPuppet {
     if (!found) throw new Error(`No position ${name}`);
     return found;
   };
-  /** Most parts are there in every position. Whatever is only in some of them comes after those. */
+  const faces: [string, Feeling][] = [
+    ...speaks.map((mouth): [string, Feeling] => [`rest~${mouth}`, { mouth }]),
+    [`rest~${SHUT}`, { eyes: 'shut' }],
+    ...Object.entries(feels).flatMap(([mood, feeling]): [string, Feeling][] => [
+      [`rest~${mood}`, feeling],
+      ...speaks.map((mouth): [string, Feeling] => [`rest~${mood}~${mouth}`, { ...feeling, mouth }]),
+      [`rest~${mood}~${SHUT}`, { ...feeling, eyes: 'shut' }],
+    ]),
+  ];
+  /** Most parts are there in every position. Whatever is only in some of them, or in an open mouth, comes after those. */
   const parts = new Map(
-    positions.flatMap((position) => dollIn(position).parts.map((part) => [part.id, part])),
+    [...positions.map(dollIn), ...(neck ? faces.map(([, feeling]) => first.doll(feeling)) : [])].flatMap(
+      (doll) => doll.parts.map((part) => [part.id, part]),
+    ),
   );
   const drawingsOf = (id: string, isHead: boolean): Part<HTMLCanvasElement>['drawings'] => {
     const drawings: Part<HTMLCanvasElement>['drawings'] = {};
@@ -326,17 +366,8 @@ function pictured(one: Pictured): DrawnPuppet {
       return isHead ? turnedBack({ source, joint, density }, turn) : { source, joint, density };
     };
     for (const position of positions) add(position.name, drawn(position, {}, position.name));
-    if (id !== HEAD || !neck) return drawings;
-    const faces: [string, Feeling][] = [
-      ...speaks.map((mouth): [string, Feeling] => [`rest~${mouth}`, { mouth }]),
-      [`rest~${SHUT}`, { eyes: 'shut' }],
-      ...Object.entries(feels).flatMap(([mood, feeling]): [string, Feeling][] => [
-        [`rest~${mood}`, feeling],
-        ...speaks.map((mouth): [string, Feeling] => [`rest~${mood}~${mouth}`, { ...feeling, mouth }]),
-        [`rest~${mood}~${SHUT}`, { ...feeling, eyes: 'shut' }],
-      ]),
-    ];
-    for (const [name, feeling] of faces) add(name, drawn(first, feeling, name));
+    // All of the head changes with the face, and not only the part with that name: the jaw and the eyes of an animal are apart.
+    if (isHead && neck) for (const [name, feeling] of faces) add(name, drawn(first, feeling, name));
     return drawings;
   };
   const poseFor = (name: string): Pose => {

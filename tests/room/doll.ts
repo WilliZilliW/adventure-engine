@@ -92,8 +92,9 @@ const COB = {
   stripe: '#e2b83c',
   leather: '#5a4636',
 };
-const cob = (step?: number) => {
-  const made = horse(COB, step === undefined ? {} : horseWalks(step));
+const { blanket: _none, ...BARE } = COB;
+const cob = (step?: number, look: Parameters<typeof horse>[0] = COB) => {
+  const made = horse(look, step === undefined ? {} : horseWalks(step));
   return beastly([...made.parts, reins(made, undefined, COB.leather)], made.body);
 };
 const steps = [0, 1, 2, 3];
@@ -105,6 +106,13 @@ export const cobFigure = {
   reach: { left: 150, right: 150, up: 222, down: 26 },
   deep: 130,
   walk: { steps: 4, ms: 1200, stride: 84 },
+};
+/** The same one, who first carries nothing, and then a saddle on a blanket, standing and going. */
+export const saddledFigure = {
+  ...cobFigure,
+  positions: { rest: () => cob(undefined, BARE), saddled: () => cob(), goes: () => cob(1) },
+  walk: undefined,
+  moves: { saddled: { ms: 1000, shows: ['saddled'] }, goes: { ms: 1000, shows: ['goes'] } },
 };
 const PLUMAGE = { body: '#b9b2a2', wings: '#7f796b', comb: '#c2503a', legs: '#e2b83c' };
 export const henFigure = {

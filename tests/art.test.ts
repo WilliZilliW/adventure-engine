@@ -426,6 +426,8 @@ describe('what is asked of whoever paints', () => {
       /Now it is cold as ice\./,
     );
     expect(wordsOf('~cross~blink')).toMatch(/angry.*Both eyes are shut/);
+    // A mouth is laid on the calm head, so whoever opens it must not turn the head on the way. From the front there is no farther eye.
+    expect(wordsOf('~o')).toContain('turned the same way and exactly as far as in the picture');
     // A face keeps the style of the head that it is painted from.
     expect(jobs.every(({ out, prompt }) => / an ink drawing[.,]/.test(prompt) !== /-face/.test(out))).toBe(
       true,
@@ -705,10 +707,12 @@ describe('what is asked of whoever paints', () => {
           things: { kennel: { words: 'an empty kennel', draw: [], foot: 0 } },
         },
       },
+      feelings: { sleepy: 'about to fall asleep, with one eye shut' },
       films: {
         ann: {
           words: 'Ann.',
           details: ['three brass buttons', 'no pocket on the chest', 'hair like a bush'],
+          moods: ['sad', 'frosty', 'sleepy'],
         },
       },
     };
@@ -716,6 +720,7 @@ describe('what is asked of whoever paints', () => {
       expect.stringMatching(/^yard: "with nobody in it"/),
       expect.stringMatching(/^ann: "no pocket on the chest"/),
       expect.stringMatching(/^ann: "hair like a bush"/),
+      expect.stringMatching(/^ann: nobody tells how "frosty" looks/),
     ]);
     // The words of the tool itself keep to it.
     for (const { prompt } of jobsOf({ ...plan, films: { ann: { words: 'Ann.' } } } as never, {

@@ -4,7 +4,6 @@ import {
   CLOSE,
   type Drawn,
   type FilmPlan,
-  finishedName,
   type Job,
   jobsOf,
   metreAt,
@@ -37,6 +36,7 @@ import {
 import { contact } from './looks';
 import { merged, mergedJobs, namesIn } from './merged';
 import { type Box, canvasOf, onLargerSheet } from './paint-over';
+import { type Tries, triedFaces } from './tries';
 
 /**
  * The part of `tools/art.mjs` that needs a canvas. What is made waits in `window.made` until the tool has written it down.
@@ -177,13 +177,14 @@ async function sources(asked: string[] = [], before?: Job[]): Promise<Record<str
   const heads: NonNullable<Drawn['heads']> = {};
   const looks: Record<string, Shot[]> = {};
   const seen: NonNullable<Drawn['seen']> = {};
+  const worn: NonNullable<Drawn['worn']> = {};
+  const sizes: NonNullable<Drawn['sizes']> = {};
   for (const [name, film] of Object.entries(plan.films ?? {})) {
     if (!wanted(name)) continue;
-    const { look, ways, finished } = await filmsOf(name, film);
+    const { look, ways, waiting } = await filmsOf(name, film);
     for (const { name: one, drawn, from } of [look, ...ways.flatMap((way) => way.films)])
       if (!from) made[`sources/film-${one}.png`] = png(drawn.picture);
-    for (const { side, picture } of finished)
-      made[`sources/film-${finishedName(name, side)}.png`] = png(picture);
+    if (waiting.length > 0) notes.push(`Paint these first, and run \`sources\` again: ${waiting.join('; ')}`);
     tooPale(`The figure ${name}`, look.drawn.mask);
     if (ways.length === 0)
       notes.push(
@@ -192,7 +193,11 @@ async function sources(asked: string[] = [], before?: Job[]): Promise<Record<str
     looks[name] = look.drawn.film.shots.map(({ shot }) => shot);
     ways.forEach(({ name: way, films: all, faces, close }, i) => {
       (i === 0 ? films : others)[name] = all.filter(({ from }) => !from).map((one) => one.name);
-      for (const one of all) if (one.seen) seen[one.name] = one.seen;
+      for (const { name: one, seen: side, worn: on, drawn } of all) {
+        if (side) seen[one] = side;
+        if (on) worn[one] = on;
+        if (drawn.film.size[0] !== W) sizes[one] = drawn.film.size;
+      }
       if (!close) return;
       made[`sources/film-${way}-face.png`] = png(close.picture);
       heads[name] = [...(heads[name] ?? []), ...faces.map((face) => ({ name: faceName(way, face), face }))];
@@ -202,7 +207,7 @@ async function sources(asked: string[] = [], before?: Job[]): Promise<Record<str
     Object.fromEntries(Object.entries(all).filter(([name]) => wanted(name)));
   const ready = Object.fromEntries(places.map((name) => [name, plan.places?.[name] as PlacePlan]));
   const some = { ...plan, places: ready, sheets: only(plan.sheets), films: only(plan.films) };
-  const now = jobsOf(some, { sheets: names, looks, films, others, seen, heads, things, items });
+  const now = jobsOf(some, { sheets: names, looks, films, others, seen, sizes, worn, heads, things, items });
   const jobs = before && asked.length > 0 ? mergedJobs(plan, before, now, asked) : now;
   notes.push(...wordsTooLong(jobs));
   if (notes.length > 0) made.notes = JSON.stringify(notes);
@@ -224,6 +229,19 @@ async function cut(names: string[] = [], before?: Cut): Promise<Record<string, s
   if (out.cut.open?.length === 0) delete out.cut.open;
   const all = before && names.length > 0 ? merged(plan, before, out.cut, names) : out.cut;
   return { ...out.made, cut: `${JSON.stringify(all)}\n`, notes: JSON.stringify(out.notes) };
+}
+
+/** Several versions of the faces of somebody, each as it would be in the game. */
+async function tried(name: string, tries: Tries): Promise<Record<string, string>> {
+  if (!plan.films?.[name]) throw new Error(`${name} is not painted whole`);
+  const { pictures, best, told } = await triedFaces(name, tries);
+  return {
+    ...Object.fromEntries(
+      Object.entries(pictures).map(([way, picture]) => [`look/tries-${way}.png`, png(picture)]),
+    ),
+    'look/best.json': `${JSON.stringify(best, null, 1)}\n`,
+    notes: JSON.stringify(told),
+  };
 }
 
 /** For the check: where the heads are in the drawings. */
@@ -280,6 +298,7 @@ Object.assign(window, {
   headsOf,
   pointsOn,
   see,
+  tried,
   sources,
   cut,
   made: {},

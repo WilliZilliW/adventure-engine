@@ -1331,6 +1331,32 @@ const artChecks = {
     const [told, ...others] = JSON.parse(await game.run('made.notes'));
     assert.match(told, /^film-ben-other-face-a: the head is turned another way/);
     assert.deepEqual(others, []);
+    // Three versions of one face: as it was painted, painted much larger, and with that nose. The size does not matter.
+    const { best, told: numbers } = await game.run(`(async () => {
+      const [name, turned] = ['film-ben-other-face-a', given['film-ben-other-face-a']];
+      const image = new Image();
+      image.src = (await sources())['sources/film-ben-other-face.png'];
+      await image.decode();
+      const drawn = (by) => {
+        const canvas = document.createElement('canvas');
+        [canvas.width, canvas.height] = [image.width, image.height];
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(image, 0, 0, 1, 1, 0, 0, canvas.width, canvas.height);
+        const [x, y] = [canvas.width / 2, canvas.height];
+        ctx.drawImage(image, x - x * by, y - y * by, image.width * by, image.height * by);
+        ctx.fillStyle = '#7a2a20';
+        ctx.fillRect(x - x * by + image.width * by * 0.42, y - y * by + image.height * by * 0.42, 40 * by, 14 * by);
+        return canvas.toDataURL('image/png');
+      };
+      const out = await tried('ben', { [name]: { s4: turned, s5: drawn(1.2), s6: drawn(1) } });
+      return { best: JSON.parse(out['look/best.json']), told: JSON.parse(out.notes), pictures: Object.keys(out) };
+    })()`);
+    assert.equal(best['film-ben-other-face-a'], 's6', numbers.join());
+    // A larger one has other edges, and is still far nearer than a head that has turned.
+    const [turned, large] = ['s4', 's5'].map((one) =>
+      Number(numbers[0].match(new RegExp(`${one} ([\\d.]+)`))[1]),
+    );
+    assert.ok(large * 3 < turned, numbers.join());
   },
   async 'a long nose is cut off only where there is no room for it'(game) {
     const seen = await game.run(`(async () => {
@@ -1546,6 +1572,47 @@ const artChecks = {
     assert.ok(seen.cap > 97, `only ${seen.cap} % of the cap is there`);
     assert.ok(seen.gap < 15, `${seen.gap} % of the paper between the legs is still there`);
   },
+  async 'nothing is seen through grey hair and the light on a nose, only through a lock and between the legs'(
+    game,
+  ) {
+    const seen = await game.run(`(async () => {
+      const { canvasOf, cutOut } = await import('/tools/art/paint-over.ts');
+      const box = (ctx, colour, ...at) => { ctx.fillStyle = colour; ctx.fillRect(...at); };
+      const mask = canvasOf(240, 300, (ctx) => {
+        box(ctx, '#8f7d68', 80, 20, 80, 60);
+        box(ctx, '#3c4a5c', 60, 80, 120, 190);
+      });
+      const painting = canvasOf(240, 300, (ctx) => {
+        box(ctx, '#efe9db', 0, 0, 240, 300);
+        box(ctx, '#3a2a1c', 72, 17, 91, 66);
+        box(ctx, '#8f7d68', 75, 20, 85, 60);
+        box(ctx, '#3a2a1c', 57, 80, 126, 193);
+        box(ctx, '#3c4a5c', 60, 83, 120, 187);
+        // White hair, half beside where hair was drawn, the light on a nose, and a loose lock with paper in it.
+        box(ctx, '#3a2a1c', 76, 27, 10, 18);
+        box(ctx, '#efe9db', 78, 29, 6, 14);
+        box(ctx, '#3a2a1c', 74, 55, 6, 11);
+        box(ctx, '#efe9db', 75, 57, 3, 6);
+        box(ctx, '#3a2a1c', 163, 30, 20, 24);
+        box(ctx, '#efe9db', 166, 33, 14, 18);
+        // Between the legs it is just like that, and it is paper.
+        box(ctx, '#1c2430', 107, 137, 14, 106);
+        box(ctx, '#efe9db', 110, 140, 8, 100);
+      });
+      const { canvas } = cutOut(painting, mask, { x: 0, y: 0, w: 240, h: 300 }, 0, { x: 120, y: 50, r: 70 });
+      const { data } = canvas.getContext('2d').getImageData(0, 0, 240, 300);
+      const share = (x, y, w, h) => {
+        let n = 0;
+        for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (data[(j * 240 + i) * 4 + 3] > 128) n++;
+        return Math.round((n / (w * h)) * 100);
+      };
+      return { hair: share(78, 29, 6, 14), nose: share(75, 57, 3, 6), lock: share(168, 35, 10, 14), legs: share(111, 142, 6, 96) };
+    })()`);
+    assert.ok(seen.hair === 100, `only ${seen.hair} % of the white hair is there`);
+    assert.ok(seen.nose === 100, `only ${seen.nose} % of the light on the nose is there`);
+    assert.ok(seen.lock < 5, `${seen.lock} % of the paper in the lock is still there`);
+    assert.ok(seen.legs < 15, `${seen.legs} % of the paper between the legs is still there`);
+  },
   async 'a shining forehead stays on the head, and one sees through under an arm'(game) {
     const seen = await game.run(`(async () => {
       const { canvasOf, cutOut } = await import('/tools/art/paint-over.ts');
@@ -1634,6 +1701,97 @@ const artChecks = {
     assert.ok(seen.legs > 97, `only ${seen.legs} % of the leg is there`);
     assert.ok(seen.stockings > 97, `only ${seen.stockings} % of the stockings is there`);
     assert.ok(seen.light > 95, `only ${seen.light} % of the light is there`);
+  },
+  async 'a scarf that is worn in some positions only is the same red in all of them'(game) {
+    const seen = await game.run(`(async () => {
+      const { dressed, stamp } = await import('/view/plain.ts');
+      const { canvasOf } = await import('/tools/art/paint-over.ts');
+      const { evened, learn, stuffsOf } = await import('/tools/art/even.ts');
+      const doll = (scarf) => dressed({ tall: 200, moves: { rest: { ms: 1000, frames: [[0, {}]] } }, bones: [{ id: 'body', at: [0, 0], box: { w: 100, h: 200, joint: [50, 200] }, shows: ['plain'] }] }, (ctx, { box }) => {
+        ctx.fillStyle = '#c4a060';
+        ctx.fillRect(0, 0, box.w, box.h);
+        ctx.fillStyle = scarf;
+        ctx.fillRect(0, 20, 100, 40);
+      });
+      const shot = { name: 'rest', move: 'rest', at: 0 };
+      const painted = (colour) => ({ source: canvasOf(240, 440, (ctx) => stamp(ctx, doll(colour), {}, 120, 420, 2)), joint: [120, 420], density: 2 });
+      const [bare, worn] = [doll('#c4a060'), doll('#c8322d')];
+      const stuffs = stuffsOf(bare, shot, painted('#c4a060'));
+      learn(stuffs, stuffsOf(worn, shot, painted('#d82a28')));
+      learn(stuffs, stuffsOf(worn, shot, painted('#a83844')));
+      const { canvas } = evened(worn, shot, painted('#a83844'), stuffs);
+      return [...canvas.getContext('2d').getImageData(120, 100, 1, 1).data];
+    })()`);
+    assert.ok(seen[0] > 0xc4 && seen[1] < 0x3c && seen[2] < 0x3a, `the scarf is ${seen}`);
+  },
+  async 'a chin in the shade stays on its head, over a brown shirt'(game) {
+    const seen = await game.run(`(async () => {
+      const { dressed, stamp } = await import('/view/plain.ts');
+      const { canvasOf } = await import('/tools/art/paint-over.ts');
+      const { stuffsOf } = await import('/tools/art/even.ts');
+      const { inTwo } = await import('/tools/art/heads.ts');
+      const bones = [
+        { id: 'body', at: [0, 0], box: { w: 80, h: 120, joint: [40, 120] }, shows: ['plain'] },
+        { id: 'head', at: [0, -110], box: { w: 60, h: 90, joint: [30, 90] }, shows: ['plain'] },
+      ];
+      const doll = dressed({ tall: 200, moves: { rest: { ms: 1000, frames: [[0, {}]] } }, bones }, (ctx, { id, box }) => {
+        ctx.fillStyle = id === 'head' ? '#dec194' : '#b5703a';
+        ctx.fillRect(0, 0, box.w, box.h);
+      });
+      const shot = { name: 'rest', move: 'rest', at: 0 };
+      const source = canvasOf(240, 440, (ctx) => {
+        const box = (colour, ...at) => { ctx.fillStyle = colour; ctx.fillRect(...at); };
+        box('#a5723e', 40, 180, 160, 240);
+        // Bright skin, a warm shade under the chin, and a line below it.
+        box('#e2c5b2', 60, 20, 120, 146);
+        box('#a17360', 60, 166, 120, 26);
+        box('#3a2418', 60, 192, 120, 4);
+      });
+      const piece = { source, joint: [120, 420], density: 2 };
+      const { head, body } = inTwo(doll, shot, piece, stuffsOf(doll, shot, piece));
+      const at = (canvas, x, y) => [...canvas.getContext('2d').getImageData(x, y, 1, 1).data];
+      return { chin: at(head.source, 120, 182), left: at(body, 120, 182), shirt: at(body, 120, 220) };
+    })()`);
+    assert.equal(seen.chin[3], 255, 'the chin is not on the head');
+    assert.equal(seen.left[3], 0, 'the chin stayed on the shirt');
+    assert.equal(seen.shirt[3], 255, 'the shirt is gone');
+  },
+  async 'a breath of colour on the paper goes with it, and a claw that was painted longer stays'(game) {
+    const seen = await game.run(`(async () => {
+      const { canvasOf, cutOut } = await import('/tools/art/paint-over.ts');
+      const PAPER = '#e7dfd3';
+      const box = (ctx, colour, ...at) => { ctx.fillStyle = colour; ctx.fillRect(...at); };
+      const claw = (ctx, colour, line, low) => {
+        if (line) box(ctx, line, 97, 240, 22, low - 237);
+        box(ctx, colour, 100, 240, 16, low - 240);
+      };
+      const painting = canvasOf(320, 320, (ctx) => {
+        box(ctx, PAPER, 0, 0, 320, 320);
+        // A warm wash behind the back, as light as the paper, and the shadow on the ground.
+        box(ctx, '#e6d8c0', 70, 40, 180, 60);
+        box(ctx, '#a89a86', 70, 262, 200, 18);
+        box(ctx, '#4a6484', 90, 90, 140, 170);
+        // Its line is thin at one place, where the shadow comes in.
+        claw(ctx, '#ded5c6', '#2c241e', 274);
+        box(ctx, '#6e6252', 97, 262, 3, 5);
+      });
+      const mask = canvasOf(320, 320, (ctx) => {
+        box(ctx, '#2f6692', 90, 90, 140, 170);
+        claw(ctx, '#f6ecd0', undefined, 258);
+      });
+      const { canvas } = cutOut(painting, mask, { x: 0, y: 0, w: 320, h: 320 }, 60);
+      const { data } = canvas.getContext('2d').getImageData(0, 0, 320, 320);
+      const share = (x, y, w, h) => {
+        let n = 0;
+        for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (data[(j * 320 + i) * 4 + 3] > 128) n++;
+        return Math.round((n / (w * h)) * 100);
+      };
+      return { wash: share(72, 42, 176, 44), shadow: share(140, 266, 100, 12), claw: share(101, 242, 14, 31), back: share(92, 92, 136, 140) };
+    })()`);
+    assert.ok(seen.wash < 2, `${seen.wash} % of the wash is still there`);
+    assert.ok(seen.shadow < 2, `${seen.shadow} % of the shadow is still there`);
+    assert.ok(seen.claw > 97, `only ${seen.claw} % of the claw is there`);
+    assert.equal(seen.back, 100, 'the back has holes');
   },
   async 'one sees through a bow and through narrow slits, and a light on dark cloth stays'(game) {
     const seen = await game.run(`(async () => {
@@ -1819,54 +1977,90 @@ const artChecks = {
     })()`);
     assert.deepEqual(colours, ['255 47 109', '255 255 255', '201 180 140', '232 217 160', '201 180 140']);
   },
-  async 'a long figure has a sheet to itself, and whoever only stands comes out of the first painting'(game) {
+  async 'what is put on is drawn over the finished figure, a long one gets a wide sheet, and whoever only stands comes out of the first painting'(
+    game,
+  ) {
     const round = async () => {
       await game.run('window.given ??= {}; sources().then((made) => { window.made = made; })');
       await game.run(`${paintOver}(made)`);
-      return JSON.parse(await game.run('made["jobs.json"]')).map(({ out, images }) => [
-        out.slice(10, -5),
-        images.length,
-      ]);
+      return JSON.parse(await game.run('made["jobs.json"]')).map(({ out, images, prompt, w }) => ({
+        name: out.slice(10, -5),
+        prompt,
+        w,
+        images: images.length,
+      }));
     };
-    assert.deepEqual(await round(), [
-      ['film-ben-look', 1],
-      ['film-joe-look', 1],
-    ]);
-    assert.deepEqual(await round(), [
-      ['film-ben-look', 1],
-      ...['1', '2', 'other-1', 'other-2'].map((one) => [`film-ben-${one}`, 2]),
-      ['film-joe-look', 1],
-    ]);
-    // The finished one is on a picture of its own, and there is only one figure on the sheet.
-    const found = await game.run(`(async () => {
-      const widths = {};
-      for (const name of ['film-ben-1', 'film-ben-finished', 'film-ben-finished-other']) {
+    const names = (jobs) => jobs.map(({ name }) => name);
+    assert.deepEqual(names(await round()), ['film-cob-look', 'film-joe-look']);
+    const second = await round();
+    assert.deepEqual(names(second), ['film-cob-look', 'film-cob-saddled', 'film-joe-look']);
+    assert.match(
+      second[1].prompt,
+      /^Paint only what is still a flat drawing .*: a blue blanket under a brown saddle\./,
+    );
+    assert.match(await game.run('made.notes'), /Paint these first.*film-cob-saddled, before goes/);
+    // The horse is the painted one, and only the saddle and the blanket are as they were drawn.
+    const [horse, blanket] = await game.run(`(async () => {
+      const read = async (source) => {
         const image = new Image();
-        image.src = made['sources/' + name + '.png'];
+        image.src = source;
         await image.decode();
         const canvas = document.createElement('canvas');
         [canvas.width, canvas.height] = [image.width, image.height];
         const ctx = canvas.getContext('2d');
         ctx.drawImage(image, 0, 0);
-        const { data } = ctx.getImageData(0, 0, image.width, image.height);
-        const across = Array.from({ length: image.width }, (_, x) => {
-          for (let y = 0; y < image.height; y++) {
-            const i = (y * image.width + x) * 4;
-            if ([0, 1, 2].some((n) => Math.abs(data[i + n] - data[8 + n]) > 24)) return true;
-          }
-          return false;
-        });
-        widths[name] = across.filter((is, x) => is && !across[x - 1]).length;
+        return { ...ctx.getImageData(0, 0, image.width, image.height), data: ctx.getImageData(0, 0, image.width, image.height).data };
+      };
+      const close = (a, i, [r, g, b], far) => Math.abs(a.data[i] - r) + Math.abs(a.data[i + 1] - g) + Math.abs(a.data[i + 2] - b) < far;
+      const [before, now] = [await read(given['film-cob-look']), await read(made['sources/film-cob-saddled.png'])];
+      const [w, h] = [1344, 752];
+      let [same, blue] = [0, 0];
+      for (let i = 0; i < w * h * 4; i += 4) {
+        if (close(now, i, [before.data[i], before.data[i + 1], before.data[i + 2]], 24)) same++;
+        if (close(now, i, [109, 143, 166], 60)) blue++;
       }
-      return widths;
+      return [same / (w * h), blue];
     })()`);
-    assert.deepEqual(found, { 'film-ben-1': 1, 'film-ben-finished': 1, 'film-ben-finished-other': 1 });
+    assert.ok(horse > 0.85, `${Math.round(horse * 100)} % is still as it was painted`);
+    assert.ok(blanket > 800, `${blanket} pixels of the drawn blanket`);
+    const third = await round();
+    assert.deepEqual(names(third), ['film-cob-look', 'film-cob-saddled', 'film-cob-1', 'film-joe-look']);
+    const goes = third[2];
+    assert.equal(goes.images, 1);
+    assert.match(
+      goes.prompt,
+      /^The figure on the left is a finished painting .*a blue blanket under a brown saddle/,
+    );
+    assert.ok(goes.w > 1344 && goes.w <= 1344 * 1.4 && goes.w % 16 === 0, `the sheet is ${goes.w} wide`);
+    // Whoever painted the saddle has changed the colours of the horse as well. It stands beside the next one as it was before.
+    const [was, is] = await game.run(`(async () => {
+      const coat = async (source, part) => {
+        const image = new Image();
+        image.src = source;
+        await image.decode();
+        const canvas = document.createElement('canvas');
+        [canvas.width, canvas.height] = [Math.floor(image.width * part), image.height];
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(image, 0, 0);
+        const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const often = new Map();
+        for (let i = 0; i < data.length; i += 4) {
+          if ([0, 1, 2].every((n) => Math.abs(data[i + n] - data[8 + n]) < 24)) continue;
+          const key = [data[i], data[i + 1], data[i + 2]].map((c) => c >> 3).join();
+          often.set(key, (often.get(key) ?? 0) + 1);
+        }
+        return [...often].sort((a, b) => b[1] - a[1])[0][0].split(',').map((c) => c * 8);
+      };
+      return [await coat(given['film-cob-look'], 1), await coat(made['sources/film-cob-1.png'], 0.45)];
+    })()`);
+    const apart = Math.hypot(...was.map((c, n) => c - is[n]));
+    assert.ok(apart < 14, `the coat was ${was} and is ${is}`);
     await game.run('cut().then((made) => { window.made = made; })');
     const { films, open } = JSON.parse(await game.run('made.cut'));
     const shown = (who) =>
       films[who].flatMap(({ film }) => film.shots.map(({ shot }) => `${shot.name} ${shot.side ?? 'side'}`));
     assert.deepEqual(shown('joe'), ['rest side', 'rest other']);
-    assert.deepEqual(shown('ben').sort(), ['points other', 'points side', 'rest other', 'rest side']);
+    assert.deepEqual(shown('cob'), ['rest side', 'saddled side', 'goes side']);
     assert.equal(open, undefined);
   },
   async 'whoever is painted beside the finished one is painted standing once more, and stands like that'(
@@ -2393,8 +2587,8 @@ const pageOf = (name) => {
       ? 'art-both-plan'
       : name.startsWith('whoever is painted beside the finished one')
         ? 'art-beside-plan'
-        : name.startsWith('a long figure has a sheet to itself')
-          ? 'art-apart-plan'
+        : name.startsWith('what is put on is drawn over')
+          ? 'art-wide-plan'
           : 'art-plan';
     return new URL(`../../tools/art/index.html?plan=/tests/room/${plan}.ts`, url).href;
   }

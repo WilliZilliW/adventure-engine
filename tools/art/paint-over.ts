@@ -497,17 +497,70 @@ function leaks(w: number, h: number, outside: Uint8Array, drawn: (i: number) => 
 }
 
 /**
+ * What was taken for paper in the middle of a head. There is a gap between two legs and beside an arm, but none in a head:
+ * grey hair and the light on a nose are as pale as the paper, and even, and have a line round them as well. Whatever was drawn
+ * there and does not open to the paper round the head is a part of it.
+ */
+function headHoles(
+  w: number,
+  h: number,
+  outside: Uint8Array,
+  drawn: (i: number) => boolean,
+  { x, y, r }: Round,
+): number[] {
+  const disc = discOf(1);
+  const each = (i: number, is: (n: number) => boolean) => {
+    const [cx, cy] = [i % w, Math.floor(i / w)];
+    return disc.every(([dx, dy]) => {
+      const [nx, ny] = [cx + dx, cy + dy];
+      return nx < 0 || ny < 0 || nx >= w || ny >= h || is(ny * w + nx);
+    });
+  };
+  // A gap of one or two pixels in the outline is no way in.
+  const room = Uint8Array.from(outside, (is, i) => Number(is === 1 && each(i, (n) => outside[n] === 1)));
+  const edge = Array.from({ length: w * h }, (_, i) => i).filter(
+    (i) => i % w === 0 || i % w === w - 1 || i < w || i >= w * (h - 1),
+  );
+  const middle = flood(w, h, edge, (i) => room[i] === 1);
+  const around = Uint8Array.from(middle, (_, i) => Number(!each(i, (n) => !middle[n])));
+  const seen = Uint8Array.from(outside, (is, i) =>
+    Number(is === 0 || around[i] === 1 || Math.hypot((i % w) - x, Math.floor(i / w) - y) > r),
+  );
+  const found: number[] = [];
+  for (let i = 0; i < seen.length; i++) {
+    if (seen[i]) continue;
+    const hole = spotAt(w, h, i, seen, () => true);
+    // Along hair that was painted a little narrower than it was drawn there is paper, and it is open on its whole length.
+    const open = hole.filter((n) => !each(n, (at) => !around[at])).length;
+    // The loop of a lock is paper too, where nothing was drawn. A few points are the light on a nose, painted a little beside it.
+    const isMeant = hole.length < 24 || hole.filter(drawn).length >= hole.length / 2;
+    if (open < hole.length * 0.25 && isMeant) found.push(...hole);
+  }
+  return found;
+}
+
+/** A spot on what is cut out, in its pixels. */
+export interface Round {
+  x: number;
+  y: number;
+  r: number;
+}
+
+/**
  * Cuts a whole figure out of its paper. Its outline is that of the painting and not that of the drawing: hair, folds and
  * coats go their own way. Whatever does not hang together with it, such as the hand of the next one, stays behind.
  *
  * `ground` is for somebody with feet, or who sits: how high above the lowest point there can be a shadow, in pixels. Painters
  * like to put a grey one there, whatever they are told, and in the game the figure has a shadow of its own.
+ *
+ * `head` is where the head is, if there is one. Nothing is seen through that.
  */
 export function cutOut(
   painting: HTMLCanvasElement,
   mask: HTMLCanvasElement,
   { x, y, w, h }: Box,
   ground = 0,
+  head?: Round,
 ): CutOut {
   const take = (from: HTMLCanvasElement) => (from.getContext('2d') as Ctx).getImageData(x, y, w, h).data;
   const [pixels, drawing] = [take(painting), take(mask)];
@@ -662,12 +715,38 @@ export function cutOut(
       return nx >= 0 && ny >= 0 && nx < w && ny < h && !isFree(at) && !other(at, colour, 18);
     });
   };
+  // Others lay a breath of warm colour on the paper round somebody. It is as light as the paper and broad, no line is between
+  // them, and nothing like it was drawn there. The pages of a book at the edge of a coat are narrow.
+  const isWash = (i: number) => {
+    if (!isFree(i) || distance(i) >= 14) return false;
+    const seen = labAt(pixels, i * 4);
+    return seen[0] > paper[0] - 10 && !isDrawnNear(i, seen);
+  };
+  const bared = Array.from({ length: w * h }, (_, i) => i).filter((i) => outside[i]);
+  const washed = Uint8Array.from({ length: w * h }, (_, i) => (outside[i] || isWash(i) ? 1 : 0));
+  const broadly = discOf(2);
+  const inWash = new Uint8Array(outside);
+  for (let y = 2; y < h - 2; y++)
+    for (let x = 2; x < w - 2; x++) {
+      const i = y * w + x;
+      if (!washed[i] || outside[i] || !broadly.every(([dx, dy]) => washed[i + dx + dy * w])) continue;
+      for (const [dx, dy] of broadly) inWash[i + dx + dy * w] = 1;
+    }
+  flood(w, h, bared, (i) => inWash[i] === 1).forEach((is, i) => {
+    if (is) outside[i] = 1;
+  });
   // Some painters leave the paper in the loop of a bow brighter than it is anywhere else.
   const isBright = (i: number) => {
     const seen = labAt(pixels, i * 4);
     return isFree(i) && seen[0] > paper[0] && hueApart(seen, paper) < 6 && !isDrawnNear(i, seen);
   };
   const pale = (i: number) => distance(i) < 10 || isBright(i);
+  /**
+   * A white claw is as light as the paper, and is often painted longer than it was drawn. What has a line all round it, and
+   * was drawn like that in a part of it, belongs to somebody as a whole.
+   */
+  const isDrawnSo = (spot: number[]) =>
+    spot.filter((n) => !isFree(n) && !other(n, labAt(pixels, n * 4), 25)).length >= spot.length / 4;
   const met = new Uint8Array(outside);
   for (let i = 0; i < met.length; i++) {
     if (met[i] || !pale(i)) continue;
@@ -686,7 +765,7 @@ export function cutOut(
       // A white cuff that was painted beside the drawn one is bright too, but much larger.
       const isSmall = loop.length < 30 && loop.filter(isBright).length > loop.length / 2;
       const isPlain = middleOf(loop.map(distance)) < 8 || isSmall;
-      if (isSame && isPlain) for (const n of loop) outside[n] = 1;
+      if (isSame && isPlain && !isDrawnSo(loop)) for (const n of loop) outside[n] = 1;
       continue;
     }
     if (loop.filter(kept).length > loop.length * 0.15) continue;
@@ -883,7 +962,7 @@ export function cutOut(
         const [light, a, b] = labAt(from, i * 4);
         const dark = light / paper[0];
         const off = Math.hypot(a - paper[1] * dark, b - paper[2] * dark);
-        return light > 25 && (off < 5 || (off < 8 && !isLikeDrawn(i)));
+        return light > 25 && (off < 5 || (off < 12 && !isLikeDrawn(i)));
       });
     };
     const around = Array.from({ length: w * h }, (_, i) => i).filter((i) => without[i]);
@@ -898,6 +977,22 @@ export function cutOut(
       });
       if (!near || labAt(pixels, i * 4)[0] > 45) without[i] = 1;
     }
+    // The same claw stands in the shadow, which comes in where its line is thin.
+    const isLine = (i: number) => labAt(pixels, i * 4)[0] < 45;
+    const inside = (i: number) =>
+      i >= low && !outside[i] && !line.some(([dx, dy]) => isLine(i + dx + dy * w));
+    const cells = new Uint8Array(outside);
+    for (let i = low; i < w * h; i++) {
+      if (cells[i] || !without[i] || !inside(i)) continue;
+      const cell = spotAt(w, h, i, cells, inside);
+      if (cell.length < 12 || !isDrawnSo(cell)) continue;
+      const rim = discOf(4);
+      for (const n of cell)
+        for (const [dx, dy] of rim) {
+          const at = n + dx + dy * w;
+          if (at >= 0 && at < w * h) without[at] = outside[at] as number;
+        }
+    }
     // A grey shoe without an outline would go the same way. A shadow takes only a little of where something was drawn.
     let [lost, all] = [0, 0];
     for (let i = low; i < w * h; i++)
@@ -908,6 +1003,9 @@ export function cutOut(
     for (let i = 0; i < w * h; i++)
       if (without[i] && (lost < all * 0.2 || (drawing[i * 4 + 3] as number) <= 128)) outside[i] = 1;
   }
+  if (head)
+    for (const i of headHoles(w, h, outside, (at) => (drawing[at * 4 + 3] as number) > 128, head))
+      outside[i] = 0;
   // Only what hangs together with something that was drawn.
   const drawnAt = Array.from({ length: w * h }, (_, i) => i).filter(
     (i) => (drawing[i * 4 + 3] as number) > 200,

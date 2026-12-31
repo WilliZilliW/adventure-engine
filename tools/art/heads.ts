@@ -3,7 +3,7 @@ import { headIn, headParts, poseOf, type Shot } from '../../core/film';
 import type { DrawnPuppet } from '../../view/figures';
 import { stamp } from '../../view/plain';
 import { type Stuffs, stuffAt } from './even';
-import { blurred, boundsOf, canvasOf, discOf, flood, labAt, pixelsOf } from './paint-over';
+import { blurred, boundsOf, type Ctx, canvasOf, discOf, flood, labAt, pixelsOf } from './paint-over';
 
 /**
  * A painted figure is cut in two at the neck, so that every one of its faces can be put on every one of its positions. The
@@ -68,9 +68,19 @@ function toneApart(one: Lab, other: Lab): number {
   return Math.hypot((mine[0] as number) - (its[0] as number), (mine[1] as number) - (its[1] as number));
 }
 
+/**
+ * How far what is seen is from a stuff in this colour. Cloth in the shade loses its colour with the light, but skin does not:
+ * painters shade it with a warm red, and for its light it is then nearer to a brown shirt than to the bright cheek.
+ */
+const stuffApart = (stuff: Lab, seen: Lab): number =>
+  Math.min(
+    toneApart(stuff, seen),
+    Math.hypot(stuff[1] - seen[1], stuff[2] - seen[2]) / Math.max(stuff[0], 20),
+  );
+
 /** The one of these colours that is nearest, whatever the light. */
 const nearestOf = (colours: Lab[], to: Lab): Lab | undefined =>
-  [...colours].sort((a, b) => toneApart(a, to) - toneApart(b, to))[0];
+  [...colours].sort((a, b) => stuffApart(a, to) - stuffApart(b, to))[0];
 
 /** Known colours of the head and of the rest that are this far apart can be told from each other by that alone. */
 const TELLS = 0.07;
@@ -171,7 +181,7 @@ function byColour(
     const [ofMine, ofRest] = known.map((colours) => nearestOf(colours, own)) as [Lab?, Lab?];
     const colour =
       ofMine && ofRest && own[0] > 45 && toneApart(ofMine, ofRest) > TELLS
-        ? 3 * Math.log((toneApart(ofRest, own) + 0.01) / (toneApart(ofMine, own) + 0.01)) +
+        ? 3 * Math.log((stuffApart(ofRest, own) + 0.01) / (stuffApart(ofMine, own) + 0.01)) +
           Math.min(Math.max(counted, -1), 1) / 2
         : counted;
     byLook[i] = colour;
@@ -400,6 +410,20 @@ export function seated(
   return [across, apart.length > 0 ? within(apart[Math.floor(apart.length / 2)] as number) : 0];
 }
 
+/** So much of a head is below its joint when it is held before the body and not on top of it, as an animal does. */
+const BEFORE = 0.25;
+
+/** Whether this is the head of an animal: the joint of it is somewhere in the middle. */
+function isBefore(head: Float32Array, above: (i: number) => number): boolean {
+  let [all, below] = [0, 0];
+  head.forEach((far, i) => {
+    if (far > 0) return;
+    all++;
+    if (above(i) < 0) below++;
+  });
+  return below > all * BEFORE;
+}
+
 /**
  * The head and the rest of a painted figure. A hand before the face stays with the rest. Nothing for whoever has no head.
  * `stuffs` are the colours in which this figure is painted, if they are known.
@@ -409,7 +433,7 @@ export function inTwo(
   shot: Shot,
   { source, joint, density }: Piece,
   stuffs?: Stuffs,
-): { head: Piece; body: HTMLCanvasElement; turn: number; at: [number, number] } | undefined {
+): { head: Piece; body: HTMLCanvasElement; turn: number; at: [number, number]; before?: true } | undefined {
   const held = headIn(puppet, shot);
   if (!held) return undefined;
   const { width: w, height: h } = source;
@@ -432,18 +456,45 @@ export function inTwo(
     return dx * Math.sin(angle) - dy * Math.cos(angle);
   };
   const toNeck = (i: number) => Math.hypot(...from(i));
-  const drawnNear = (part: HTMLCanvasElement, far: number): Map<string, number> => {
+  if (isBefore(head, above)) {
+    // Head and neck have the same skin, so only the drawing tells. Each of them goes on a little where the other one is: the
+    // head lies in front, and whoever nods shows the neck behind the jaw.
+    const [under, line] = [UNDER * puppet.tall * density, 2];
+    const mine = (i: number) => (rest[i] as number) - (head[i] as number);
+    const part = (share: (i: number) => number) => {
+      const canvas = canvasOf(w, h, (ctx) => ctx.drawImage(source, 0, 0));
+      const ctx = canvas.getContext('2d') as Ctx;
+      const all = ctx.getImageData(0, 0, w, h);
+      for (let i = 0; i < w * h; i++)
+        all.data[i * 4 + 3] = (all.data[i * 4 + 3] as number) * Math.min(Math.max(share(i), 0), 1);
+      ctx.putImageData(all, 0, 0);
+      return canvas;
+    };
+    return {
+      head: { source: part((i) => mine(i) + line), joint: neck, density },
+      body: part((i) => under - mine(i)),
+      before: true,
+      ...held,
+    };
+  }
+  const drawnNear = (
+    part: HTMLCanvasElement,
+    far: number,
+    counts = (_: number) => true,
+  ): Map<string, number> => {
     const [pixels, round] = [pixelsOf(part), far * puppet.tall * density];
     const found = new Map<string, number>();
     for (let i = 0; i < w * h; i++) {
-      const stuff = toNeck(i) < round ? stuffAt(pixels, i) : '';
+      const stuff = toNeck(i) < round && counts(i) ? stuffAt(pixels, i) : '';
       if (stuff) found.set(stuff, (found.get(stuff) ?? 0) + 1);
     }
     return found;
   };
-  const known = drawn.map((part) => {
+  // Of the clothes only what comes near the head. A white apron on the chest is no collar, and a pale chin would go to it.
+  const comesNear = (i: number) => (head[i] as number) < COLLAR * puppet.tall * density;
+  const known = drawn.map((part, which) => {
     if (!stuffs) return [];
-    const found = drawnNear(part, ROUND_NECK);
+    const found = drawnNear(part, ROUND_NECK, which === 1 ? comesNear : undefined);
     const all = [...found.values()].reduce((sum, one) => sum + one, 0);
     return [...found].flatMap(([stuff, count]) => {
       const colour = count > all * 0.05 ? stuffs.get(stuff)?.colour : undefined;
@@ -534,10 +585,12 @@ function apart(
   side: number,
   dx: number,
   dy: number,
+  counts?: (Lab | undefined)[],
 ): number {
   let [sum, count] = [0, 0];
   for (let y = 0; y < side; y++)
     for (let x = 0; x < side; x++) {
+      if (counts && !counts[y * side + x]) continue;
       const [fx, fy] = [x - dx, y - dy];
       const a = goal[y * side + x];
       const b = fx < 0 || fy < 0 || fx >= side || fy >= side ? undefined : one[fy * side + fx];
@@ -557,9 +610,19 @@ export interface Fit {
   apart: number;
 }
 
-/** Where one painting of a head fits best on another one of the same head. */
-export function fitted(goal: Piece, one: Piece, turn = 0, sizes: number[] = [1]): Fit {
-  const bounds = boundsOf(goal.source);
+/**
+ * Where one painting of a head fits best on another one of the same head. With `finer`, sizes a little larger and smaller
+ * than the best of `sizes` are tried as well. `only` lies where `goal` does, and only what has something in it counts: a head
+ * that was painted larger shows less of the shoulders, and is the same head.
+ */
+export function fitted(
+  goal: Piece,
+  one: Piece,
+  turn = 0,
+  sizes: number[] = [1],
+  { finer = [], only }: { finer?: number[]; only?: HTMLCanvasElement } = {},
+): Fit {
+  const bounds = boundsOf(only ?? goal.source);
   if (!bounds) throw new Error('There is no head');
   const tall = Math.max(bounds[2], bounds[3]) / goal.density;
   let best: Fit = { by: [0, 0], size: 1, apart: Number.POSITIVE_INFINITY };
@@ -570,13 +633,15 @@ export function fitted(goal: Piece, one: Piece, turn = 0, sizes: number[] = [1])
   ] as const) {
     const by = (side * 0.6) / tall;
     const target = seenAt(goal, side, by, 0);
+    const counts = only && seenAt({ ...goal, source: only }, side, by, 0);
     const from = best;
-    for (const size of all ?? [from.size]) {
+    for (const size of all ?? [from.size, ...finer.map((more) => from.size + more)]) {
       const piece = seenAt({ ...one, density: one.density / size }, side, by, turn);
       const [cx, cy] = from.by.map((units) => Math.round(units * by)) as [number, number];
       for (let dy = cy - reach; dy <= cy + reach; dy++)
         for (let dx = cx - reach; dx <= cx + reach; dx++) {
-          const now = apart(target, piece, side, dx, dy);
+          const now = apart(target, piece, side, dx, dy, counts);
+          // What was measured roughly cannot be compared with what is measured exactly.
           if (now < best.apart || (all === undefined && best === from))
             best = { by: [dx / by, dy / by], size, apart: now };
         }

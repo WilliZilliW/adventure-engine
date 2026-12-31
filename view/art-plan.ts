@@ -131,10 +131,16 @@ export interface FilmPlan extends FilmOf {
    */
   each?: number;
   /**
-   * With `each`: the finished figure is a picture of its own beside the sheet, and does not stand on it. For whoever is so
-   * long that two of them on a sheet are small: a horse, a dragon.
+   * With `each`: the sheets are as wide as it takes. For whoever is so long that two of them on a sheet of the usual size are
+   * small: a horse, a dragon.
    */
-  apart?: boolean;
+  wide?: boolean;
+  /**
+   * With `each`: positions that are another one with something more on, by their name. What is new is drawn over the finished
+   * painting of that other one, so everything else stays the same. `{ 'cloak-rest': { over: 'rest', words: 'a long green
+   * cloak', also: ['cloak-sits'] } }`: whoever wears it in other positions too is painted beside this one.
+   */
+  dressed?: Record<string, { over: string; words: string; also?: string[] }>;
   seed?: number;
 }
 
@@ -203,6 +209,10 @@ export interface Drawn {
   others?: Record<string, string[]>;
   /** The side that a sheet shows, by its name, for those that show only one. */
   seen?: Record<string, Side>;
+  /** How large a sheet is that has not the usual size. */
+  sizes?: Record<string, readonly [w: number, h: number]>;
+  /** What somebody wears on a sheet that they do not always wear. `over`: only that is still to be painted there. */
+  worn?: Record<string, { words: string; over?: boolean }>;
   /** Their faces, once there is that painting: each is a picture of its own, painted from the head in it. */
   heads?: Record<string, { name: string; face: Shot }[]>;
   /** For every place, the things on each of its further pictures. Only when the place itself has been painted. */
@@ -311,6 +321,7 @@ export const wordsTooLong = (jobs: Job[]): string[] =>
 /**
  * Words that a painter is known to take the wrong way. What is named is painted, also after `no`: `no pocket on the chest`
  * brought a pocket on the chest. And a comparison is painted as it stands: `a head like that of a horse` brought a mane.
+ * A mood that nobody has told is only its name, and whoever keeps one eye shut in it is painted with two open ones.
  */
 export function wordsToThinkOf({
   style,
@@ -318,6 +329,7 @@ export function wordsToThinkOf({
   sheets = {},
   items = {},
   films = {},
+  feelings = {},
 }: ArtPlan): string[] {
   const all: [where: string, words: string][] = [
     ['style', style],
@@ -329,8 +341,14 @@ export function wordsToThinkOf({
     ...Object.entries(films).flatMap(([name, { words, face = [], details = [] }]) =>
       [words, ...face, ...details.map(detailWords)].map((some): [string, string] => [name, some]),
     ),
+    ...Object.entries(feelings).map(([mood, words]): [string, string] => [mood, words]),
   ];
-  return all.flatMap(([where, words]) =>
+  const silent = Object.entries(films).flatMap(([name, { moods = [] }]) =>
+    moods
+      .filter((mood) => !feelings[mood] && !FEELINGS[mood])
+      .map((mood) => `${name}: nobody tells how "${mood}" looks. Say it in \`feelings\``),
+  );
+  const strange = all.flatMap(([where, words]) =>
     words.split(/[.;,:]\s*/).flatMap((part) => {
       if (/\b(no|not|never|without|nothing|nobody|none)\b/i.test(part))
         return [`${where}: "${part}". What is named is painted. Say what is there instead`];
@@ -339,16 +357,24 @@ export function wordsToThinkOf({
       return [];
     }),
   );
+  return [...strange, ...silent];
 }
-
-/** The picture that shows the finished figure from one side, for whoever has it `apart`. */
-export const finishedName = (name: string, side: Side): string =>
-  [name, 'finished', ...(side === 'side' ? [] : [side])].join('-');
 
 /** The words for a painter who paints over a drawing and must not move anything in it. */
 export function jobsOf(
   plan: ArtPlan,
-  { sheets = {}, looks = {}, films = {}, others = {}, seen = {}, heads = {}, things = {}, items = [] }: Drawn,
+  {
+    sheets = {},
+    looks = {},
+    films = {},
+    others = {},
+    seen = {},
+    sizes = {},
+    worn = {},
+    heads = {},
+    things = {},
+    items = [],
+  }: Drawn,
 ): Job[] {
   const [w, h] = plan.size ?? [1344, 752];
   const [bx, by] = plan.bleed ?? [0, 0];
@@ -404,7 +430,7 @@ export function jobsOf(
       });
   const empty =
     'There are exactly as many figures as in the drawing. The background stays one flat even colour from edge to edge, clean and empty, also between the feet and right under the soles.';
-  for (const [name, { words, details = [], face: has = [], bare, made, apart, seed = 4 }] of Object.entries(
+  for (const [name, { words, details = [], face: has = [], bare, made, seed = 4 }] of Object.entries(
     plan.films ?? {},
   )) {
     const same = made
@@ -426,23 +452,23 @@ export function jobsOf(
     /** Where it looks, also when it is painted to one side only. */
     const ways = both ?? { side: left ? 'left' : 'right', other: left ? 'right' : 'left' };
     /** What is told about the details on a picture that shows these sides. */
-    const careOf = (shown: Side[]): string => {
+    const careOf = (shown: Side[], more: string[] = []): string => {
       // Whoever hears of eyes and freckles paints them, also at the back of a head.
       const face = shown.length === 1 && shown[0] === 'back' ? [] : has;
-      const told = [...face, ...details].flatMap((detail) =>
+      const told = [...face, ...details, ...more].flatMap((detail) =>
         detailFor(detail, shown.length > 0 ? shown : ['side', 'front', 'back'], both),
       );
       return told.length > 0
         ? ` ${shown.length === 1 ? 'Take great care of the marks. Each' : 'Take great care of the details. Each of these is there wherever that side of the figure is seen, and'} always looks the same: ${told.join('; ')}.`
         : '';
     };
-    const film = (one: string, prompt: string, ...more: string[]) =>
+    const film = (one: string, prompt: string) =>
       jobs.push({
         out: `paintings/film-${one}.webp`,
-        images: [`sources/film-${one}.png`, ...more],
+        images: [`sources/film-${one}.png`],
         prompt: `${prompt} ${empty}`,
-        w,
-        h,
+        w: sizes[one]?.[0] ?? w,
+        h: sizes[one]?.[1] ?? h,
         seed,
       });
     film(
@@ -467,17 +493,23 @@ export function jobsOf(
       );
     /** A sheet that shows one side only: the finished figure on the left, and drawings beside it. */
     const oneSide = (one: string, side: Side) => {
+      const on = worn[one];
+      if (on?.over) {
+        film(
+          one,
+          `Paint only what is still a flat drawing on this finished figure: ${on.words}. It becomes real, by the same hand as all the rest: ${plan.style}${even}. It has soft folds where it is soft, and a little shade under it, and it keeps its place, its size and its outline. Everything else stays exactly as it is and as it is painted: every line and every mark, the outline, the size and the place, and above all the colours.`,
+        );
+        return;
+      }
       const legs =
         side === 'side' || side === 'other'
           ? ' The leg that is drawn darker is the farther one: it passes behind the other leg and lies in its shade, in the same colours.'
           : '';
-      const given = apart
-        ? 'The first picture has simple drawings of one figure. The second picture is the finished painting of the same one, and only shows how it looks. Paint over every drawing of the first picture,'
-        : 'The figure on the left is a finished painting and stays exactly as it is. On the right are simple drawings of the same one in other positions. Paint over every drawing,';
+      const given =
+        'The figure on the left is a finished painting and stays exactly as it is. On the right are simple drawings of the same one in other positions. Paint over every drawing,';
       film(
         one,
-        `${given} so that it becomes the same living figure, by the same hand: ${plan.style}${even}. ${side === 'back' && !made && !bare ? 'Every arm, leg, hand and shoe and everything that is worn' : drawn} that is drawn stays exactly where it is drawn, at the same angle and of the same length. What is hidden in a drawing stays hidden, and the outline stays as it is drawn.${legs} ${its} and all the colours are those of the finished one. Each is seen ${viewOf({ name: 'rest', move: 'rest', at: 0, ...(side !== 'side' && { side }) }, ways, { whole: false, bare })}. ${words}${careOf([side])}`,
-        ...(apart ? [`sources/film-${finishedName(name, side)}.png`] : []),
+        `${given} so that it becomes the same living figure, by the same hand: ${plan.style}${even}. ${side === 'back' && !made && !bare ? 'Every arm, leg, hand and shoe and everything that is worn' : drawn} that is drawn stays exactly where it is drawn, at the same angle and of the same length. What is hidden in a drawing stays hidden, and the outline stays as it is drawn.${legs} ${its} and all the colours are those of the finished one. Each is seen ${viewOf({ name: 'rest', move: 'rest', at: 0, ...(side !== 'side' && { side }) }, ways, { whole: false, bare })}. ${words}${careOf([side], on && [on.words])}`,
       );
     };
     for (const one of films[name] ?? []) {
@@ -494,15 +526,21 @@ export function jobsOf(
       else positions(one, ['other']);
     // The calm one is the finished head itself. Whoever paints it once more paints somebody else.
     // What is told about the whole figure is not told here: whoever hears of shoes paints them, and the head becomes small.
-    for (const { name: one, face } of (heads[name] ?? []).filter((head) => head.face.name !== 'rest'))
+    for (const { name: one, face } of (heads[name] ?? []).filter((head) => head.face.name !== 'rest')) {
+      // Painters turn whoever opens the mouth towards us, and then the nose lies beside its place.
+      const turned =
+        face.side === 'front' || face.side === 'back' || made
+          ? ''
+          : ' The head is turned the same way and exactly as far as in the picture: the nose points to the same side, and the farther eye stays narrow, at the edge of the face.';
       jobs.push({
         out: `paintings/film-${one}.webp`,
         images: [`sources/film-${name}${face.side === 'other' ? '-other' : ''}-face.png`],
-        prompt: `Change only the expression of this face. ${faceIn(face, plan.feelings)} It is the very same one as in the picture, and just as old.${faceStill(has, face.shut)}${face.shut ? '' : ' The eyes are painted in the same simple way as in the picture, large and of the same colour.'} Everything else stays exactly as it is and as it is painted: ${made ? 'the nose, everything that is worn, the surface and its colour' : `${bare ? 'the nose, the ears' : 'the hair, the nose, the ears, the clothes'}, the smoothness and the colour of the skin`}, the outline, the size and the place of the head. It is seen from just as near: the head and the shoulders fill the picture, and nothing below them is in it. The background stays empty.`,
+        prompt: `Change only the expression of this face. ${faceIn(face, plan.feelings)} It is the very same one as in the picture, and just as old.${faceStill(has, face.shut)}${face.shut ? '' : ' The eyes are painted in the same simple way as in the picture, large and of the same colour.'} Everything else stays exactly as it is and as it is painted: ${made ? 'the nose, everything that is worn, the surface and its colour' : `${bare ? 'the nose, the ears' : 'the hair, the nose, the ears, the clothes'}, the smoothness and the colour of the skin`}, the outline, the size and the place of the head.${turned} It is seen from just as near: the head and the shoulders fill the picture, and nothing below them is in it. The background stays empty.`,
         w: CLOSE,
         h: CLOSE,
         seed,
       });
+    }
   }
   return jobs;
 }

@@ -114,6 +114,14 @@ export function surest(sides: Stuffs[]): Stuffs {
   return best;
 }
 
+/**
+ * What is worn or held in some positions only, such as a scarf, is not in the first painting. It has its colour from the
+ * first position that shows it.
+ */
+export function learn(stuffs: Stuffs, shown: Stuffs): void {
+  for (const [key, one] of shown) if (!stuffs.has(key) && one.sure > HIDDEN) stuffs.set(key, one);
+}
+
 /** The same position with the colours of the first painting. `apart` tells what was further from them than one overlooks. */
 export function evened(
   puppet: DrawnPuppet,

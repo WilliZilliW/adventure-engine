@@ -14,6 +14,7 @@ import { handsOf } from './hands.mjs';
  * | step | what it does |
  * |---|---|
  * | `begin:cellar` | goes to one of the `situations` of the game |
+ * | `set:round=2+rain=true` | the same place with other facts: whatever a flag of the game may be |
  * | `click:door`, `look:door` | the left and the right button on a place |
  * | `verb:push+door` | another verb of the game |
  * | `use:key+door`, `combine:key+wire`, `item:key` | a carried thing on a place, on another one, and the right button on it |
@@ -57,6 +58,15 @@ const kinds = {
 };
 const others = {
   begin: (id) => game.run(`running.jump(${JSON.stringify(situation(def, id))})`),
+  set: async (facts) => {
+    const state = await game.state();
+    for (const fact of facts.split('+')) {
+      const [flag, value = 'true'] = fact.split('=');
+      if (!(flag in state.flags)) throw new Error(`The game has no flag ${flag}`);
+      state.flags[flag] = /^(true|false|null|-?\d+)$/.test(value) ? JSON.parse(value) : value;
+    }
+    await game.run(`running.jump(${JSON.stringify(state)})`);
+  },
   solve: async () => {
     const state = await game.state();
     const puzzle = def.puzzles?.[state.puzzle];

@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { bonesOf, type DollOf, type DollPart, posed, stands, WALK, walks } from '../core/doll';
-import { HORSE_RUNS, type Horse, horse, horseWalks } from '../core/doll-beast';
+import { HORSE_RUNS, type Horse, horse, horseWalks, WHOLE } from '../core/doll-beast';
 import { GROWN, sized } from '../core/doll-grown';
 import { lookedAt, PARTLY, type Picture, roomFor } from '../core/doll-look';
-import { egg, from, type Vec } from '../core/solid';
+import { poseOf } from '../core/film';
+import { layOut, missingIn } from '../core/puppet';
+import { egg, from, UPRIGHT, type Vec } from '../core/solid';
+import { beastFigure } from '../view/doll';
 import { cobFigure, henFigure, porter, sentry, weaver } from './room/doll';
 
 const SCALE = 1.2;
@@ -202,5 +205,48 @@ describe('two parts of one skin', () => {
   it('have no line between them, but one round the farther leg', () => {
     expect(dark(pair('skin'))).toBeLessThan(dark(pair()) - 20);
     expect(dark(pair('skin', 'left'))).toBeGreaterThan(dark(pair('skin')) + 20);
+  });
+});
+
+describe('the head of an animal made of a doll', () => {
+  const at = (id: string, y: number, head = false) => ({
+    id,
+    colour: '#808080',
+    solid: egg([0, y, 0], [5, 5, 5]),
+    ...(head && { head }),
+  });
+  // Whoever makes an animal gives it a jaw and eyes that are parts of their own, and a tongue that is only seen in an open mouth.
+  const puppet = beastFigure({
+    tall: 100,
+    high: 100,
+    reach: { left: 20, right: 20, up: 100, down: 5 },
+    sides: [],
+    speaks: ['a'],
+    feels: { sad: { eyes: 'half' } },
+    positions: {
+      rest: (_, now) => ({
+        bones: { body: WHOLE, head: { at: [0, 80, 0], turn: UPRIGHT } } as never,
+        parts: [
+          at('body', 40),
+          at('head', 85, true),
+          at('jaw', 80, true),
+          at('eyes', 88, true),
+          ...(now.mouth ? [at('tongue', 78, true)] : []),
+        ],
+      }),
+    },
+  });
+  const shown = (words: { mood?: string; mouth?: string; shut?: boolean }) => {
+    const { seen, pose } = poseOf(puppet, { name: 'rest', move: 'rest', at: 0, ...words });
+    return Object.fromEntries(layOut(seen, pose).map(({ id, shows }) => [id, shows]));
+  };
+
+  it('changes as a whole with its face', () => {
+    const whole = (shows: string) => ({ head: shows, jaw: shows, eyes: shows, tongue: shows, body: 'rest' });
+    expect(shown({ shut: true })).toEqual(whole('rest~blink'));
+    expect(shown({ mouth: 'a' })).toEqual(whole('rest~a'));
+    expect(shown({ mood: 'sad', shut: true })).toEqual(whole('rest~sad~blink'));
+    expect(shown({})).toEqual(whole('rest'));
+    expect(missingIn(puppet)).toEqual([]);
   });
 });

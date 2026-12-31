@@ -15,8 +15,9 @@ export interface Drawing<Source = unknown> {
   /**
    * For figures that are drawn frame by frame: where a part that hangs on this one is as long as this drawing is seen, and
    * how it is turned. The head in every position of a walk. By the name of the part, instead of its own `at`.
+   * `before` tells that it lies in front of this drawing.
    */
-  holds?: Record<string, { at: [number, number]; turn?: number }>;
+  holds?: Record<string, { at: [number, number]; turn?: number; before?: boolean }>;
 }
 
 export interface Part<Source = unknown> {
@@ -53,7 +54,7 @@ export interface Bend {
   /**
    * For figures that are drawn frame by frame, where a face is not a part of its own: words for a more exact drawing of
    * what is seen. `walk-3` with `angry` and `open` is the drawing `walk-3~angry~open`. If there is none, the last words
-   * are given up first.
+   * are given up first. Whatever hangs on this part gets the same words: the eyes of an animal are often a part of their own.
    */
   adds?: string[];
 }
@@ -216,6 +217,7 @@ function exact(drawings: Record<string, unknown>, shows: string, adds: string[])
 /** Puts every part in its place, from the back to the front. */
 export function layOut(puppet: Puppet, pose: Pose): Laid[] {
   const places = new Map<string, Laid>();
+  const words = new Map<string, string[]>();
   const showsOf = (id: string): string => {
     const part = puppet.parts.find((p) => p.id === id);
     if (!part) throw new Error(`Unknown part: ${id}`);
@@ -238,9 +240,11 @@ export function layOut(puppet: Puppet, pose: Pose): Laid[] {
     const seen = part.of
       ? `${showsOf(part.of)}/${shows ?? ''}`
       : (shows ?? Object.keys(part.drawings)[0] ?? '');
+    const adds = bend.adds ?? words.get(part.parent ?? '') ?? [];
+    words.set(part.id, adds);
     const laid = {
       id: part.id,
-      shows: bend.adds ? exact(part.drawings, seen, bend.adds) : seen,
+      shows: adds.length > 0 ? exact(part.drawings, seen, adds) : seen,
       x: base.x + dx * Math.cos(angle) - dy * Math.sin(angle),
       y: base.y + dx * Math.sin(angle) + dy * Math.cos(angle),
       turn: base.turn + (part.turn ?? 0) + (held?.turn ?? 0) + (bend.turn ?? 0),

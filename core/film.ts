@@ -254,7 +254,8 @@ export function filmed<Source>(
                 id: HEAD,
                 parent: BODY,
                 at: [0, 0] as [number, number],
-                front: 0,
+                // Nothing that an animal wears goes round its jaw, and its neck is behind that.
+                front: Object.values(drawn).some(({ holds }) => holds?.[HEAD]?.before) ? 2 : 0,
                 drawings: faces,
                 shows: 'rest',
               },

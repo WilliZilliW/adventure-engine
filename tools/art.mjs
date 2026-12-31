@@ -19,7 +19,10 @@ import { openGame } from './browser.mjs';
  *   node src/engine/tools/art.mjs see yard                                       a place with sticks of a metre in it
  *   node src/engine/tools/art.mjs again film-hero-2                              puts a painting aside
  *
- * What is put aside goes into `turned-down/`, to compare. `paint.py` then paints it anew with another seed.
+ *   node src/engine/tools/art.mjs faces hero ../versions     lays every version of a face on the calm head, to choose from
+ *
+ * The versions are `film-hero-face-glad-s4.png` and so on, in any folder. `look/tries-hero.png` has them side by side, those
+ * that fit best first, and `look/best.json` the first of each. What is put aside goes into `turned-down/`, to compare. `paint.py` then paints it anew with another seed.
  *
  * `cut` writes the pictures into `out` of the plan, and pages to look at into `look/` of its folder. What it says is a
  * hint where to look, and not a verdict: the eye decides.
@@ -27,8 +30,10 @@ import { openGame } from './browser.mjs';
 const [step, ...rest] = process.argv.slice(2);
 const file = rest.find((word) => word.endsWith('.ts')) ?? 'art/plan.ts';
 const words = rest.filter((word) => word !== file);
-if (!['sources', 'cut', 'see', 'again'].includes(step)) throw new Error('sources, cut, see or again?');
+if (!['sources', 'cut', 'see', 'again', 'faces'].includes(step))
+  throw new Error('sources, cut, see, again or faces?');
 if (words.length === 0 && (step === 'see' || step === 'again')) throw new Error(`${step} what?`);
+if (words.length !== 2 && step === 'faces') throw new Error('Whose faces, and in which folder?');
 const root = process.cwd();
 const server = await createServer({ root, logLevel: 'error', server: { port: 0 } });
 await server.listen();
@@ -60,12 +65,26 @@ try {
       console.log(join(to, one.replace(/(\.\w+)$/, `-${n}$1`)));
     }
   }
+  if (step === 'faces') {
+    await page.run('window.tries = {}');
+    for (const one of readdirSync(words[1])) {
+      const [, name, version] = one.match(/^(film-.+-face-.+)-(s?\d+)\.(?:png|webp)$/) ?? [];
+      if (!name?.startsWith(`film-${words[0]}-`)) continue;
+      const type = one.endsWith('png') ? 'png' : 'webp';
+      const data = `data:image/${type};base64,${readFileSync(join(words[1], one)).toString('base64')}`;
+      await page.run(
+        `(window.tries[${JSON.stringify(name)}] ??= {})[${JSON.stringify(version)}] = ${JSON.stringify(data)}; 0`,
+      );
+    }
+  }
   const asked =
     step === 'see'
       ? `see(${JSON.stringify(words[0])}, ${JSON.stringify(words.slice(1))})`
-      : step === 'cut'
-        ? `cut(${JSON.stringify(words)}, ${before})`
-        : `sources(${JSON.stringify(words)}, ${told})`;
+      : step === 'faces'
+        ? `tried(${JSON.stringify(words[0])}, window.tries)`
+        : step === 'cut'
+          ? `cut(${JSON.stringify(words)}, ${before})`
+          : `sources(${JSON.stringify(words)}, ${told})`;
   if (step !== 'again') await page.run(`Promise.resolve(${asked}).then((made) => { window.made = made; })`);
   // One at a time: all of them at once are too much for one answer.
   for (const name of await page.run('Object.keys(window.made)')) {
@@ -73,6 +92,10 @@ try {
     if (name === 'notes') {
       const notes = JSON.parse(data);
       if (step === 'see') continue;
+      if (step === 'faces') {
+        console.log(notes.join('\n'));
+        continue;
+      }
       console.log(
         notes.length > 0 ? `Look at these:\n- ${notes.join('\n- ')}` : 'Everything is as it was asked for',
       );

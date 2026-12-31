@@ -53,15 +53,22 @@ process.once('exit', () => {
   for (const chrome of open) chrome.kill('SIGKILL');
 });
 
-export async function openGame(url, { width = 1920, height = 1080, stored = {}, touch = false, init } = {}) {
+/** After so long without a word Chrome does not start any more. Most of the time it takes less than a second. */
+const PATIENCE = 30_000;
+
+/**
+ * Starts the browser and tells where it can be reached. Where the memory has run out it can get stuck before it says a word, and
+ * a check would wait for it for ever. So it gets another try, and then another.
+ */
+export async function begun(program, more = [], patience = PATIENCE * SLOW, tries = 3) {
   const profile = mkdtempSync(join(tmpdir(), 'adventure-'));
   const chrome = spawn(
-    CHROME,
+    program,
     [
       '--headless=new',
       '--remote-debugging-port=0',
       `--user-data-dir=${profile}`,
-      `--window-size=${width},${height}`,
+      ...more,
       '--no-first-run',
       '--no-default-browser-check',
       '--disable-background-networking',
@@ -76,15 +83,27 @@ export async function openGame(url, { width = 1920, height = 1080, stored = {}, 
   );
   open.add(chrome);
   chrome.once('exit', () => open.delete(chrome));
+  let late;
   const address = await new Promise((found, failed) => {
     let text = '';
+    late = setTimeout(() => found(undefined), patience);
     chrome.stderr.on('data', (data) => {
       text += data;
       const match = text.match(/DevTools listening on (ws:\S+)/);
       if (match) found(match[1]);
     });
     chrome.on('exit', () => failed(new Error(`Chrome stopped: ${text}`)));
-  });
+    chrome.on('error', failed);
+  }).finally(() => clearTimeout(late));
+  if (address) return { chrome, address, profile };
+  chrome.kill('SIGKILL');
+  rmSync(profile, { recursive: true, force: true, maxRetries: 5 });
+  if (tries <= 1) throw new Error(`Chrome has not said a word for ${patience / 1000} seconds`);
+  return begun(program, more, patience, tries - 1);
+}
+
+export async function openGame(url, { width = 1920, height = 1080, stored = {}, touch = false, init } = {}) {
+  const { chrome, address, profile } = await begun(CHROME, [`--window-size=${width},${height}`]);
   const socket = new WebSocket(address);
   await new Promise((done) => socket.addEventListener('open', done, { once: true }));
 

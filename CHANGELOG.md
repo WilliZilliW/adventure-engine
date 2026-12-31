@@ -2,6 +2,28 @@
 
 What each version means for a game that uses the engine. Newest first.
 
+## v0.11.0 (31 December 2026)
+
+A game with `apart: true` in the plan of its pictures writes `wide: true` instead, and runs `art.mjs sources` again. No other game has to change anything.
+
+- Changed: `apart` of a film is gone, and `wide` is there for it. The finished figure as a picture of its own beside the drawing did not work: the painter laid the one over the other. Now both stand on one sheet that is as wide as it takes.
+- New: `dressed` of a film, for a position that is another one with something more on: a cloak, a scarf, a saddle. What is new is drawn over the finished painting, and only that is taken out of what comes back, so everything else stays as it was.
+- New: `art.mjs faces <figure> <folder>` lays every version of every face on the calm head, says which one fits best, and puts them side by side to choose from.
+- Mended: a face that was painted larger than the calm head is made as large as that one before its mouth or its eyes are taken. Until now it was only moved, and the nose was seen twice. Run `art.mjs cut` again for whoever has faces.
+- Mended: grey hair and the light on a nose, as pale as the paper and with a line round them, were cut out of a painted head like the gap between two legs. In a head there is no gap where something was drawn.
+- Changed: whoever paints the faces of somebody who looks to the side is told to leave the head turned as it is. All four versions of a man who opens his mouth had turned towards us, and no such mouth fits the calm head. With the new words it stayed turned in all four. Run `art.mjs sources` again for whoever is still to be painted.
+- Mended: the whole head of a doll changes with its face, and not only the part with the name `head`. An animal has its jaw and its eyes as parts of their own, and they stayed as they were: it neither blinked nor opened its mouth, and of what was painted only the calm eyes came into the game.
+- Mended: the head of an animal is before its neck and not on top of it. It is cut from its body where the drawing says and lies in front of it, and an animal that nods shows the neck behind its jaw. `before` in `holds` of a drawing tells that.
+- New: words that are added to a part of a figure reach everything that hangs on it, if it has a drawing of them.
+- Mended: a browser that gets stuck while it starts, as happens where the memory has run out, is started again after half a minute. A check waited for it for ever.
+- Mended: a painter lays a breath of warm colour on the paper round a figure, and pieces of it stood between the spikes on a back. It is paper now. A white claw that was painted longer than it was drawn is no longer cut off with its shadow. Run `art.mjs cut` again for whoever has either.
+- Mended: skin in the shade is redder than skin in the light, and a chin over a brown shirt was taken for the shirt. The mouth had a hole when it opened.
+- Mended: what is worn in some positions only, such as a scarf, has the same colour in all of them. It is that of the first position that shows it.
+- Mended: an animal that opens its mouth is no longer told to have turned its head. The whole snout moves with the jaw.
+- Faster: for another face only the head of a doll is drawn. Cutting a dragon with 20 faces took seven minutes and takes three.
+- New: `set:round=2` of `tools/try.mjs` goes on from the same place with another fact, so that one can see every position of somebody without playing up to it.
+- New: `art.mjs sources` tells when a mood of the plan has neither words of its own in `feelings` nor any in the engine. Its bare name is all that the painter gets.
+
 ## v0.10.0 (31 December 2026)
 
 No game has to change anything.
