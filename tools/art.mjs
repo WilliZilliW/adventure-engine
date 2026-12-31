@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { createServer } from 'vite';
+import { movedSheets } from './art-moved.mjs';
 import { openGame } from './browser.mjs';
 
 /**
@@ -44,7 +45,8 @@ try {
   const before =
     step === 'cut' && words.length > 0 && existsSync(cut) ? readFileSync(cut, 'utf8') : 'undefined';
   const jobs = join(folder, 'jobs.json');
-  const told = words.length > 0 && existsSync(jobs) ? readFileSync(jobs, 'utf8') : 'undefined';
+  const asBefore = existsSync(jobs) ? readFileSync(jobs, 'utf8') : '[]';
+  const told = words.length > 0 && existsSync(jobs) ? asBefore : 'undefined';
   if (step === 'again') {
     const [from, to] = [join(folder, 'paintings'), join(folder, 'turned-down')];
     const found = readdirSync(from).filter((one) => words.includes(one.replace(/\.\w+$/, '')));
@@ -78,6 +80,16 @@ try {
     }
     const path =
       name === 'cut' ? cut : name.startsWith('out/') ? join(out, name.slice(4)) : join(folder, name);
+    // Two runs at the same time write the same list, and what the first one has put into it would be gone.
+    const was = { cut: before, 'jobs.json': told }[name];
+    if (was && was !== 'undefined' && readFileSync(path, 'utf8') !== was)
+      throw new Error(`Another run has written ${path} meanwhile. Run this one again, one after the other`);
+    if (name === 'jobs.json') {
+      const paintings = join(folder, 'paintings');
+      const painted = existsSync(paintings) ? readdirSync(paintings).map((one) => `paintings/${one}`) : [];
+      for (const { from, to } of movedSheets(JSON.parse(asBefore), JSON.parse(data), painted))
+        console.log(`${from} has become ${to}. Give the painting that name, the highest number first`);
+    }
     mkdirSync(dirname(resolve(path)), { recursive: true });
     writeFileSync(path, data.startsWith('data:') ? Buffer.from(data.split(',')[1], 'base64') : data);
     console.log(path);

@@ -16,6 +16,8 @@ export interface Looking {
   scale: number;
   /** How far round the point on the ground between its feet the picture reaches, in centimetres. */
   reach: { left: number; right: number; up: number; down: number };
+  /** How far before and behind its middle there is something, in centimetres. 75 is enough for a person, and not for a horse. */
+  deep?: number;
   /** The colour of the lines. */
   ink?: string;
   /** How much of its colour the farther leg keeps, 0 to 1. */
@@ -47,8 +49,6 @@ export const PARTLY = 43;
 const FINE = 2;
 /** So many of those are looked at together first, to see whether anything is near. */
 const TOGETHER = 8;
-/** From here on, in centimetres, there is nothing: a doll is not thicker than this. */
-const FRONT = 75;
 /** Lines that hang together in fewer points than this are left over from a fold, and no part of the drawing. */
 const SPECK = 14;
 /** The way of a ray is cut into pieces of so many centimetres, and each knows what is near it. */
@@ -60,7 +60,7 @@ const rgbOf = (colour: string): Vec =>
 
 export function lookedAt(
   { bones, parts }: Doll,
-  { turned, above = 4, scale, reach, ink = '#4a3a30', farther = 0.76 }: Looking,
+  { turned, above = 4, scale, reach, ink = '#4a3a30', farther = 0.76, deep: front = 75 }: Looking,
 ): Looked {
   const [t, e] = [(turned * Math.PI) / 180, (above * Math.PI) / 180];
   const level: Vec = [-Math.sin(t), 0, Math.cos(t)];
@@ -97,7 +97,7 @@ export function lookedAt(
     some: Some,
   ): number | undefined => {
     let depth = start;
-    for (let step = 0; step < steps && depth > -FRONT; step++) {
+    for (let step = 0; step < steps && depth > -front; step++) {
       const { which, free } = some(depth);
       const far = Math.min(farFrom(which, x + tx * depth, y + ty * depth, z + tz * depth), free);
       if (far < near) return depth;
@@ -114,7 +114,7 @@ export function lookedAt(
   for (let top = 0; top < H; top += TOGETHER)
     for (let left = 0; left < W; left += TOGETHER) {
       const middle = start(Math.min(left + TOGETHER / 2, W - 1), Math.min(top + TOGETHER / 2, H - 1));
-      const deep = met(middle, FRONT, wide + 0.1, 60, all);
+      const deep = met(middle, front, wide + 0.1, 60, all);
       if (deep === undefined) continue;
       // Most of the doll is far away from here, and is not asked again and again.
       const slices = new Map<number, ReturnType<Some>>();
@@ -143,11 +143,11 @@ export function lookedAt(
   healed(part, depth, W, H);
   sewn(parts, part, depth, W, H, 1.9 * fine);
 
-  const line = linesOf(parts, part, depth, W, H);
   const colours = parts.map(({ colour }) => rgbOf(colour));
   const inked = rgbOf(ink);
   const known = new Map<string, Vec>();
   const far = turned > 0 && turned < 180 ? 'left' : turned < 0 ? 'right' : undefined;
+  const line = linesOf(parts, part, depth, W, H, far);
   const colourAt = (x: number, y: number): Vec => {
     const i = y * W + x;
     if (line[i]) return inked;
@@ -233,8 +233,20 @@ function sewn(
 }
 
 /** Where the ink goes. */
-function linesOf(parts: DollPart[], part: Int16Array, depth: Float32Array, W: number, H: number): Uint8Array {
+function linesOf(
+  parts: DollPart[],
+  part: Int16Array,
+  depth: Float32Array,
+  W: number,
+  H: number,
+  far: DollPart['leg'],
+): Uint8Array {
   const line = new Uint8Array(W * H);
+  // Parts of one skin count as one. The farther leg has a colour of its own, and so a line round it.
+  const isFar = ({ leg }: DollPart) => leg !== undefined && leg === far;
+  const same = parts.map((mine, i) =>
+    mine.one ? parts.findIndex((other) => other.one === mine.one && isFar(other) === isFar(mine)) : i,
+  );
   const folds = parts.map((one) => one.folds ?? 1.6);
   for (const [dx, dy] of [
     [1, 0],
@@ -249,7 +261,8 @@ function linesOf(parts: DollPart[], part: Int16Array, depth: Float32Array, W: nu
         if (a < 0 && b < 0) continue;
         const inside =
           Math.abs((depth[i] as number) - (depth[n] as number)) > (folds[Math.max(a, 0)] as number);
-        if (a !== b || inside) line[i] = line[n] = 1;
+        if (a !== b && (a < 0 || b < 0 || same[a] !== same[b])) line[i] = line[n] = 1;
+        else if (inside) line[i] = line[n] = 1;
       }
   // What hangs together in only a few points.
   const seen = new Uint8Array(W * H);
@@ -275,11 +288,13 @@ function linesOf(parts: DollPart[], part: Int16Array, depth: Float32Array, W: nu
     for (let i = W * H - 1; i >= W; i--) line[i] = (line[i] as number) | (line[i - W] as number);
     for (let i = W * H - 1; i > 0; i--) if (i % W) line[i] = (line[i] as number) | (line[i - 1] as number);
   }
-  // Half of the pen goes outside of the doll, and is a part of what it goes round.
+  // Half of the pen goes outside of the doll, and is a part of what it goes round: of the doll itself, not of the pen beside it,
+  // or the line of a brim would run on down the neck.
+  const doll = part.slice();
   for (let i = 0; i < W * H; i++) {
-    if (!line[i] || (part[i] as number) >= 0) continue;
-    const beside = [i - 1, i - W, i - W - 1, i - W + 1, i + 1, i + W, i - 2, i - 2 * W];
-    part[i] = part[beside.find((n) => (part[n] ?? -1) >= 0) ?? i] as number;
+    if (!line[i] || (doll[i] as number) >= 0) continue;
+    const beside = [i - 1, i - W, i + 1, i + W, i - W - 1, i - W + 1, i + W - 1, i + W + 1, i - 2, i - 2 * W];
+    part[i] = doll[beside.find((n) => (doll[n] ?? -1) >= 0) ?? i] as number;
   }
   return line;
 }

@@ -60,6 +60,12 @@ export const CHILD: Build = {
 
 /** One for each side, the right one first: most people do things with that one. */
 export type Pair<One> = readonly [right: One, left: One];
+export const SIDES = ['right', 'left'] as const;
+/** One thing for each side: the name of the part gets `right` or `left` before it, and `side` is where that is across. */
+export const pairOf = <One>(of: (i: 0 | 1, side: -1 | 1, name: 'right' | 'left') => One): Pair<One> => [
+  of(0, -1, SIDES[0]),
+  of(1, 1, SIDES[1]),
+];
 
 /** An arm that hangs or swings: how far the two halves of it go ahead, in degrees, and how far it stands away from the body. */
 export type Swing = readonly [upper: number, fore: number, wide: number];
@@ -198,6 +204,8 @@ export interface DollPart {
   folds?: number;
   /** The part that it is sewn on. Where a fold of that comes before it only a narrow strip would be left, and that goes to the cloth. */
   sewnOn?: string;
+  /** Parts with the same word here are one skin or one cloth: no line is drawn where they meet. */
+  one?: string;
 }
 
 /** A doll in one position. */
@@ -209,11 +217,17 @@ export interface Doll {
 /** Somebody: how they are built, and what they are made of in any position. */
 export interface DollOf {
   build: Build;
+  /** So many degrees more the arms stand away from the body, for whoever wears a wide skirt or is broad. */
+  arms?: number;
+  /** How long the steps are: 1 without a word, and less in a long skirt. */
+  steps?: number;
   dressed: (bones: Bones, face: Feeling) => DollPart[];
 }
 
-export const posed = ({ build, dressed }: DollOf, stance: Stance, face: Feeling = {}): Doll => {
-  const bones = bonesOf(build, stance);
+export const posed = ({ build, arms = 0, dressed }: DollOf, stance: Stance, face: Feeling = {}): Doll => {
+  // A hand that is put somewhere stays there.
+  const away = (arm: Swing | Put): Swing | Put => (isPut(arm) ? arm : [arm[0], arm[1], arm[2] + arms]);
+  const bones = bonesOf(build, { ...stance, arms: [away(stance.arms[0]), away(stance.arms[1])] });
   return { bones, parts: dressed(bones, face) };
 };
 

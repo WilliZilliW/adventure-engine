@@ -130,6 +130,11 @@ export interface FilmPlan extends FilmOf {
    * a figure out of a doll (`view/doll.ts`).
    */
   each?: number;
+  /**
+   * With `each`: the finished figure is a picture of its own beside the sheet, and does not stand on it. For whoever is so
+   * long that two of them on a sheet are small: a horse, a dragon.
+   */
+  apart?: boolean;
   seed?: number;
 }
 
@@ -243,10 +248,19 @@ const count = ['no', 'one', 'two', 'three', 'four', 'five'];
  *
  * `looks` is where somebody looks who is painted to both sides. A painter who hears "looks to the left" paints a profile, and
  * one who hears of a three-quarter view does not.
+ *
+ * Of an animal nobody is told how many eyes are seen: the farther one of a hen is behind its head, and whoever hears of both
+ * paints a second one on the cheek.
  */
-const viewOf = ({ side, name }: Shot, looks?: { side: string; other: string }, whole = true): string => {
+const viewOf = (
+  { side, name }: Shot,
+  looks?: { side: string; other: string },
+  { whole = true, bare }: { whole?: boolean; bare?: boolean | undefined } = {},
+): string => {
   if (side === 'front') return 'from the front';
   if (side === 'back') return 'from behind';
+  if (bare && (looks || name === 'rest'))
+    return `${whole ? 'whole from the head to the feet, ' : ''}turned ${looks ? `to the ${looks[side ?? 'side']} and ` : ''}partly towards us`;
   if (looks)
     return `in a three-quarter view turned towards the ${looks[side ?? 'side']}, ${whole ? 'whole from the head to the feet, so that the chest and both shoulders are seen, and both eyes' : 'so that both eyes are seen'}, the farther one narrower, with the nose and the mouth inside the face and the far cheek beyond them`;
   if (name !== 'rest')
@@ -327,6 +341,10 @@ export function wordsToThinkOf({
   );
 }
 
+/** The picture that shows the finished figure from one side, for whoever has it `apart`. */
+export const finishedName = (name: string, side: Side): string =>
+  [name, 'finished', ...(side === 'side' ? [] : [side])].join('-');
+
 /** The words for a painter who paints over a drawing and must not move anything in it. */
 export function jobsOf(
   plan: ArtPlan,
@@ -386,7 +404,7 @@ export function jobsOf(
       });
   const empty =
     'There are exactly as many figures as in the drawing. The background stays one flat even colour from edge to edge, clean and empty, also between the feet and right under the soles.';
-  for (const [name, { words, details = [], face: has = [], bare, made, seed = 4 }] of Object.entries(
+  for (const [name, { words, details = [], face: has = [], bare, made, apart, seed = 4 }] of Object.entries(
     plan.films ?? {},
   )) {
     const same = made
@@ -405,6 +423,8 @@ export function jobsOf(
     const both = sides.includes('other')
       ? { side: left ? 'left' : 'right', other: left ? 'right' : 'left' }
       : undefined;
+    /** Where it looks, also when it is painted to one side only. */
+    const ways = both ?? { side: left ? 'left' : 'right', other: left ? 'right' : 'left' };
     /** What is told about the details on a picture that shows these sides. */
     const careOf = (shown: Side[]): string => {
       // Whoever hears of eyes and freckles paints them, also at the back of a head.
@@ -416,10 +436,10 @@ export function jobsOf(
         ? ` ${shown.length === 1 ? 'Take great care of the marks. Each' : 'Take great care of the details. Each of these is there wherever that side of the figure is seen, and'} always looks the same: ${told.join('; ')}.`
         : '';
     };
-    const film = (one: string, prompt: string) =>
+    const film = (one: string, prompt: string, ...more: string[]) =>
       jobs.push({
         out: `paintings/film-${one}.webp`,
-        images: [`sources/film-${one}.png`],
+        images: [`sources/film-${one}.png`, ...more],
         prompt: `${prompt} ${empty}`,
         w,
         h,
@@ -427,7 +447,7 @@ export function jobsOf(
       });
     film(
       `${name}-look`,
-      `Repaint these simple dolls as ${plan.style}${even}. One and the same figure is seen ${first.length === 1 ? 'once' : `${count[first.length] ?? first.length} times`}: ${first.map((shot, i) => (both && shot.side === 'other' && i > 0 ? `in a three-quarter view turned towards the ${both.other} in the same way` : viewOf(shot, both))).join(', then ')}. Every one of them has ${same}. ${words}${careOf(sides)} Give the simple shapes ${alive}. Keep every position, the direction in which each one looks, the size and the place exactly as they are.`,
+      `Repaint these simple dolls as ${plan.style}${even}. One and the same figure is seen ${first.length === 1 ? 'once' : `${count[first.length] ?? first.length} times`}: ${first.map((shot, i) => (both && shot.side === 'other' && i > 0 ? `${bare ? 'turned to' : 'in a three-quarter view turned towards'} the ${both.other} in the same way` : viewOf(shot, bare ? ways : both, { bare }))).join(', then ')}. Every one of them has ${same}. ${words}${careOf(sides)} Give the simple shapes ${alive}. Keep every position, the direction in which each one looks, the size and the place exactly as they are.`,
     );
     // Asked to paint over it, a painter keeps to the drawing. Whoever hears of a walk paints the walk that they know.
     const drawn = made
@@ -451,9 +471,13 @@ export function jobsOf(
         side === 'side' || side === 'other'
           ? ' The leg that is drawn darker is the farther one: it passes behind the other leg and lies in its shade, in the same colours.'
           : '';
+      const given = apart
+        ? 'The first picture has simple drawings of one figure. The second picture is the finished painting of the same one, and only shows how it looks. Paint over every drawing of the first picture,'
+        : 'The figure on the left is a finished painting and stays exactly as it is. On the right are simple drawings of the same one in other positions. Paint over every drawing,';
       film(
         one,
-        `The figure on the left is a finished painting and stays exactly as it is. On the right are simple drawings of the same one in other positions. Paint over every drawing, so that it becomes the same living figure, by the same hand: ${plan.style}${even}. ${side === 'back' && !made && !bare ? 'Every arm, leg, hand and shoe and everything that is worn' : drawn} that is drawn stays exactly where it is drawn, at the same angle and of the same length. What is hidden in a drawing stays hidden, and the outline stays as it is drawn.${legs} ${its} and all the colours are those of the finished one. Each is seen ${viewOf({ name: 'rest', move: 'rest', at: 0, ...(side !== 'side' && { side }) }, both ?? { side: left ? 'left' : 'right', other: left ? 'right' : 'left' }, false)}. ${words}${careOf([side])}`,
+        `${given} so that it becomes the same living figure, by the same hand: ${plan.style}${even}. ${side === 'back' && !made && !bare ? 'Every arm, leg, hand and shoe and everything that is worn' : drawn} that is drawn stays exactly where it is drawn, at the same angle and of the same length. What is hidden in a drawing stays hidden, and the outline stays as it is drawn.${legs} ${its} and all the colours are those of the finished one. Each is seen ${viewOf({ name: 'rest', move: 'rest', at: 0, ...(side !== 'side' && { side }) }, ways, { whole: false, bare })}. ${words}${careOf([side])}`,
+        ...(apart ? [`sources/film-${finishedName(name, side)}.png`] : []),
       );
     };
     for (const one of films[name] ?? []) {

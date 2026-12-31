@@ -2,6 +2,30 @@
 
 What each version means for a game that uses the engine. Newest first.
 
+## v0.10.0 (31 December 2026)
+
+No game has to change anything.
+
+Everybody else gets a body: grown-ups and animals. The guide for them is `docs/art.md`.
+
+- New: grown-ups as dolls. `core/doll-grown.ts` has their build, their head, five kinds of hair, a beard, plaits and a linen cap, and `core/doll-clothes.ts` a dress with an apron, a shirt with what is worn over it, breeches in boots, rolled sleeves and shoes. `core/doll-armour.ts` has plain steel, a closed hand and a spear.
+- New: animals as dolls. `beastFigure` in `view/doll.ts` makes a figure for the plan out of positions that are each told as a whole, and `core/doll-beast.ts` has a horse with or without a saddle, its walk and its run, and a hen. A game adds its own with `beastly`.
+- New: `one` of a part of a doll. No line is drawn where parts of one skin or of one cloth meet.
+- New: `arms` and `steps` of a doll, for whoever wears a wide skirt or is broad, and `deep` for what is longer than a person is wide.
+- New: a face can be larger, rounder, with larger eyes, with a shade under the chin and with a stroke under the nose. Without a word it is as it was.
+- New: `apart` of a film. The finished figure is a picture of its own beside the sheet and does not stand on it, so a horse with a rider or a dragon has the whole sheet for itself.
+- Changed: whoever paints an animal, `bare` in the plan, is told where it looks and no longer that both eyes are seen. Run `art.mjs sources` again for an animal that is still to be painted.
+- New: `boots` of plain steel, and `seam` of what is worn over it.
+- New: people and animals who only sit or stand in the picture of a place. `standIn` in `view/doll-place.ts` draws a doll into it, `core/doll-stances.ts` has people who look on, sitting or cheering, and `core/doll-hats.ts` a hat and a cap. `only` draws the hat without the head, so that two people can change their hats.
+- Mended: whoever sits on the ground in a long dress has a skirt that lies round them, and no apron that stands in the air.
+- Mended: the line round a part of a doll no longer runs on along the part beside it. It was only seen where one part was drawn without the others.
+- New: a figure that takes long to draw is shown with few pixels in the game until it is painted (`rough` of a puppet), and a drawing is made only when somebody sees it. With ten dolls that nobody had painted a game stood still for minutes before its first page.
+- New: `art.mjs sources` tells when one more thing in a place has given a painting that is there another number, and which.
+- Mended: `art.mjs` with names stops when another run has written the list of pictures meanwhile, instead of writing over it.
+- Mended: whoever only stands gets no second page of standing. It is painted again only for those who have other positions, because it is compared with those, and comes out of the first painting.
+- Mended: a corner of a white cap that is as pale as the paper is no longer cut away. The cap goes on without a line there.
+- Mended: `art.mjs sources` drew every feeling of a figure for a page that nobody painted. It took longer than all the pages that are painted.
+
 ## v0.9.0 (31 December 2026)
 
 No game has to change anything.

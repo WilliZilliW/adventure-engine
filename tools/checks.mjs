@@ -1510,6 +1510,42 @@ const artChecks = {
     assert.ok(seen.gap < 5, `${seen.gap} % of the paper beside the collar is still there`);
     assert.ok(seen.collar > 97, `only ${seen.collar} % of the collar is there`);
   },
+  async 'the corner of a white cap that is as pale as the paper stays, and paper between two legs goes'(
+    game,
+  ) {
+    const seen = await game.run(`(async () => {
+      const { canvasOf, cutOut } = await import('/tools/art/paint-over.ts');
+      const box = (ctx, colour, ...at) => { ctx.fillStyle = colour; ctx.fillRect(...at); };
+      const mask = canvasOf(240, 300, (ctx) => {
+        box(ctx, '#fbf7ec', 100, 20, 80, 50);
+        box(ctx, '#6b4a2c', 60, 20, 40, 50);
+        box(ctx, '#3c4a5c', 60, 70, 120, 200);
+      });
+      const painting = canvasOf(240, 300, (ctx) => {
+        box(ctx, '#efe9db', 0, 0, 240, 300);
+        // A line all round, the cap wider than it was drawn, and its corner in the colour of the paper.
+        box(ctx, '#3a2a1c', 57, 17, 126, 256);
+        box(ctx, '#fbf7ec', 60, 20, 120, 50);
+        box(ctx, '#efe9db', 60, 20, 8, 30);
+        box(ctx, '#6b4a2c', 60, 50, 40, 20);
+        box(ctx, '#3c4a5c', 60, 73, 120, 197);
+        // Between the legs there is paper with a line round it, and a brighter spot in it.
+        box(ctx, '#1c2430', 107, 137, 14, 106);
+        box(ctx, '#efe9db', 110, 140, 8, 100);
+        box(ctx, '#f6f1e4', 110, 180, 8, 12);
+      });
+      const { canvas } = cutOut(painting, mask, { x: 0, y: 0, w: 240, h: 300 });
+      const { data } = canvas.getContext('2d').getImageData(0, 0, 240, 300);
+      const share = (x, y, w, h) => {
+        let n = 0;
+        for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (data[(j * 240 + i) * 4 + 3] > 128) n++;
+        return Math.round((n / (w * h)) * 100);
+      };
+      return { cap: share(61, 21, 118, 28), gap: share(111, 142, 6, 96) };
+    })()`);
+    assert.ok(seen.cap > 97, `only ${seen.cap} % of the cap is there`);
+    assert.ok(seen.gap < 15, `${seen.gap} % of the paper between the legs is still there`);
+  },
   async 'a shining forehead stays on the head, and one sees through under an arm'(game) {
     const seen = await game.run(`(async () => {
       const { canvasOf, cutOut } = await import('/tools/art/paint-over.ts');
@@ -1783,6 +1819,56 @@ const artChecks = {
     })()`);
     assert.deepEqual(colours, ['255 47 109', '255 255 255', '201 180 140', '232 217 160', '201 180 140']);
   },
+  async 'a long figure has a sheet to itself, and whoever only stands comes out of the first painting'(game) {
+    const round = async () => {
+      await game.run('window.given ??= {}; sources().then((made) => { window.made = made; })');
+      await game.run(`${paintOver}(made)`);
+      return JSON.parse(await game.run('made["jobs.json"]')).map(({ out, images }) => [
+        out.slice(10, -5),
+        images.length,
+      ]);
+    };
+    assert.deepEqual(await round(), [
+      ['film-ben-look', 1],
+      ['film-joe-look', 1],
+    ]);
+    assert.deepEqual(await round(), [
+      ['film-ben-look', 1],
+      ...['1', '2', 'other-1', 'other-2'].map((one) => [`film-ben-${one}`, 2]),
+      ['film-joe-look', 1],
+    ]);
+    // The finished one is on a picture of its own, and there is only one figure on the sheet.
+    const found = await game.run(`(async () => {
+      const widths = {};
+      for (const name of ['film-ben-1', 'film-ben-finished', 'film-ben-finished-other']) {
+        const image = new Image();
+        image.src = made['sources/' + name + '.png'];
+        await image.decode();
+        const canvas = document.createElement('canvas');
+        [canvas.width, canvas.height] = [image.width, image.height];
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(image, 0, 0);
+        const { data } = ctx.getImageData(0, 0, image.width, image.height);
+        const across = Array.from({ length: image.width }, (_, x) => {
+          for (let y = 0; y < image.height; y++) {
+            const i = (y * image.width + x) * 4;
+            if ([0, 1, 2].some((n) => Math.abs(data[i + n] - data[8 + n]) > 24)) return true;
+          }
+          return false;
+        });
+        widths[name] = across.filter((is, x) => is && !across[x - 1]).length;
+      }
+      return widths;
+    })()`);
+    assert.deepEqual(found, { 'film-ben-1': 1, 'film-ben-finished': 1, 'film-ben-finished-other': 1 });
+    await game.run('cut().then((made) => { window.made = made; })');
+    const { films, open } = JSON.parse(await game.run('made.cut'));
+    const shown = (who) =>
+      films[who].flatMap(({ film }) => film.shots.map(({ shot }) => `${shot.name} ${shot.side ?? 'side'}`));
+    assert.deepEqual(shown('joe'), ['rest side', 'rest other']);
+    assert.deepEqual(shown('ben').sort(), ['points other', 'points side', 'rest other', 'rest side']);
+    assert.equal(open, undefined);
+  },
   async 'whoever is painted beside the finished one is painted standing once more, and stands like that'(
     game,
   ) {
@@ -2043,6 +2129,88 @@ const dollChecks = (folder) => ({
     assert.ok(other.across < front.across && front.across < rest.across, JSON.stringify(found));
     await game.shot(`${folder}/dolls.png`);
   },
+  async 'grown-ups and animals made of a doll are whole from every side and in every step'(game) {
+    // Each of them against how much of it there is while it stands, and every one of another shape than the one before.
+    const found = await game.run(`(() => {
+      const ctx = document.querySelector('canvas').getContext('2d');
+      return Object.fromEntries(Object.entries(places).map(([text, [x, y]]) => {
+        const { data } = ctx.getImageData(x - WIDE / 2, y - HIGH + 46, WIDE, HIGH - 24);
+        const solid = [];
+        for (let i = 3; i < data.length; i += 4) if (data[i] > 128) solid.push((i - 3) / 4);
+        const across = solid.map((i) => i % WIDE);
+        return [text, { ink: solid.length, left: Math.min(...across), right: Math.max(...across) }];
+      }));
+    })()`);
+    for (const [text, { ink, left, right }] of Object.entries(found)) {
+      const still = found[`${text.split(' ')[0]} rest`].ink;
+      // An animal is long, and so it is narrow from behind.
+      assert.ok(
+        ink > still * 0.4 && ink < still * 1.4,
+        `${text} has ${ink} pixels, and ${still} while it stands`,
+      );
+      assert.ok(left > 0 && right < 239, `${text} is cut off`);
+    }
+    assert.equal(Object.keys(found).length, 25);
+    await game.shot(`${folder}/dolls-grown.png`);
+  },
+  async 'onlookers and all dolls: nobody is drawn before somebody sees them, and roughly until they are painted'(
+    game,
+  ) {
+    // A game with ten dolls stood still for minutes before its first page.
+    const { before, after, high, sharp } = await game.run(`(async () => {
+      const { Figures } = await import('/view/figures.ts');
+      const made = (one) => [one, ...Object.values(one.sides ?? {})]
+        .flatMap(({ parts }) => parts.flatMap(({ drawings }) => Object.entries(drawings)))
+        .filter(([, drawing]) => drawing.made !== false).map(([name]) => name);
+      const cob = figures.cob();
+      const large = figures.weaver();
+      const rough = large.rough();
+      // Taking a look into use asks which textures are still needed, and needs no drawing for that.
+      Figures.prototype.setPuppets.call({ all: new Map(), textures: new Map() }, { cob, rough });
+      const before = [...made(cob), ...made(rough)];
+      const high = Math.max(...rough.parts.map(({ drawings }) => drawings.rest.source.height));
+      return { before, after: [...new Set(made(rough))], high, sharp: large.parts[0].drawings.rest.density / rough.parts[0].drawings.rest.density };
+    })()`);
+    assert.deepEqual(before, []);
+    assert.deepEqual(after, ['rest']);
+    assert.ok(high <= 240 && sharp > 1.1, `${high} pixels high, ${sharp} times as sharp`);
+  },
+  async 'onlookers stand in a picture at their true size, and a hat is drawn without the head'(game) {
+    const seen = await game.run(`(async () => {
+      const { ONLOOKERS } = await import('/tests/room/onlookers.ts');
+      const ctx = document.querySelector('canvas').getContext('2d');
+      return Object.fromEntries(Object.entries(ONLOOKERS).map(([name, [x, y]]) => {
+        const [left, top, w, h] = [x - 145, Math.max(y - 380, y > 400 ? 330 : 0), 290, 0];
+        const high = y + 26 - top;
+        const { data } = ctx.getImageData(left, top, w, high);
+        const at = [];
+        for (let i = 3; i < data.length; i += 4) if (data[i] > 128) at.push((i - 3) / 4);
+        const [across, down] = [at.map((i) => i % w), at.map((i) => Math.floor(i / w) + top)];
+        return [name, { ink: at.length, left: Math.min(...across), right: Math.max(...across), top: Math.min(...down), foot: Math.max(...down), y }];
+      }));
+    })()`);
+    await game.shot(`${folder}/dolls-onlookers.png`);
+    for (const [name, { ink, left, right, foot, y }] of Object.entries(seen)) {
+      assert.ok(ink > 300 && left > 0 && right < 289, `${name} is not whole`);
+      if (name !== 'hat')
+        assert.ok(Math.abs(foot - y) < 24, `${name} ends at ${foot}, and the ground is at ${y}`);
+    }
+    const high = (name) => seen[name].y - seen[name].top;
+    // Whoever sits is about as high as the back and the head together, and whoever cheers reaches over their head.
+    assert.ok(
+      high('hugs') > 0.4 * 172 * 1.4 && high('hugs') < 0.7 * 172 * 1.4,
+      `${high('hugs')} while sitting`,
+    );
+    assert.ok(high('both') > 172 * 1.6 * 1.05, `${high('both')} with both arms in the air`);
+    assert.ok(high('claps') < 172 * 1.6 * 1.08, `${high('claps')} while clapping`);
+    // The hat lies where it sits on the head, and there is nothing under it.
+    assert.ok(Math.abs(high('hat') - high('hatted')) < 2, 'the hat is not where the head is');
+    assert.ok(seen.hat.ink < seen.hatted.ink * 0.2, 'more than the hat is drawn');
+    assert.ok(
+      high('hatted') > high('bare') && seen.hat.foot - seen.hat.top < 32,
+      'a line hangs down from the hat',
+    );
+  },
 });
 
 const bareChecks = {
@@ -2225,7 +2393,9 @@ const pageOf = (name) => {
       ? 'art-both-plan'
       : name.startsWith('whoever is painted beside the finished one')
         ? 'art-beside-plan'
-        : 'art-plan';
+        : name.startsWith('a long figure has a sheet to itself')
+          ? 'art-apart-plan'
+          : 'art-plan';
     return new URL(`../../tools/art/index.html?plan=/tests/room/${plan}.ts`, url).href;
   }
   if (name in recordChecks) return new URL('?record', url).href;
@@ -2234,6 +2404,12 @@ const pageOf = (name) => {
   if (name.startsWith('a doll with a body'))
     return new URL(
       'dolls.html?show=rest,rest/front,rest/other,rest/back,walk-1,walk-4,walk-8/other,sits,sits/other,rest~merry',
+      url,
+    ).href;
+  if (name.startsWith('onlookers ')) return new URL('dolls.html?onlookers&who=hen,cob,porter', url).href;
+  if (name.startsWith('grown-ups and animals made of a doll'))
+    return new URL(
+      'dolls.html?who=weaver,porter,sentry,cob,hen&show=rest,rest/other,rest/back,walk-2,walk-4/other',
       url,
     ).href;
   if (name in bareChecks) return new URL('bare.html', url).href;
@@ -2260,7 +2436,7 @@ const runCheck = async ([name, check], i) => {
   const game = await openGame(pageOf(name), windows[name] ?? {});
   try {
     if (name.startsWith('every body is drawn')) await game.until('!!document.body.dataset.ready', 30_000);
-    else if (name in artChecks || name.startsWith('a doll with a body'))
+    else if (name in artChecks || pageOf(name).includes('dolls.html'))
       await game.until('document.title === "ready"', 60_000);
     else if (pageOf(name).includes('?begin=')) await game.until('!!window.running?.started && !running.busy');
     else {

@@ -67,6 +67,8 @@ What is wrong in the drawing is wrong in every painting. More is won here than w
 - **Somebody who has not made the drawing judges it before it is painted**: another agent that gets the drawing, the list and the rules, and not your opinion. It measures lengths, joints, hands, the turn and the place of every mark. Mend, and let it look again. In a game where the maker wants to approve, they see it after that and before the painting.
 - **One fault in a painting that is right otherwise**: paint the whole page once more from itself and tell only that one thing. Everything else stayed in seven of seven. Do it once and not again and again, because the colours drift.
 - **A number has to be drawn.** "Two short rows" gave one, three or a long one.
+- **An age is painted older than it is told, and gloomy.** "About sixty, lean and quiet, with a lined brown face" was eighty and bitter in all eight. Say ten years less, no word for wrinkles, and what one sees in the face: calm, kind, about to laugh. Lay the people of one family side by side before one of them is chosen.
+- **What hangs under a belt is told with what it is and where it ends.** A shirt "down to the thighs" became short trousers over long ones in six of eight, in their colour. The painter knows a shirt that is tucked in. "A tunic that hangs in soft folds over the breeches" says what it is.
 - **Natural is better than exact.** From the front a head may be turned a little, and a hand may hang before a part of a pocket. A mark has to be recognised, not to lie free. **What a hand, a lap or a fold hides naturally need not be seen**, in no position, and a judge does not call it a fault. A pocket is only wrong where it is in another place, looks different or is there twice.
 
 **The positions**, seen to work in finished paintings of eight steps to each side, four from the front, four from behind and somebody sitting:
@@ -100,9 +102,40 @@ figures: { ann: dollFigure({ ...ann, tall: 280, moves: { sits: { ms: 1000, loop:
 films: { ann: { words, details, face, moves: { walk: 8, sits: 1 }, mouths: ['a', 'o'], sides: { front: 4, back: 4 }, each: 2 } },
 ```
 
-`dollFigure` (`view/doll.ts`) makes a figure for the plan out of it, with all four sides, every feeling and the mouths. `each: 2` in the film puts two positions on a page beside the finished figure, all seen from one side. `tests/room/doll.ts` is a whole one, and `tests/room/dolls.html` shows it. What it can not do yet: grown-up bodies have no measures of their own, and there are no gowns, coats, hats or long hair. A stance is written by hand: where the hips, the ankles and the wrists are.
+`dollFigure` (`view/doll.ts`) makes a figure for the plan out of it, with all four sides, every feeling and the mouths. `each: 2` in the film puts two positions on a page beside the finished figure, all seen from one side. A stance is written by hand: where the hips, the ankles and the wrists are.
 
-**How a position is painted.** One page has the finished figure on the left, cut out of the painting that was chosen and seen from the same side, and on the right the doll in one position or in two. Two on a page are as good as one, and half the time.
+**Grown-ups** have a build and a head of their own in `core/doll-grown.ts`, because a child made larger is a giant child: the eyes are in the middle of the head and not below it, chin and nose are longer, and the whole is seven and a half heads high. `sized(GROWN, 170, 0.9)` is somebody of 170 centimetres with narrow shoulders. There are five kinds of hair, a beard, plaits and a linen cap, and `core/doll-hats.ts` has a hat with a brim and a soft cap. `core/doll-clothes.ts` has a long dress with an apron, a shirt with a belt, a waistcoat or an apron, breeches in high boots, rolled sleeves and shoes, and `core/doll-armour.ts` plain steel, what is worn over it, a closed hand and a long spear.
+
+**Animals** are told by `beastFigure` (`view/doll.ts`) with every position as a whole: `positions: { rest: () => …, 'walk-1': () => … }`. `core/doll-beast.ts` has a horse with or without a saddle that stands, walks and runs, and a hen. Any other animal is a list of parts of the game's own, put together by `beastly`. An animal that is long needs `deep`, and one that is only ever seen from one side gets `sides: []` and is painted from there alone. A rider is a person whose hips are on the saddle, in one list with the horse.
+
+What drawing ten of them has taught:
+
+- **Tell all of them in centimetres, and let the game make as many units of one centimetre for everybody.** Then a hen, a horse and a child are as large beside each other as they are.
+- **No leg comes through cloth.** A skirt or a shirt that hangs still while the thigh goes ahead shows a leg before it. The cloth is pushed by the thigh, and falls straight from there.
+- **Parts of one skin get the same word in `one`**, and no line is drawn between them. With a line where the arm goes over into the hand, it wears a glove.
+- **The neck is darker than the face** (`shade`). From the front nothing else tells where the chin ends, and the face looks long and heavy.
+- **Of four legs, all four are seen.** The farther ones go a little ahead or behind, also while the animal stands, and in a run the farther side leads.
+- **Nothing goes over a face**, in no position and to neither side. A spear that stands upright in the right hand is beside the face when its owner looks to the left, and across it when they look to the right. It leans outwards while they wait, and forward while they ride.
+- **The words count no eyes of an animal.** The farther one of a hen or a horse is behind its head. `bare: true` in the film sees to it, and `made` says what is painted instead of muscles: `soft layered feathers`.
+- **The thigh and the shoulder of an animal go over into its body.** With a line all round them they were painted as two shiny balls on its side, in all eight versions. They get the word of the body in `one` and small `folds`, so that only the edges are drawn that stand before something: the back of the elbow, the rump, the toes.
+- **What stands between two ears is a horn**, also when it was meant as the first plate of a row down the back. Such a row begins at the nape, keeps the same distance along the skin, also inside a bend, and leaves out the hollow where a neck rises.
+- **A lid that is higher outside than at the nose is a frown.** For somebody kind it is the other way round.
+- **Whoever judges the first eight is asked what is wrong in all of them.** That is in the drawing. Mend it and paint them again before anything else is painted from the best one: the first sheet goes into every other one.
+- **Look at each part alone before the whole**, as with the things of a place: a mane that lies on the neck, a beard that is open round the mouth, a tail in one bow.
+
+`tests/room/doll.ts` has a child, three grown-ups, a horse and a hen, and `tests/room/dolls.html?who=weaver,cob` shows them. What they can not do yet: there are no coats or cloaks, no trousers over shoes, and nobody runs or climbs stairs.
+
+**A crowd, and whoever only sits in a place,** belongs to the picture of that place and is a thing of it, not a figure. `standIn` (`view/doll-place.ts`) draws a doll into the drawing of a place, and `core/doll-stances.ts` has people who hug their knees, who sit in wide skirts and who cheer. `tests/room/dolls.html?onlookers` shows them.
+
+- **They are the same dolls as everybody else, and as large as somebody is who stands there.** Tell in one line how many units a centimetre has at each height of the ground, and draw everybody by it. Flat people beside dolls look like cardboard.
+- **Put them in rows, and look at every face.** Draw the place with everybody of that scene in it: a raised arm or a hat in the front row hides more than one thinks. The faces are what the picture is about.
+- **Not more than four to eight on a sheet, enlarged so that a face is 45 pixels wide or more.** A crowd on its feet is as high as two rows: each row is a thing of its own.
+- **What changes on somebody is a thing of its own.** A hat that another one wears later is drawn alone (`only`), and the head under it is painted bare. Painted twice, the whole crowd would be other people the second time.
+- **The hen on the table is the hen of the yard.** An animal or a person who is a figure elsewhere is drawn from the same doll.
+
+**The game shows a doll that nobody has painted yet**, with few pixels, so that it can be played meanwhile. Even so a look at one takes a moment, and at whoever is made of many pieces a second or more. When everybody is painted no doll is drawn any more.
+
+**How a position is painted.** One page has the finished figure on the left, cut out of the painting that was chosen and seen from the same side, and on the right the doll in one position or in two. Two on a page are as good as one, and half the time. Somebody narrow, as a woman in a long dress is, gets `each: 3` at the same size. For whoever is so long that two of them on a page are small, a horse with a rider or a dragon, `apart: true` gives the painter the finished figure as a picture of its own, and the page belongs to the position.
 
 - **Ask for the drawing to be painted over**: "Paint over the drawing, so that it becomes the same living boy, by the same hand", and what is drawn "stays exactly where it is drawn, at the same angle and of the same length". "The position is that of the drawing" gave a third leg, a third arm and a wandering pocket, six times out of six.
 - **Do not describe a movement that is drawn.** "The right arm swings ahead" is painted as every walk that the painter knows. For somebody who sits a description helped.
@@ -137,7 +170,7 @@ So look at the pictures that `cut` has made, beside their neighbours and in the 
 - **Look at every figure on a dark ground too**, cut out and in the size of the game. Threads of light at the rim, paper in the loop of a bow or under an arm, a shadow that came along and a neck that ends before the collar are not seen on paper, and at night in the game they shine. Six faults were found like that in a figure that had been called ready on a light ground, and two more by somebody else after that: look at the nape in every step from behind, twice as large.
 - **From behind, choose the version whose lifted boot shows its sole.** Many painters turn the boots outwards there, because those of the finished figure stand so, and then the boy walks like a duck.
 - **Of versions that are equally right, take those that are alike.** A stitched line on the collar in steps 2 and 4, and none in 1 and 3, blinks with every step.
-- **Somebody else judges the row before the maker sees it**, with the drawings beside the paintings, and is asked to say for each one whether it is in or out. Give the judge the pictures that have been cut out, and the table above. Here ten out of 26 went out that had seemed right.
+- **Somebody else judges the row before the maker sees it**, with the drawings beside the paintings, and is asked to say for each one whether it is in or out. Give the judge the pictures that have been cut out, and the table above, and tell which sides the game shows: whoever only stands behind a counter is never seen from behind, and the best painting was once turned down for a hand on their back. Here ten out of 26 went out that had seemed right.
 
 ### The drawing of a place
 

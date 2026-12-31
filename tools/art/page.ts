@@ -4,6 +4,7 @@ import {
   CLOSE,
   type Drawn,
   type FilmPlan,
+  finishedName,
   type Job,
   jobsOf,
   metreAt,
@@ -168,8 +169,9 @@ async function sources(asked: string[] = [], before?: Job[]): Promise<Record<str
     });
     return ids;
   });
+  // Whoever has sheets of their own is seen on those, and a doll takes a second to be looked at in each position.
   for (const [name, puppet] of Object.entries(plan.figures ?? {}))
-    if (wanted(name)) made[`sources/figure-${name}.png`] = png(contact(puppet));
+    if (wanted(name) && !plan.films?.[name]) made[`sources/figure-${name}.png`] = png(contact(puppet));
   const films: Record<string, string[]> = {};
   const others: Record<string, string[]> = {};
   const heads: NonNullable<Drawn['heads']> = {};
@@ -177,9 +179,11 @@ async function sources(asked: string[] = [], before?: Job[]): Promise<Record<str
   const seen: NonNullable<Drawn['seen']> = {};
   for (const [name, film] of Object.entries(plan.films ?? {})) {
     if (!wanted(name)) continue;
-    const { look, ways } = await filmsOf(name, film);
-    for (const { name: one, drawn } of [look, ...ways.flatMap((way) => way.films)])
-      made[`sources/film-${one}.png`] = png(drawn.picture);
+    const { look, ways, finished } = await filmsOf(name, film);
+    for (const { name: one, drawn, from } of [look, ...ways.flatMap((way) => way.films)])
+      if (!from) made[`sources/film-${one}.png`] = png(drawn.picture);
+    for (const { side, picture } of finished)
+      made[`sources/film-${finishedName(name, side)}.png`] = png(picture);
     tooPale(`The figure ${name}`, look.drawn.mask);
     if (ways.length === 0)
       notes.push(
@@ -187,7 +191,7 @@ async function sources(asked: string[] = [], before?: Job[]): Promise<Record<str
       );
     looks[name] = look.drawn.film.shots.map(({ shot }) => shot);
     ways.forEach(({ name: way, films: all, faces, close }, i) => {
-      (i === 0 ? films : others)[name] = all.map((one) => one.name);
+      (i === 0 ? films : others)[name] = all.filter(({ from }) => !from).map((one) => one.name);
       for (const one of all) if (one.seen) seen[one.name] = one.seen;
       if (!close) return;
       made[`sources/film-${way}-face.png`] = png(close.picture);

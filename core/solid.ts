@@ -121,6 +121,12 @@ export function block([hx, hy, hz]: Vec, round = 0.5): Solid {
   };
 }
 
+/** A shape made larger or smaller, seen from its own middle. */
+export const scaled =
+  (by: number, solid: Solid): Solid =>
+  (x, y, z) =>
+    by * solid(x / by, y / by, z / by);
+
 /** Everything that lies behind a wall through a point. `way` is to where the wall looks. */
 export function behind([ax, ay, az]: Vec, way: Vec): Solid {
   const [wx, wy, wz] = unit(way);

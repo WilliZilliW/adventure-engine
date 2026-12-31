@@ -18,6 +18,8 @@ import { largestScale, layOutSheets, spread } from '../core/sheet';
 import { type Bounds, partWith, roundAll, shareOut } from '../tools/art/enlarged';
 import { freed } from '../tools/art/freed';
 import { merged, mergedJobs, namesIn } from '../tools/art/merged';
+// @ts-expect-error -- a tool of Node, without types
+import { movedSheets } from '../tools/art-moved.mjs';
 import {
   type ArtPlan,
   type Detail,
@@ -481,6 +483,35 @@ describe('what is asked of whoever paints', () => {
     }
     expect(ask({})).toContain('Every arm, leg, hand and shoe and every pocket');
     expect(ask({ bare: true })).not.toMatch(/pocket|collar|shoe/);
+  });
+
+  it('does not count the eyes of an animal', () => {
+    const rest = { name: 'rest', move: 'rest', at: 0 };
+    const ask = (film: object, looks: object[]) =>
+      jobsOf(
+        {
+          folder: 'a',
+          out: 'o',
+          cut: 'c',
+          style: 'an ink drawing',
+          films: { ann: { words: 'Ann.', each: 2, ...film } },
+        },
+        {
+          looks: { ann: looks as (typeof rest)[] },
+          films: { ann: ['ann-1'] },
+          seen: { 'ann-1': 'side' },
+        },
+      ).map(({ prompt }) => prompt);
+    const both = [rest, { ...rest, side: 'other' }];
+    for (const one of ask({}, both)) expect(one).toContain('both eyes');
+    const [look = '', page = ''] = ask({ bare: true }, both);
+    expect(look).toContain(
+      'seen two times: whole from the head to the feet, turned to the right and partly towards us, then turned to the left in the same way.',
+    );
+    expect(page).toContain('Each is seen turned to the right and partly towards us.');
+    expect(look + page).not.toMatch(/eye|nose|shoulder/);
+    // Also whoever is painted to one side only is told where it looks.
+    expect(ask({ bare: true }, [rest])[0]).toContain('turned to the right and partly towards us');
   });
 
   it('tells on a sheet of one side only what is seen from there', () => {
@@ -979,5 +1010,27 @@ describe('a thing whose ground gets its old colour back', () => {
   it('never turns light and dark round', () => {
     const lights = [5, 20, 40, 60, 80, 95].map((light) => relit([light, 0, 0], 98, [-60, 0, 0])[0]);
     expect(lights).toEqual([...lights].sort((one, other) => one - other));
+  });
+});
+
+describe('a sheet that gets another number', () => {
+  const job = (out: string, prompt: string) => ({ out: `paintings/${out}.webp`, prompt });
+  const before = [job('things-yard-1', 'a pie'), job('things-yard-2', 'mist'), job('film-ann-look', 'Ann')];
+  const after = [
+    job('things-yard-1', 'a hat'),
+    job('things-yard-2', 'a pie'),
+    job('things-yard-3', 'mist'),
+    job('film-ann-look', 'Ann, a little older'),
+  ];
+  const all = before.map(({ out }) => out);
+  it('is told with its new name, and what only got other words is not', () => {
+    expect(movedSheets(before, after, all)).toEqual([
+      { from: 'paintings/things-yard-1.webp', to: 'paintings/things-yard-2.webp' },
+      { from: 'paintings/things-yard-2.webp', to: 'paintings/things-yard-3.webp' },
+    ]);
+  });
+  it('says nothing about what nobody has painted, and nothing when all is as before', () => {
+    expect(movedSheets(before, after, [])).toEqual([]);
+    expect(movedSheets(before, before, all)).toEqual([]);
   });
 });

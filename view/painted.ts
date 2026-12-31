@@ -105,7 +105,16 @@ export function painted<F extends Flags>(of: Painted<F>): Art<F> {
       of.game === undefined || hotspotsFor(of.game, state).some(({ id }) => id === thing));
   let puppets: Record<string, DrawnPuppet> | undefined;
   const dressed = (): Record<string, DrawnPuppet> => {
-    const drawn = figures?.() ?? {};
+    const drawn = { ...figures?.() };
+    // What nobody has painted yet is shown with few pixels, if it takes long to draw.
+    const onSheets = Object.values(cut.sheets).flatMap(({ parts }) => parts.flatMap(({ names }) => names));
+    for (const [name, { rough }] of Object.entries(drawn))
+      if (
+        rough &&
+        !films.some(([film]) => film === name) &&
+        !onSheets.some((one) => one.split(/[@/]/)[0] === name)
+      )
+        drawn[name] = rough();
     withSheets(
       drawn,
       cut.sheets,

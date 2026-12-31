@@ -10,6 +10,8 @@ export interface Drawing<Source = unknown> {
   joint: [number, number];
   /** Pixels for one unit. More than one makes a drawing sharp in a window larger than the stage. */
   density?: number;
+  /** For one that is only drawn when somebody wants to see it: whether that has happened. Whoever asks for `source` waits for it. */
+  made?: boolean;
   /**
    * For figures that are drawn frame by frame: where a part that hangs on this one is as long as this drawing is seen, and
    * how it is turned. The head in every position of a walk. By the name of the part, instead of its own `at`.

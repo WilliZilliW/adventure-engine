@@ -75,7 +75,8 @@ The first four are basic in every game, so they come first.
 - [x] Skeletons and movements for the usual bodies: a person from the side, the front and the back, somebody in a long gown, an animal on four legs, a bird. A new person is then only drawings
 - [x] Art tools for any style: places, parts or whole positions of people, and things are drawn, painted over in the style and cut out again, with checks that a person looks the same in every picture
 - [x] A doll with a body for the drawings of a painted figure: three dimensions, every position and every side out of the same one, and pages with the finished figure beside one or two dolls ([art.md](art.md))
-- [ ] More for the doll: the bodies of a man and a woman, a gown, a coat, a hat, long hair, a hand with fingers, animals. Each comes with the first figure that needs it
+- [x] More for the doll: grown-ups of any build, a gown, a shirt and a waistcoat, armour, hats, long hair, a hand with fingers, a horse, a hen, and people who look on
+- [ ] Still missing for the doll: a coat, a cloak, trousers over shoes, a run, stairs. Each comes with the first figure that needs it
 - [x] Sounds and music out of free libraries, found, loaded, cut and listened to by tools. Calculated ones for drafts. Only a model has listened to them, no person yet
 - [x] A last page, and who has made the game
 - [x] A machine that plays any game through on the screen, from what `explore` finds

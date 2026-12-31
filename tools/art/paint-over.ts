@@ -577,6 +577,16 @@ export function cutOut(
     const [wide, high] = sizeOf(spot);
     return wide > high && spot.filter(isFree).length < spot.length / 2;
   };
+  /**
+   * A white cap is nearly as pale as the paper, and in one corner of it the difference is lost. That corner has no line where
+   * the cap goes on, and there something white was drawn, much larger than the corner. Paper between two legs has a line all
+   * round it, or dark cloth, and where it lies beside white stockings it is as large as they are.
+   */
+  const isClothToo = (spot: number[]) => {
+    const own = new Set(spot);
+    const all = spotAt(w, h, spot[0] as number, new Uint8Array(outside), (n) => distance(n) < 14);
+    return all.filter((n) => !own.has(n) && kept(n)).length > spot.length * 3;
+  };
   // Between the legs and under an arm there is paper as well, but not where the drawing has something.
   const seen = new Uint8Array(outside);
   for (let i = 0; i < seen.length; i++) {
@@ -584,6 +594,7 @@ export function cutOut(
     const hole = spotAt(w, h, i, seen, isPaper);
     const free = hole.filter((n) => (drawing[n * 4 + 3] as number) <= 128).length;
     const covered = hole.filter((n) => (drawing[n * 4 + 3] as number) > 128 && !other(n, paper)).length;
+    if (hole.length > 14 && isClothToo(hole)) continue;
     if (hole.length > 40 && free > hole.length * 0.1 && covered < hole.length * 0.5)
       for (const n of hole) outside[n] = 1;
     // Painted legs are often thinner than the drawn ones, and then the paper between them lies where dark cloth was drawn.

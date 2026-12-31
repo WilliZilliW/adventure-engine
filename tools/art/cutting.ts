@@ -304,8 +304,8 @@ export async function cutFilms({ made, cut, notes }: Out, wanted: Wanted): Promi
           if (shot.name === AGAIN && (await painting(`film-${name}`))) anew.add(shot.side);
       // How large the painted heads are beside the painted bodies.
       let size: number | undefined;
-      for (const { name, drawn } of way.films) {
-        const raw = await painting(`film-${name}`);
+      for (const { name, drawn, from } of way.films) {
+        const raw = await painting(`film-${from ?? name}`);
         if (!raw) {
           notes.push(`film-${name} is not painted yet`);
           continue;
@@ -313,7 +313,7 @@ export async function cutFilms({ made, cut, notes }: Out, wanted: Wanted): Promi
         const finished = canvasOf(raw.width, raw.height);
         const onto = finished.getContext('2d') as Ctx;
         // The finished one stands on every sheet beside the others, and is needed once.
-        const fresh = (await chosenOf(name, drawn, shotsOn(raw, drawn))).filter(
+        const fresh = (await chosenOf(from ?? name, drawn, shotsOn(raw, drawn))).filter(
           ({ one }) => !done.has(keyOf(one.shot)),
         );
         const shots = fresh.flatMap(({ one, box, piece: found, tall, covered }) => {

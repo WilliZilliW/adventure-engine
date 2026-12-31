@@ -1,5 +1,4 @@
-import type { Bones, DollPart, Pair } from './doll';
-import { lying } from './doll';
+import { type Bones, type DollPart, lying, type Pair, pairOf } from './doll';
 import type { Feeling } from './person';
 import {
   behind,
@@ -19,6 +18,7 @@ import {
   on,
   plus,
   type Solid,
+  scaled,
   seenFrom,
   shared,
   times,
@@ -32,13 +32,6 @@ import {
  * there without a word are those of a slim child of 140 centimetres.
  */
 
-/** One thing for each side: the name of the part gets `right` or `left` before it. */
-const SIDES = ['right', 'left'] as const;
-const pairOf = <One>(of: (i: 0 | 1, side: -1 | 1, name: 'right' | 'left') => One): Pair<One> => [
-  of(0, -1, SIDES[0]),
-  of(1, 1, SIDES[1]),
-];
-
 export interface FaceLook {
   skin: string;
   /** The colour of the eyes, of the brows and of the lips. */
@@ -49,14 +42,43 @@ export interface FaceLook {
   /** Points on the nose and the cheeks. */
   freckles?: string;
   ink?: string;
+  /** How large the head is: 1 for a child of 140 centimetres. */
+  size?: number;
+  /** How large the eyes are. */
+  open?: number;
+  /** Rounder cheeks and a rounder jaw. */
+  round?: true;
+  /** The skin of the neck, which is in the shade of the chin. Without it nothing tells from the front where the face ends. */
+  shade?: string;
+  /** The colour of a small stroke under the nose, for whoever is seen from the front. */
+  nose?: string;
+}
+
+/** What is drawn on a neck: the shade under the chin, and the line of the jaw where the head ends. */
+export function underTheJaw(
+  jaw: Solid,
+  neck: Solid,
+  shade: string | undefined,
+  ink: string,
+): (point: Vec) => string | undefined {
+  return (point) => {
+    if (!shade) return undefined;
+    const [face, below] = [jaw(...point), neck(...point)];
+    return below > face ? undefined : below > face - 0.32 ? ink : shade;
+  };
 }
 
 /** The head and the neck, with a face, as seen from the joint of the neck. Everything on the face is told for its left half. */
 export function face({ body, head, build }: Bones, look: FaceLook, now: Feeling = {}): DollPart {
-  const { skin, eyes, brows, lips, blush, freckles, ink = '#4a3a30' } = look;
+  const { skin, eyes, brows, lips, blush, freckles, ink = '#4a3a30', shade, nose } = look;
+  const { size = 1, open: large = 1, round } = look;
   const shape = melt(
     0.8,
-    melt(4, egg([0, 13.6, 0.9], [8.2, 10.4, 8.8]), egg([0, 6.6, 3.3], [5.6, 4.9, 5.6])),
+    melt(
+      4,
+      egg([0, 13.6, 0.9], [8.2, 10.4, 8.8]),
+      round ? egg([0, 7, 3], [6.6, 5.2, 5.7]) : egg([0, 6.6, 3.3], [5.6, 4.9, 5.6]),
+    ),
     egg([0, 9.7, 9.8], [1.2, 1.2, 1.6]),
   );
   const ears = mirrored(egg([8.7, 10.6, -0.3], [1.1, 2.9, 1.9]));
@@ -66,26 +88,34 @@ export function face({ body, head, build }: Bones, look: FaceLook, now: Feeling 
   const mouth = MOUTH[now.mouth ?? 'plain'] ?? (MOUTH.plain as Mouth);
   const down = build.neck - build.hip;
   const neck = cone([0, down - 9, -1.2], [0, down + 4, -0.2], 3.6, 3.5);
+  const whole = on(head, scaled(size, joined(shape, ears)));
+  const below = underTheJaw(whole, on(body, neck), shade, ink);
+  // Larger eyes stand a little farther apart.
+  const apart = 1 + (large - 1) * 0.3;
   return {
     id: 'head',
     head: true,
     colour: skin,
-    solid: melt(1, on(head, joined(shape, ears)), on(body, neck)),
+    solid: melt(shade ? 0.3 : 1, whole, on(body, neck)),
     frame: head,
-    drawn: (x, y, z) => {
+    drawn: (px, py, pz) => {
+      const under = below(from(head, [px, py, pz]));
+      if (under) return under;
+      const [x, y, z] = [px / size, py / size, pz / size];
       if (z < 2.5) return undefined;
       const across = Math.abs(x);
-      const said = mouth(across, y - 5.7);
+      if (nose && Math.abs(y - 8.75 - 0.22 * across ** 2) < 0.15 && across < 1.05) return nose;
+      const said = round ? mouth(across / 0.95, (y - 6) / 0.74) : mouth(across, y - 5.7);
       if (said) return said === 'lips' ? lips : said;
       const brow = 15.1 + raised + (across - 3.4) * slanted - 0.12 * (across - 3.3) ** 2;
       if (Math.abs(y - brow) < 0.28 && Math.abs(across - 3.4) < 1.9) return brows;
-      const [aside, up] = [(across - 3.35) / 1.65, y - 12.4];
+      const [aside, up] = [(across - 3.35 * apart) / (1.65 * large), (y - 12.4) / large];
       if (now.eyes === 'shut') {
         if (Math.abs(up + 0.55 - 0.5 * aside * aside) < 0.16 && Math.abs(aside) < 1) return ink;
       } else {
         const lid = now.eyes === 'half' ? 0.3 : 2;
         const eye = Math.hypot(aside, up / (now.eyes === 'wide' ? 1.35 : 1.02));
-        const iris = Math.hypot(across - 3.3, up);
+        const iris = Math.hypot((across - 3.3 * apart) / large, up);
         if ((Math.abs(eye - 1.05) < 0.13 && up > 0.1 && up < lid) || (eye < 1 && Math.abs(up - lid) < 0.14))
           return ink;
         if (eye < 1 && up < lid) return iris < 0.45 ? '#20140e' : iris < 0.88 ? eyes : '#fffcf4';
@@ -98,12 +128,12 @@ export function face({ body, head, build }: Bones, look: FaceLook, now: Feeling 
   };
 }
 /** What is drawn of a mouth so far from its middle: the line of the lips, or a colour of what is seen between them. */
-type Mouth = (across: number, up: number) => 'lips' | `#${string}` | undefined;
-const lined =
+export type Mouth = (across: number, up: number) => 'lips' | `#${string}` | undefined;
+export const lined =
   (wide: number, curve: number): Mouth =>
   (across, up) =>
     Math.abs(up - curve * across ** 2) < 0.17 && across < wide ? 'lips' : undefined;
-const open =
+export const open =
   (wide: number, high: number): Mouth =>
   (across, up) => {
     const far = Math.hypot(across / wide, (up + high * 0.4) / high);
@@ -189,6 +219,7 @@ export function hands(
     const frame: Frame = { at, turn: [flat, way, wide] };
     return {
       id: `${name}-hand`,
+      one: `${name}-skin`,
       colour,
       solid: on(frame, (x, y, z) => size * hand(x / size, y / size, z / size)),
       frame,

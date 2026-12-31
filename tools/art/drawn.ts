@@ -105,6 +105,8 @@ interface Named {
   drawn: DrawnFilm;
   /** The only side that is seen on it. */
   seen?: Side;
+  /** Nobody paints it: it is a part of this painting, which is there already. */
+  from?: string;
 }
 
 /** The sheets of somebody who looks one way, and the head from which the faces are painted that look there. */
@@ -124,12 +126,14 @@ export interface Way {
  */
 export async function filmsOf(
   name: string,
-  { sheets, each, ...of }: FilmPlan,
+  { sheets, each, apart, ...of }: FilmPlan,
 ): Promise<{
   look: Named;
   first: { shot: Shot; piece: Piece }[];
   /** None before there is a painting from all sides. */
   ways: Way[];
+  /** The finished figure from each side, for whoever has it `apart`. */
+  finished: { side: Side; picture: HTMLCanvasElement }[];
 }> {
   const puppet = plan.figures?.[name];
   if (!puppet) throw new Error(`No figure ${name}`);
@@ -148,7 +152,7 @@ export async function filmsOf(
     drawn: drawFilm(puppet, all, size, { paper, most: each ? CLEAR : 2 })[0] as DrawnFilm,
   };
   const raw = await painting(`film-${look.name}`);
-  if (!raw) return { look, first: [], ways: [] };
+  if (!raw) return { look, first: [], ways: [], finished: [] };
   const painted = shotsOn(raw, look.drawn, roomIn(look.drawn)).map(({ one, piece }) => ({
     shot: one.shot,
     piece,
@@ -165,7 +169,11 @@ export async function filmsOf(
   };
   const wayOf = (side?: 'other'): Way => {
     const mine = shots.filter((shot) => (shot.side === 'other') === (side === 'other'));
-    const films = each ? besideFinished(puppet, mine, ready, each, large) : severalOn(mine);
+    const films: Omit<Named, 'name'>[] = each
+      ? besideFinished(puppet, mine, ready, { each, apart, most: large })
+      : severalOn(mine);
+    // Whoever does nothing but stand is in the first painting already.
+    if (films.length === 0) films.push({ drawn: onlyThese(look.drawn, mine), from: look.name });
     const faces = facesOf(puppet, of, side);
     const best = painted.find(({ shot }) => shot.side === side);
     const called = side ? `${name}-${side}` : name;
@@ -176,7 +184,20 @@ export async function filmsOf(
       ...(faces.length > 0 && { close: closeOf(puppet, best, of.bare || !!of.made, of.made ? 1.2 : 1.5) }),
     };
   };
-  return { look, first: painted, ways: [wayOf(), ...(other ? [wayOf('other')] : [])] };
+  const finished = apart
+    ? painted.map(({ shot }) => ({
+        side: shot.side ?? ('side' as const),
+        picture: (drawFilm(puppet, [shot], size, { paper, painted: ready, most: CLEAR })[0] as DrawnFilm)
+          .picture,
+      }))
+    : [];
+  return { look, first: painted, ways: [wayOf(), ...(other ? [wayOf('other')] : [])], finished };
+}
+
+/** A sheet with only some of what stands on it. */
+function onlyThese({ film, picture, mask }: DrawnFilm, shots: Shot[]): DrawnFilm {
+  const mine = new Set(shots.map(keyOf));
+  return { film: { ...film, shots: film.shots.filter(({ shot }) => mine.has(keyOf(shot))) }, picture, mask };
 }
 
 /** Pixels for a unit, if there is room: with a few on a sheet they may be as high as the sheet. */
@@ -190,24 +211,24 @@ const CLEAR = 3;
 export const AGAIN = 'rest-again';
 
 /**
- * A few positions on a sheet, all of them seen from one side, with the finished figure as it is seen from there on the left.
- * All sheets have the same size of the figure, or it would grow and shrink while it walks.
+ * A few positions on a sheet, all of them seen from one side, with the finished figure as it is seen from there on the left,
+ * unless it is `apart`. All sheets have the same size of the figure, or it would grow and shrink while it walks.
  */
 function besideFinished(
   puppet: DrawnPuppet,
   shots: Shot[],
   ready: Map<string, Piece>,
-  each: number,
-  most: number,
+  { each, apart, most }: { each: number; apart?: boolean | undefined; most: number },
 ): Omit<Named, 'name'>[] {
   const groups = [undefined, 'other', 'front', 'back'] as const;
   const sheets = groups.flatMap((side) => {
     const mine = shots.filter((shot) => shot.side === side);
     const first = mine.find((shot) => ready.has(keyOf(shot)));
-    const rest = [...mine.filter((shot) => shot !== first), ...(first ? [{ ...first, name: AGAIN }] : [])];
+    const others = mine.filter((shot) => shot !== first);
+    const rest = [...others, ...(first && others.length > 0 ? [{ ...first, name: AGAIN }] : [])];
     return Array.from({ length: Math.ceil(rest.length / each) }, (_, i) => ({
       seen: side ?? ('side' as const),
-      shots: [...(first ? [first] : []), ...rest.slice(i * each, (i + 1) * each)],
+      shots: [...(first && !apart ? [first] : []), ...rest.slice(i * each, (i + 1) * each)],
     }));
   });
   const draw = (one: Shot[], scale: number) =>

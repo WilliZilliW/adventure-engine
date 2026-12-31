@@ -31,7 +31,10 @@ import {
 import { nearness } from './layers';
 
 /** A puppet with drawings that the screen can show. */
-export type DrawnPuppet = Puppet<HTMLCanvasElement | HTMLImageElement>;
+export type DrawnPuppet = Puppet<HTMLCanvasElement | HTMLImageElement> & {
+  /** The same with fewer pixels, for one that takes long to draw and is there for a painter. The game shows this one until it is painted. */
+  rough?: () => DrawnPuppet;
+};
 
 /** Somebody or something in the picture that moves. */
 export interface Cast {
@@ -646,10 +649,12 @@ export class Figures {
       if (puppet) figure.dress(puppet);
       else this.remove(id);
     }
+    // What nobody has wanted to see yet is not drawn for this: a doll takes seconds for every position.
     const used = new Set(
       Object.values(puppets)
+        .flatMap((p) => [p, ...Object.values(p.sides ?? {})])
         .flatMap((p) => p.parts.flatMap((q) => Object.values(q.drawings)))
-        .map((d) => d.source),
+        .flatMap((d) => (d.made === false ? [] : d.source)),
     );
     for (const [source, key] of this.textures) {
       if (used.has(source)) continue;
