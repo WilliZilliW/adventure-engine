@@ -104,6 +104,7 @@ Everything in the first two groups is built. What is still missing has a ✗ or 
 | Verbs in a small menu at the cursor | A, V and C. Verbs that would do nothing are left out | ✓ `verbs` | |
 | Verbs in a bar, as in the early nineties | A and P as templates, V | ✓ every verb needs a reply for everything | |
 | Typing what to do | A and P: words that mean the same, and words that are passed over | ✓ `typing`, beside the clicks. `also` for words that mean the same | |
+| A click where no feet can be, on a wall or in the sky, leads as near to it as they can come | A picks the nearest place where one can walk ([forum](https://www.adventuregamestudio.co.uk/forums/index.php?msg=120245)) | ✓ the hero turns that way when already there | |
 | Walk there, turn to it, do it. Called off by another click | All. V keeps what is about to be done as data | ✓ | |
 | Looked at again when the hero gets there: is it still so? | T, and its "can not reach it" | ✓ whether the thing is still there and still carried | |
 | The hero walks while the button is held down | T | ✓ the further away the pointer, the faster | |

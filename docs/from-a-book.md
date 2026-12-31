@@ -205,7 +205,7 @@ Build in this order, and run `npm run check` after each:
 2. The places, one file each: areas, labels, exits, where one stands. Areas do not overlap, and nothing is smaller than 83 units (44 pixels in the smallest window). Leave the lowest 130 units and the top left corner free of what matters: the buttons and the goals are there. In a talk one wants to see the faces, and the text grows upwards from the bottom, in the middle of the picture. In the smallest window, with a line of two rows above the answers, it reaches up to 750 of the 1080 units with two answers, to 660 with three, 570 with four and 480 with five. So whoever has something to say stands with their face above that, or beside the middle. `npm run playtest` names the faces that are under a text.
 3. The way through: only what is on the chart, with short texts.
 4. `over`, so that the tools know the end, and `situations` for the beginning of each chapter.
-5. `src/show/presentation.ts`: who stands where, the floor, `bodies` for each figure, and their `colours` where a colour matters. `missingOnStage` in the tests tells what the rules ask for and nobody has put on the stage.
+5. `src/show/presentation.ts`: who stands where, the floor (all the ground that is seen, and not only the strip on which people talk: players walk about for its own sake), `bodies` for each figure, and their `colours` where a colour matters. `missingOnStage` in the tests tells what the rules ask for and nobody has put on the stage.
 6. `npm run review`. Compare `docs/chart.md` with the chart of the plan. They must say the same.
 7. `npm run playtest`, and look at every picture it takes.
 

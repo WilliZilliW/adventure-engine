@@ -2,6 +2,12 @@
 
 What each version means for a game that uses the engine. Newest first.
 
+## v0.11.2 (31 December 2026)
+
+No game has to change anything. Look whether the floor of every place is as large as it looks: players expect to walk wherever they see ground, also where nothing is to be done.
+
+- Changed: a click where no feet can be, on a wall, in the sky or below the path, leads the hero as near to it as they can come. Until now only the ring was seen, and in a place with a narrow floor it looked as if one could not walk about at all. Who is there already turns that way.
+
 ## v0.11.1 (31 December 2026)
 
 No game has to change anything.

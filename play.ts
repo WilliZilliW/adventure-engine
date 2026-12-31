@@ -39,7 +39,7 @@ import type {
   RegionDef,
   Text,
 } from './core/types';
-import { alongAll, type Floor, nearest, onFloor, type Spot, within } from './core/walk';
+import { alongAll, type Floor, nearest, type Spot, within } from './core/walk';
 import type { Camera, Shot } from './view/camera';
 import { Captions, SAME_CLICK, type Shown, type TextPlace, type Topics } from './view/captions';
 import { Clocks } from './view/clocks';
@@ -345,6 +345,8 @@ const PASSES = 480;
 const RIGHT = 4;
 /** How far ahead of the hero a stick that is pushed to the edge points. */
 const PUSH = 520;
+/** Nearer than this is no step worth taking, in stage units. */
+const STEP = 24;
 /** How many times the cursor also says in words that a click moves the text on. */
 const TOLD = 5;
 /** Milliseconds from the end of a voice to the next line. */
@@ -405,6 +407,8 @@ function ownStore(): SaveStore {
 
 interface Way {
   hotspot?: string;
+  /** The place on the floor, if it is only a stroll. */
+  to?: Spot;
   /** What is to be used there. */
   held?: string;
   verb?: string;
@@ -1814,7 +1818,10 @@ class Player<F extends Flags> implements Running<F> {
     else figures.face(hero, place ? place.x : box.x + box.w / 2);
   }
 
-  /** A click on nothing. The hero walks there, if it is a place where feet can be. */
+  /**
+   * A click on nothing. The hero goes there, or as near to it as feet can come: whoever clicks on a wall, or on the grass
+   * below the path, wants to go that way.
+   */
   private async stroll(x: number, y: number): Promise<void> {
     if (this.working || !this.started) return;
     if (this.state.box !== null) {
@@ -1825,20 +1832,38 @@ class Player<F extends Flags> implements Running<F> {
       if (!this.board?.letGo()) await this.act({ type: 'leave' });
       return;
     }
-    const { floor } = this.picture.figures;
-    const onIt = floor !== undefined && this.hero !== undefined && onFloor(floor, { x, y });
-    if (this.way && (this.way.hotspot !== undefined || !onIt)) this.hurry();
-    else if (onIt && !this.state.talk) await this.go({ x, y }, this.wayTo({ x, y }));
+    // On the way to a thing it is a second click, and that is faster.
+    if (this.way?.hotspot !== undefined) {
+      this.hurry();
+      return;
+    }
+    const { hero } = this;
+    const { figures } = this.picture;
+    const { left, top } = this.stage.getBoundingClientRect();
+    const on = this.toPixels({ x, y });
+    const pointer = { x: left + on.x, y: top + on.y };
+    const at = hero === undefined || this.state.talk ? undefined : figures.placeOf(hero);
+    const to = at && figures.floor && nearest(figures.floor, { x, y });
+    const isThere = to?.x === x && to.y === y;
+    if (!isThere) {
+      this.cursor.ring(pointer.x, pointer.y);
+      if (!this.way) this.record?.missed(x, y);
+    }
+    if (!to || !at || hero === undefined) return;
+    // The last of the clicks that move a text on comes when it is over, and sends nobody away.
+    if (isThere ? this.hurried(pointer) : performance.now() < this.ended + SAME_CLICK) return;
+    const isBy = (spot: Spot | undefined) =>
+      spot !== undefined && Math.hypot(spot.x - to.x, spot.y - to.y) < STEP;
+    if (isThere || !isBy(this.way?.to ?? at)) await this.go(to, this.wayTo(to));
+    else if (this.way) this.hurry();
     else {
-      const at = this.toPixels({ x, y });
-      const { left, top } = this.stage.getBoundingClientRect();
-      this.cursor.ring(left + at.x, top + at.y);
-      this.record?.missed(x, y);
+      this.quiet();
+      figures.face(hero, x);
     }
   }
 
   private wayTo(to: Spot): Way {
-    return { again: () => this.go(to, this.wayTo(to)) };
+    return { to, again: () => this.go(to, this.wayTo(to)) };
   }
 
   /** The button is held down on the ground: the hero goes after the pointer. */

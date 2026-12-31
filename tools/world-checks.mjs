@@ -324,8 +324,10 @@ export const worldChecks = (folder) => ({
   async 'a click on nothing is answered with a ring'(game) {
     await game.click(300, 200);
     assert.equal(await game.run('document.querySelectorAll(".ring").length'), 1);
-    assert.equal(await game.run('running.walking'), false);
+    // That is a wall, so the hero goes to the ground below it.
+    assert.equal(await game.run('running.walking'), true);
     await game.until('document.querySelectorAll(".ring").length === 0');
+    await game.until('!running.walking');
   },
   async 'loading tells how far it is'(game) {
     await game.run('running.picture.figures.place("ann", { x: 2400, y: 800 })');

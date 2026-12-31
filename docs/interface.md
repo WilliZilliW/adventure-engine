@@ -20,7 +20,7 @@ What the interface of a point-and-click adventure should do, where that is said,
 |---|---|---|
 | Targets are at least 24 pixels, better 44 | R 6 | ✓ 44. `view/targets.ts` checks a game |
 | The name shows as soon as the pointer is where a click counts, also outside the drawn thing | R 7, J | ✓ |
-| Every click is answered, also one that does nothing | R 8 | ✓ a ring where nothing is |
+| Every click is answered, also one that does nothing | R 8 | ✓ a ring where nothing is, and the hero walks towards it |
 | The game can be played through without the right button | D 9 | ✓ it only adds. The name tells about it the first times |
 | Few tries end in a reply that is the same for everything. In the old games it was seven in ten | D 10 | ✓ a game can write them all, and `npm run review` counts them |
 | A second click makes it faster | V 11 | ✓ |

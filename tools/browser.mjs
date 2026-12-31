@@ -258,8 +258,15 @@ export async function openGame(url, { width = 1920, height = 1080, stored = {}, 
       const end = Date.now() + ms * SLOW;
       while (await listen()) {
         if (Date.now() > end) throw new Error(`Still busy after ${ms * SLOW} ms: ${lastLine}`);
-        // The click moves a text on. Beside a panel that has just opened it would close the panel.
-        if (!(await run('!!window.running?.panels.open'))) await click(width / 2, 8);
+        // The click moves a text on. Beside a panel that has just opened it would close the panel, and while somebody only
+        // walks it would lead them somewhere else.
+        const hurries = await run(`(() => {
+          if (window.running?.panels.open) return true;
+          if (!window.running?.walking || running.working) return false;
+          running.hurry();
+          return true;
+        })()`);
+        if (!hurries) await click(width / 2, 8);
         await sleep(40);
       }
       lastLine = '';

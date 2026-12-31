@@ -472,9 +472,47 @@ const yardChecks = {
     await game.until('!running.walking');
     assert.ok((await order()) > 0);
     assert.ok((await placeOf(game, 'walker')).scale > scale);
-    // Where there is no ground, a click does nothing.
-    await game.click(960, 100);
+  },
+  async 'a click where no feet can be leads as near to it as they can'(game) {
+    await watchWalk(game);
+    // A click right after the first scene would still belong to the text.
+    await game.until('performance.now() > running.ended + 400');
+    const floor = await game.run('running.picture.figures.floor.area');
+    const [left, right] = [Math.min(...floor.map(([x]) => x)), Math.max(...floor.map(([x]) => x))];
+    const isOn = () =>
+      game.run(`(async () => {
+      const { onFloor } = await import('/core/walk.ts');
+      return onFloor(running.picture.figures.floor, running.picture.figures.placeOf('walker'));
+    })()`);
+    // The bare sky: right under it, as far up as the ground goes.
+    await game.click(1300, 60);
+    assert.equal(await game.run('running.walking'), true);
+    await game.until('!running.walking');
+    const under = await placeOf(game, 'walker');
+    assert.ok(Math.abs(under.x - 1300) < 60 && under.x > left && under.x < right, `stands at ${under.x}`);
+    assert.equal(await isOn(), true);
+    // Who is there already turns that way and takes no step.
+    await game.click(1300, 60);
     assert.equal(await game.run('running.walking'), false);
+    assert.deepEqual(await placeOf(game, 'walker').then(({ x, y }) => [x, y]), [under.x, under.y]);
+    // Another click on the way leads somewhere else, and a second one on the same spot is faster.
+    await game.click(300, 60);
+    await game.click(700, 60);
+    await game.click(700, 60);
+    await game.until('!running.walking');
+    assert.ok(Math.abs((await placeOf(game, 'walker')).x - 700) < 60);
+  },
+  async 'the last click that hurries a text sends nobody away'(game) {
+    await game.spot('well');
+    const { x } = await placeOf(game, 'walker');
+    await game.run(`(() => { running.ended = performance.now(); })()`);
+    await game.click(1300, 60);
+    assert.equal(await game.run('running.walking'), false);
+    assert.equal((await placeOf(game, 'walker')).x, x);
+    // A little later it is meant.
+    await game.sleep(500);
+    await game.click(1300, 60);
+    assert.equal(await game.run('running.walking'), true);
   },
   async 'things are used on each other, and the yard is left'(game) {
     await game.tap('.item[data-id="string"]');
