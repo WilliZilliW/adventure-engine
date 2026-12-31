@@ -2,7 +2,7 @@ import { apartFrom, fromLab, type Lab } from '../../core/colour';
 import { headIn, headParts, poseOf, type Shot } from '../../core/film';
 import type { DrawnPuppet } from '../../view/figures';
 import { stamp } from '../../view/plain';
-import { type Stuffs, stuffAt } from './even';
+import { allRound, type Stuffs, stuffAt, surely } from './even';
 import { blurred, boundsOf, type Ctx, canvasOf, discOf, flood, labAt, pixelsOf } from './paint-over';
 
 /**
@@ -559,18 +559,20 @@ export function inTwo(
     .map((found) => [...found].sort(([, a], [, b]) => b - a)[0])
     .find((one) => one && one[1] > 20);
   const neckIs = atJoint && stuffs?.get(atJoint[0])?.colour;
-  // Hair that hangs down before the shoulders is the same as on the head, and it is always behind the face.
-  const hair = new Set(drawnNear(drawn[0], 1).keys());
+  // Hair that hangs down before the shoulders is the same as on the head, and it is always behind the face. The lines of the
+  // pen are the same everywhere, on a collar too, and tell nothing.
+  const [onHead, onRest] = drawn.map((one) =>
+    surely(pixelsOf(one), w, h, allRound(puppet.tall, density)),
+  ) as [string[], string[]];
+  const hair = new Set(onHead);
   if (atJoint) hair.delete(atJoint[0]);
-  const drawnRest = pixelsOf(drawn[1]);
   const [hanging, others] = [true, false].map((which) =>
     farFrom(
       canvasOf(w, h, (ctx) => {
         const data = ctx.createImageData(w, h);
-        for (let i = 0; i < w * h; i++) {
-          const stuff = stuffAt(drawnRest, i);
+        onRest.forEach((stuff, i) => {
           if (stuff && hair.has(stuff) === which) data.data[i * 4 + 3] = 255;
-        }
+        });
         ctx.putImageData(data, 0, 0);
       }),
     ),

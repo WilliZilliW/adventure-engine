@@ -2,6 +2,12 @@
 
 What each version means for a game that uses the engine. Newest first.
 
+## v0.12.5 (31 December 2026)
+
+No game has to change anything. Do not cut with v0.12.4: run `art.mjs cut` again for whoever was cut with it.
+
+- Mended: with v0.12.4 a high collar was frayed beside the neck. Its line is as brown as the lines in the hair, and so it was taken for hair and went behind the head. Only broad surfaces tell what is hair.
+
 ## v0.12.4 (31 December 2026)
 
 No game has to change anything. Run `art.mjs cut` again for whoever has long hair that hangs down before the shoulders.

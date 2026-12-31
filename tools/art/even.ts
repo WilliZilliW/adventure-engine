@@ -44,20 +44,25 @@ export const stuffAt = (drawn: Uint8ClampedArray, i: number): string =>
     ? [0, 1, 2].map((n) => Math.round((drawn[i * 4 + n] as number) / STEP)).join()
     : '';
 
+/** What every point is made of that has the same one all round, `far` pixels away. That leaves out the edges, and the lines. */
+export function surely(drawn: Uint8ClampedArray, w: number, h: number, far: number): string[] {
+  const keys = Array.from({ length: w * h }, (_, i) => stuffAt(drawn, i));
+  return keys.map((key, i) => {
+    const [x, y] = [i % w, Math.floor(i / w)];
+    if (!key || x < far || y < far || x >= w - far || y >= h - far) return '';
+    return [i - far, i + far, i - far * w, i + far * w].every((n) => keys[n] === key) ? key : '';
+  });
+}
+
+/** So far all round, in pixels. */
+export const allRound = (tall: number, density: number): number =>
+  Math.max(Math.round(EDGE * tall * density), 1);
+
 function drawnAt(puppet: DrawnPuppet, shot: Shot, { source, joint, density }: Piece) {
   const { width: w, height: h } = source;
   const { seen, pose } = poseOf(puppet, shot);
   const pixels = pixelsOf(canvasOf(w, h, (ctx) => stamp(ctx, seen as DrawnPuppet, pose, ...joint, density)));
-  const keys = Array.from({ length: w * h }, (_, i) => stuffAt(pixels, i));
-  const far = Math.max(Math.round(EDGE * puppet.tall * density), 1);
-  /** Only what is of one colour all round. That leaves out the lines too. */
-  const sure = keys.map((key, i) => {
-    const [x, y] = [i % w, Math.floor(i / w)];
-    if (!key || x < far || y < far || x >= w - far || y >= h - far) return '';
-    const same = [i - far, i + far, i - far * w, i + far * w].every((n) => keys[n] === key);
-    return same ? key : '';
-  });
-  return { w, h, sure };
+  return { w, h, sure: surely(pixels, w, h, allRound(puppet.tall, density)) };
 }
 
 /** How different two colours are, whatever light falls on them. */

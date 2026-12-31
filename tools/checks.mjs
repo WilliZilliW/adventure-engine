@@ -1643,6 +1643,53 @@ const artChecks = {
     assert.deepEqual(seen.plait, [255, 0, 255, 255]);
     assert.deepEqual(seen.collar, [255, 255]);
   },
+  async 'a high collar with a line round it stays before the head, whatever lines there are in the hair'(
+    game,
+  ) {
+    const seen = await game.run(`(async () => {
+      const { dressed, stamp } = await import('/view/plain.ts');
+      const { canvasOf } = await import('/tools/art/paint-over.ts');
+      const { stuffsOf } = await import('/tools/art/even.ts');
+      const { inTwo, tucked } = await import('/tools/art/heads.ts');
+      const bones = [
+        { id: 'head', at: [0, -120], box: { w: 60, h: 80, joint: [30, 80] }, shows: ['plain'] },
+        { id: 'body', at: [0, 0], box: { w: 80, h: 140, joint: [40, 140] }, shows: ['plain'] },
+      ];
+      const [HAIR, SKIN, SHIRT, INK] = ['#6e4a33', '#efb493', '#b5723b', '#4a3a30'];
+      const doll = dressed({ tall: 200, moves: { rest: { ms: 1000, frames: [[0, {}]] } }, bones }, (ctx, { id, box }) => {
+        const fill = (colour, ...at) => { ctx.fillStyle = colour; ctx.fillRect(...at); };
+        if (id === 'head') {
+          fill(HAIR, 0, 0, 60, 30);
+          for (let y = 4; y < 30; y += 8) fill(INK, 0, y, 60, 1);
+          return fill(SKIN, 0, 30, 60, 50);
+        }
+        fill(SHIRT, 0, 20, box.w, box.h - 20);
+        // The boots are as brown as the ink.
+        fill(INK, 0, 120, box.w, 20);
+        // On both sides of the neck the collar stands up, with a line round it.
+        for (const x of [8, 50]) {
+          fill(INK, x, 4, 22, 30);
+          fill(SHIRT, x + 1, 5, 20, 29);
+        }
+      });
+      const shot = { name: 'rest', move: 'rest', at: 0 };
+      const source = canvasOf(240, 440, (ctx) => stamp(ctx, doll, {}, 120, 420, 2));
+      const piece = { source, joint: [120, 420], density: 2 };
+      const { head, body, behind } = inTwo(doll, shot, piece, stuffsOf(doll, shot, piece));
+      // This one goes on under the whole collar, as the neck of another painting can.
+      const larger = { source: canvasOf(200, 200, (ctx) => ctx.fillRect(0, 0, 200, 200)), joint: [100, 200], density: 2 };
+      const after = tucked(body, behind, larger, head.joint, 2, 0, 1);
+      const share = (canvas) => {
+        const { data } = canvas.getContext('2d').getImageData(56, 148, 44, 14);
+        let n = 0;
+        for (let i = 3; i < data.length; i += 4) if (data[i] > 200) n++;
+        return Math.round((n / (44 * 14)) * 100);
+      };
+      return [share(body), share(after)];
+    })()`);
+    assert.ok(seen[0] > 97, `only ${seen[0]} % of the collar was there to begin with`);
+    assert.equal(seen[1], seen[0], 'some of the collar went behind the head');
+  },
   async 'grainy paper beside a white collar is paper, and the collar stays'(game) {
     const seen = await game.run(`(async () => {
       const { canvasOf, cutOut } = await import('/tools/art/paint-over.ts');
