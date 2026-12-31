@@ -2,6 +2,14 @@
 
 What each version means for a game that uses the engine. Newest first.
 
+## v0.12.4 (31 December 2026)
+
+No game has to change anything. Run `art.mjs cut` again for whoever has long hair that hangs down before the shoulders.
+
+- Mended: a head whose plaits hang before the shoulders stood too low, and a plait lay over the mouth. The neck was looked for under the ear, where the plait shuts off more of the head than the collar does. It is looked for at its joint now.
+- Mended: hair on the body goes behind the face. The body is laid before the head, for the sake of the collar, and the plait at the farther cheek hung over the chin.
+- Learned: `flock` is for every animal of which three stand on a page, also for a horse. In `docs/art.md`.
+
 ## v0.12.3 (31 December 2026)
 
 No game has to change anything.

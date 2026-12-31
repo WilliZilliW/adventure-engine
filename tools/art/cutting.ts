@@ -31,7 +31,7 @@ import type { Bounds } from './enlarged';
 import { evened, learn, type Stuffs, stuffsOf, surest } from './even';
 import { asCalm, oneHead, upright } from './faces';
 import { freed } from './freed';
-import { fitted, inTwo, type Piece, seated } from './heads';
+import { fitted, inTwo, type Piece, seated, tucked } from './heads';
 import { contact, everyFace, fourWays } from './looks';
 import {
   type Box,
@@ -334,8 +334,10 @@ export async function cutFilms({ made, cut, notes }: Out, wanted: Wanted): Promi
           const speaks = one.shot.side === way.faces[0]?.side;
           const goal = speaks ? faces?.rest : calm?.of(one.shot.side);
           const two = goal && inTwo(puppet, one.shot, piece, stuffs);
-          if (isIn) onto.drawImage(two ? two.body : canvas, box.x, box.y);
-          if (!two) return isIn ? [named] : [];
+          if (!two) {
+            if (isIn) onto.drawImage(canvas, box.x, box.y);
+            return isIn ? [named] : [];
+          }
           const fit = fitted(two.head, goal, two.turn, !speaks ? [1] : size === undefined ? SIZES : [size]);
           if (speaks) size ??= fit.size;
           if (fit.apart > 25) notes.push(`${where}: the head is not that of the faces`);
@@ -348,6 +350,16 @@ export async function cutFilms({ made, cut, notes }: Out, wanted: Wanted): Promi
             turn: Number(two.turn.toFixed(2)),
             ...(two.before && { before: true as const }),
           };
+          if (isIn) {
+            const to = piece.joint.map((from, n) => from + (at[n] as number) * piece.density) as [
+              number,
+              number,
+            ];
+            const body = two.behind
+              ? tucked(two.body, two.behind, goal, to, piece.density, two.turn, fit.size)
+              : two.body;
+            onto.drawImage(body, box.x, box.y);
+          }
           return isIn ? [{ ...named, head }] : [];
         });
         mine.push({ name: `film-${name}`, film: { ...drawn.film, shots } });

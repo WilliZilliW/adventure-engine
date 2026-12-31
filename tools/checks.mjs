@@ -1593,6 +1593,56 @@ const artChecks = {
     })()`);
     assert.deepEqual(seen, { mouth: 255, behind: 0, collar: 255, dress: 255 });
   },
+  async 'somebody with plaits has the head in the collar, and the farther plait behind the chin'(game) {
+    const seen = await game.run(`(async () => {
+      const { dressed, stamp } = await import('/view/plain.ts');
+      const { canvasOf } = await import('/tools/art/paint-over.ts');
+      const { stuffsOf } = await import('/tools/art/even.ts');
+      const { inTwo, tucked } = await import('/tools/art/heads.ts');
+      const bones = [
+        { id: 'body', at: [0, 0], box: { w: 80, h: 140, joint: [40, 140] }, shows: ['plain'] },
+        { id: 'head', at: [0, -120], box: { w: 60, h: 80, joint: [30, 80] }, shows: ['plain'] },
+      ];
+      const [HAIR, SKIN, COLLAR, DRESS] = ['#a9512b', '#f3cdb0', '#f6efdc', '#cf8d92'];
+      // The nearer plait begins under the ear and is wider than the neck, and the farther one hangs from under the chin.
+      const drawing = (chin) => dressed({ tall: 200, moves: { rest: { ms: 1000, frames: [[0, {}]] } }, bones }, (ctx, { id, box }) => {
+        const fill = (colour, ...at) => { ctx.fillStyle = colour; ctx.fillRect(...at); };
+        if (id === 'head') {
+          fill(HAIR, 0, 0, 60, 30);
+          fill(SKIN, 0, 30, 60, chin - 30);
+          fill(SKIN, 22, chin, 16, 80 - chin);
+          return;
+        }
+        fill(COLLAR, 0, 20, box.w, 10);
+        fill(DRESS, 0, 30, box.w, box.h - 30);
+        fill(HAIR, 8, 2, 23, 60);
+        fill(HAIR, 45, 2, 12, 60);
+      });
+      const shot = { name: 'rest', move: 'rest', at: 0 };
+      const cut = (chin) => {
+        const doll = drawing(chin);
+        const source = canvasOf(240, 440, (ctx) => stamp(ctx, doll, {}, 120, 420, 2));
+        const piece = { source, joint: [120, 420], density: 2 };
+        return inTwo(doll, shot, piece, stuffsOf(doll, shot, piece));
+      };
+      // The head of every position is one whose chin hangs five units lower than it is in this one.
+      const [own, calm] = [cut(62), cut(67)];
+      const edge = calm.head.edge;
+      const body = tucked(own.body, own.behind, calm.head, own.head.joint, 2, 0, 1);
+      const at = (canvas, x, y) => canvas.getContext('2d').getImageData(x, y, 1, 1).data[3];
+      const far = 120 + (49 - 40) * 2;
+      return {
+        neck: [Math.min(...edge.map(([x]) => x)), Math.max(...edge.map(([x]) => x)), Math.min(...edge.map(([, y]) => y))],
+        plait: [at(own.body, far, 150), at(body, far, 150), at(body, far, 160), at(body, far, 200)],
+        collar: [at(own.body, 120, 190), at(body, 120, 190)],
+      };
+    })()`);
+    const [left, right, high] = seen.neck;
+    assert.ok(left > -11 && right < 11 && high > -8, `the neck was looked for at ${seen.neck}`);
+    // It hung over the chin, and does so no more. Under the chin it goes on.
+    assert.deepEqual(seen.plait, [255, 0, 255, 255]);
+    assert.deepEqual(seen.collar, [255, 255]);
+  },
   async 'grainy paper beside a white collar is paper, and the collar stays'(game) {
     const seen = await game.run(`(async () => {
       const { canvasOf, cutOut } = await import('/tools/art/paint-over.ts');

@@ -124,7 +124,8 @@ export interface FilmPlan extends FilmOf {
   pale?: boolean;
   /**
    * For an animal of which three or more stand on a page (`each`), what so many equal ones are called: `a flock of equal
-   * hens`. Without it a painter takes the page for a lesson in painting, from the bare lines to the finished hen.
+   * hens`, `a group of equal white horses`. Without it a painter takes the page for a lesson in painting, from the bare lines
+   * to the finished hen. It is not for people.
    */
   flock?: string;
   /**

@@ -301,6 +301,7 @@ function reaching(
   head: HTMLCanvasElement,
   whole: HTMLCanvasElement,
   tall: number,
+  above: (i: number) => number,
   neck?: Lab,
   others: Lab[] = [],
 ): { source: HTMLCanvasElement; ends: [x: number, y: number][] } {
@@ -324,7 +325,8 @@ function reaching(
     }
     const lightness = (i: number) => labAt(before, i * 4)[0];
     const isNeck = (i: number) => !neck || nearestOf([neck, ...others], labAt(before, i * 4)) === neck;
-    // A lock beside the neck ends there as well, but higher up or apart from it. The neck is one piece, and the widest one.
+    // A lock beside the neck ends there as well, but higher up or apart from it. The neck is one piece, and the widest one of
+    // those that end at the joint. A plait that hangs down before the shoulder shuts off more than that under the ear.
     const widest = (of: number[]): number[] => {
       const runs: number[][] = [];
       for (const i of [...of].sort((a, b) => (a % w) - (b % w))) {
@@ -337,7 +339,8 @@ function reaching(
         else runs.push([i]);
       }
       const width = (run: number[]) => ((run.at(-1) ?? 0) % w) - ((run[0] ?? 0) % w);
-      return runs.sort((a, b) => width(b) - width(a))[0] ?? [];
+      const low = runs.filter((run) => above(run[Math.floor(run.length / 2)] ?? 0) < COLLAR * tall);
+      return (low.length > 0 ? low : runs).sort((a, b) => width(b) - width(a))[0] ?? [];
     };
     ends = widest(ends);
     // Where the neck itself is seen, it tells how wide it is, and not the hair that hangs over the collar next to it.
@@ -446,7 +449,16 @@ export function inTwo(
   shot: Shot,
   { source, joint, density }: Piece,
   stuffs?: Stuffs,
-): { head: Piece; body: HTMLCanvasElement; turn: number; at: [number, number]; before?: true } | undefined {
+):
+  | {
+      head: Piece;
+      body: HTMLCanvasElement;
+      turn: number;
+      at: [number, number];
+      before?: true;
+      behind?: (i: number) => boolean;
+    }
+  | undefined {
   const held = headIn(puppet, shot);
   if (!held) return undefined;
   const { width: w, height: h } = source;
@@ -547,10 +559,27 @@ export function inTwo(
     .map((found) => [...found].sort(([, a], [, b]) => b - a)[0])
     .find((one) => one && one[1] > 20);
   const neckIs = atJoint && stuffs?.get(atJoint[0])?.colour;
+  // Hair that hangs down before the shoulders is the same as on the head, and it is always behind the face.
+  const hair = new Set(drawnNear(drawn[0], 1).keys());
+  if (atJoint) hair.delete(atJoint[0]);
+  const drawnRest = pixelsOf(drawn[1]);
+  const [hanging, others] = [true, false].map((which) =>
+    farFrom(
+      canvasOf(w, h, (ctx) => {
+        const data = ctx.createImageData(w, h);
+        for (let i = 0; i < w * h; i++) {
+          const stuff = stuffAt(drawnRest, i);
+          if (stuff && hair.has(stuff) === which) data.data[i * 4 + 3] = 255;
+        }
+        ctx.putImageData(data, 0, 0);
+      }),
+    ),
+  ) as [Float32Array, Float32Array];
   const { source: longer, ends } = reaching(
     share((i) => ((ofHead[i] as number) > 0.5 ? 1 : 0)),
     source,
     puppet.tall * density,
+    above,
     neckIs,
     known[0].filter((colour) => colour !== neckIs),
   );
@@ -564,8 +593,51 @@ export function inTwo(
     },
     // Solid up to the edge, or one looks through both of them there.
     body: share((i) => (mineOf[i] === NOBODY ? 0 : Math.min((1 - (notOfBody[i] as number)) * 2, 1))),
+    // At the joint itself the head goes into the clothes.
+    behind: (i) =>
+      above(i) > SEAT * puppet.tall * density &&
+      (hanging[i] as number) < COLLAR * puppet.tall * density &&
+      (hanging[i] as number) < (others[i] as number),
     ...held,
   };
+}
+
+/** So much of the hair on the body goes on under the edge of the head, in units. The chin is not in the same place in every face. */
+const TUCKED = 1;
+
+/**
+ * A body without the hair that lies behind its head, wherever the head covers it. The body is in the game before the head, for
+ * the sake of the collar, and the plait at the farther cheek would hang over the chin. `joint` is where the head goes.
+ */
+export function tucked(
+  body: HTMLCanvasElement,
+  behind: (i: number) => boolean,
+  head: Piece,
+  joint: [number, number],
+  density: number,
+  turn: number,
+  size: number,
+): HTMLCanvasElement {
+  const { width: w, height: h } = body;
+  const inside = farFrom(
+    canvasOf(w, h, (ctx) => {
+      ctx.fillRect(0, 0, w, h);
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.translate(...joint);
+      ctx.rotate((turn * Math.PI) / 180);
+      ctx.scale((size * density) / head.density, (size * density) / head.density);
+      ctx.drawImage(head.source, -head.joint[0], -head.joint[1]);
+    }),
+  );
+  return canvasOf(w, h, (ctx) => {
+    ctx.drawImage(body, 0, 0);
+    const data = ctx.getImageData(0, 0, w, h);
+    for (let i = 0; i < w * h; i++)
+      if ((inside[i] as number) > TUCKED * density && behind(i))
+        data.data[i * 4 + 3] =
+          (data.data[i * 4 + 3] as number) * Math.max(1 + TUCKED * density - (inside[i] as number), 0);
+    ctx.putImageData(data, 0, 0);
+  });
 }
 
 /** A piece on a small square, with its joint always at the same point. */
