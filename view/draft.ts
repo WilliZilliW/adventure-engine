@@ -1,5 +1,6 @@
 import type { Body } from '../core/body';
 import { person } from '../core/person';
+import { picturesOf } from '../core/puzzle';
 import { hotspotsFor } from '../core/rules';
 import type { Area, Flags, GameDef, GameState, HotspotDef, Text } from '../core/types';
 import type { Floor } from '../core/walk';
@@ -283,5 +284,11 @@ export function filledIn<F extends Flags>(
   for (const { picture, label } of Object.values(def.notes ?? {}))
     if (picture !== undefined) missing(picture, label, 'picture');
   for (const { picture, means } of Object.values(def.signs ?? {})) missing(picture, means, 'sign');
+  for (const puzzle of Object.values(def.puzzles ?? {}))
+    for (const [picture, is] of picturesOf(puzzle)) missing(picture, is, 'picture');
+  for (const { pages, title = '' } of Object.values(def.papers ?? {}))
+    for (const page of pages)
+      if (typeof page === 'object' && page.picture !== undefined)
+        missing(page.picture, page.shows ?? title, 'picture');
   return { ...show, arts, icons };
 }

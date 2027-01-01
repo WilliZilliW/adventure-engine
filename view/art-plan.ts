@@ -79,6 +79,15 @@ export interface ItemPlan {
   paint: Paint[];
   /** The size of the drawing. 200 x 200 without this. */
   size?: [w: number, h: number];
+  /** It is never painted, because every line of it counts: what has to lie on something else, or be read. */
+  stays?: boolean;
+}
+
+/** A piece of a place: the box round something in it, and what else has to be there for that. */
+export interface PiecePlan {
+  place: string;
+  box: [x: number, y: number, w: number, h: number];
+  things?: string[];
 }
 
 export interface SheetPlan {
@@ -183,6 +192,22 @@ export interface ArtPlan {
   /** The manner, in the same words for every picture: with what it is painted, how the lines and the edges are. */
   style: string;
   /**
+   * The manner of people and of loose things, where it needs other words than that of the places: no painter gives a face
+   * `deep shadows full of half hidden detail`, and cloth and hair are not in any room. `style` without this.
+   */
+  people?: string;
+  /**
+   * What the simple shapes of people get from the painter. `real anatomy, hands, folds of cloth and hair` without this, which
+   * is right for a style that is near to life. Heads that are cut large and angular become smaller and rounder by it: there
+   * `folds of cloth, strands of hair and hands with fingers` is enough.
+   */
+  alive?: string;
+  /**
+   * Whoever writes on signs, labels and newspapers: a painter can not spell. With `drawn` all of them are blank on the sheets,
+   * and `cut` lays the letters of the drawing over the painting.
+   */
+  letters?: 'drawn';
+  /**
    * The light in the places, such as `warm evening light from the left`. A place can have its own. People and loose things are
    * painted in even light, because they go from one place to the next, and `tint` of a floor gives them its colour.
    */
@@ -201,6 +226,12 @@ export interface ArtPlan {
   sheets?: Record<string, SheetPlan>;
   places?: Record<string, PlacePlan>;
   items?: Record<string, ItemPlan>;
+  /**
+   * What is seen more than once: small in its place, and large in the pocket, in a puzzle or in a picture of its own. It has
+   * to be the same thing each time. `{ slate: [{ place: 'room', box: [420, 350, 150, 180] }, 'slate'] }`, where a word alone
+   * is a carried thing or a picture of a puzzle. `see pairs` lays them side by side, drawn and painted.
+   */
+  pairs?: Record<string, (string | PiecePlan)[]>;
   /** By the name of the figure whose joints show the positions. */
   films?: Record<string, FilmPlan>;
   /**
@@ -250,6 +281,8 @@ export interface Drawn {
   things?: Record<string, string[][]>;
   /** The things on each sheet of carried ones. */
   items?: string[][];
+  /** The sheets on which something is left blank, because its letters are drawn over the painting: `letters` of the plan. */
+  blank?: string[];
 }
 
 /** The moods of the ready bodies, as one has to tell them to somebody who paints. The other names are used as they are. */
@@ -356,6 +389,7 @@ export const wordsTooLong = (jobs: Job[]): string[] =>
  */
 export function wordsToThinkOf({
   style,
+  people,
   places = {},
   sheets = {},
   items = {},
@@ -364,6 +398,7 @@ export function wordsToThinkOf({
 }: ArtPlan): string[] {
   const all: [where: string, words: string][] = [
     ['style', style],
+    ...(people ? [['people', people] as [string, string]] : []),
     ...Object.entries(places).flatMap(([name, { words, things = {} }]): [string, string][] => [
       [name, words],
       ...Object.entries(things).map(([id, thing]): [string, string] => [`${name}, ${id}`, thing.words]),
@@ -428,21 +463,28 @@ export function jobsOf(
     heads = {},
     things = {},
     items = [],
+    blank = [],
   }: Drawn,
 ): Job[] {
   const [w, h] = plan.size ?? [1344, 752];
   const [bx, by] = plan.bleed ?? [0, 0];
   const jobs: Job[] = [];
+  const people = plan.people ?? plan.style;
   const manner = (like: string[]) =>
     like.length > 0 ? ' It is painted by the same hand and with the same colours as the other picture.' : '';
   const even = ', in soft even light';
+  /** For a sheet on which there are signs and labels. */
+  const signs = (name: string) =>
+    blank.includes(name)
+      ? ' Every sign, label and sheet of paper that is blank in the drawing stays blank, with no letters and no writing on it.'
+      : '';
   for (const [name, { words, light = plan.light, seed = 4, like = [], after }] of Object.entries(
     plan.places ?? {},
   ))
     jobs.push({
       out: `paintings/place-${name}.webp`,
       images: [`sources/place-${name}.png`, ...like],
-      prompt: `Repaint this picture as ${plan.style}${light ? `, in ${light}` : ''}. ${words}${manner(like)}${after ? ' Whatever in it is still only a flat simple shape becomes painted like the rest.' : ''} Keep the composition and every single thing exactly where it is, with the same size, shape and colour.`,
+      prompt: `Repaint this picture as ${plan.style}${light ? `, in ${light}` : ''}. ${words}${manner(like)}${after ? ' Whatever in it is still only a flat simple shape becomes painted like the rest.' : ''} Keep the composition and every single thing exactly where it is, with the same size, shape and colour.${signs(`place-${name}`)}`,
       w: w + 2 * bx,
       h: h + 2 * by,
       seed,
@@ -454,7 +496,7 @@ export function jobsOf(
       jobs.push({
         out: `paintings/things-${name}-${i + 1}.webp`,
         images: [`sources/things-${name}-${i + 1}.png`],
-        prompt: `Finish this ${plan.style}. Something in it is still only a flat simple shape without any paint on it: ${words}. Repaint it with visible brushwork and all the detail of its material, brightly lit on the side where the light comes from, dark on the other side, and with a shadow on what it stands on. It keeps its place, size and outline. Everything else is finished already and stays exactly as it is.`,
+        prompt: `Finish this ${plan.style.replace(/^(an?|the) /, '')}. Something in it is still only a flat simple shape without any paint on it: ${words}. Repaint it with visible brushwork and all the detail of its material, brightly lit on the side where the light comes from, dark on the other side, and with a shadow on what it stands on. It keeps its place, size and outline. Everything else is finished already and stays exactly as it is.${signs(`things-${name}-${i + 1}`)}`,
         w,
         h,
         seed,
@@ -478,7 +520,7 @@ export function jobsOf(
     jobs.push({
       out: `paintings/items-${i + 1}.webp`,
       images: [`sources/items-${i + 1}.png`],
-      prompt: `Paint over the drawing, so that ${each} becomes the real thing, as ${plan.style}${even}. ${named} Everything that is drawn stays exactly where it is drawn, at the same angle and of the same size, and nothing else is added. The background stays the flat sage green of the drawing from edge to edge, clean and empty, also right under the things.`,
+      prompt: `Paint over the drawing, so that ${each} becomes the real thing, as ${people}${even}. ${named} Everything that is drawn stays exactly where it is drawn, at the same angle and of the same size, and nothing else is added. The background stays the flat sage green of the drawing from edge to edge, clean and empty, also right under the things.${signs(`items-${i + 1}`)}`,
       w,
       h,
       seed: 4,
@@ -489,7 +531,7 @@ export function jobsOf(
       jobs.push({
         out: `paintings/sheet-${one}.webp`,
         images: [`sources/sheet-${one}.png`, ...like],
-        prompt: `Repaint these loose pieces of paper puppets as ${plan.style}${even}. ${words}${manner(like)} Keep every single piece exactly where it is, with the same outline, size and colour. The background stays plain empty paper of one even colour.`,
+        prompt: `Repaint these loose pieces of paper puppets as ${people}${even}. ${words}${manner(like)} Keep every single piece exactly where it is, with the same outline, size and colour. The background stays plain empty paper of one even colour.`,
         w,
         h,
         seed,
@@ -510,7 +552,7 @@ export function jobsOf(
       ? `real substance: ${made}`
       : bare
         ? 'real anatomy, with muscles under the skin'
-        : 'real anatomy, hands, folds of cloth and hair';
+        : (plan.alive ?? 'real anatomy, hands, folds of cloth and hair');
     const first = looks[name] ?? [];
     const sides = first.map(({ side }): Side => side ?? 'side');
     const left = plan.figures?.[name]?.faces === 'left';
@@ -541,7 +583,7 @@ export function jobsOf(
       });
     film(
       `${name}-look`,
-      `Repaint these simple dolls as ${plan.style}${even}. One and the same figure is seen ${first.length === 1 ? 'once' : `${count[first.length] ?? first.length} times`}: ${first.map((shot, i) => (both && shot.side === 'other' && i > 0 ? `${bare ? 'turned to' : 'in a three-quarter view turned towards'} the ${both.other} in the same way` : viewOf(shot, bare ? ways : both, { bare }))).join(', then ')}. Every one of them has ${same}. ${words}${careOf(sides)} Give the simple shapes ${alive}. Keep every position, the direction in which each one looks, the size and the place exactly as they are.`,
+      `Repaint these simple dolls as ${people}${even}. One and the same figure is seen ${first.length === 1 ? 'once' : `${count[first.length] ?? first.length} times`}: ${first.map((shot, i) => (both && shot.side === 'other' && i > 0 ? `${bare ? 'turned to' : 'in a three-quarter view turned towards'} the ${both.other} in the same way` : viewOf(shot, bare ? ways : both, { bare }))).join(', then ')}. Every one of them has ${same}. ${words}${careOf(sides)} Give the simple shapes ${alive}. Keep every position, the direction in which each one looks, the size and the place exactly as they are.`,
     );
     // Asked to paint over it, a painter keeps to the drawing. Whoever hears of a walk paints the walk that they know.
     const drawn = made
@@ -557,7 +599,7 @@ export function jobsOf(
     const positions = (one: string, shown: Side[]) =>
       film(
         one,
-        `One and the same figure is seen in several positions. The first one is finished and stays exactly as it is. The others are simple drawings of it. Paint over every drawing, so that it becomes the same living figure by the same hand: ${plan.style}${even}, with ${alive}. ${drawn} that is drawn stays exactly where it is drawn, at the same angle and of the same length. What is hidden in a drawing stays hidden. ${its} and all the colours are those of the finished one. ${words}${careOf(shown)}`,
+        `One and the same figure is seen in several positions. The first one is finished and stays exactly as it is. The others are still flat shapes in their own colours and wait for their paint. Paint each of them, also the last one, until it is as finished and as full of colour as the first one, and the same living figure by the same hand: ${people}${even}, with ${alive}. ${drawn} that is drawn stays exactly where it is drawn, at the same angle and of the same length. What is hidden in a drawing stays hidden. ${its} and all the colours are those of the finished one. ${words}${careOf(shown)}`,
       );
     /** A sheet that shows one side only: the finished figure on the left, and drawings beside it. */
     const oneSide = (one: string, side: Side) => {
@@ -565,7 +607,7 @@ export function jobsOf(
       if (on?.over) {
         film(
           one,
-          `Paint only what is still a flat drawing on this finished figure: ${on.words}. It becomes real, by the same hand as all the rest: ${plan.style}${even}. It has soft folds where it is soft, and a little shade under it, and it keeps its place, its size and its outline. Everything else stays exactly as it is and as it is painted: every line and every mark, the outline, the size and the place, and above all the colours.`,
+          `Paint only what is still a flat drawing on this finished figure: ${on.words}. It becomes real, by the same hand as all the rest: ${people}${even}. It has soft folds where it is soft, and a little shade under it, and it keeps its place, its size and its outline. Everything else stays exactly as it is and as it is painted: every line and every mark, the outline, the size and the place, and above all the colours.`,
         );
         return;
       }
@@ -575,10 +617,11 @@ export function jobsOf(
           : '';
       const given = flock
         ? `${flock.charAt(0).toUpperCase()}${flock.slice(1)} stands in a row, every one of them complete and in the same full colours. The one on the left is painted already and stays exactly as it is. The others are still simple dolls. Repaint them just like the first one:`
-        : 'The figure on the left is a finished painting and stays exactly as it is. On the right are simple drawings of the same one in other positions. Paint over every drawing, so that it becomes the same living figure, by the same hand:';
+        : // Whoever was told that they are drawings left the last one on the sheet as a drawing, in black lines without colour.
+          'The same figure stands in a row in several positions, every one of them complete and in the same full colours. The one on the left is painted already and stays exactly as it is. The others are still flat shapes in their own colours and wait for their paint. Paint each of them, also the last one on the right, until it is as finished and as full of colour as the first one, and the same living figure by the same hand:';
       film(
         one,
-        `${given} ${plan.style}${even}. ${side === 'back' && !made && !bare ? 'Every arm, leg, hand and shoe and everything that is worn' : drawn} that is drawn stays exactly where it is drawn, at the same angle and of the same length. What is hidden in a drawing stays hidden, and the outline stays as it is drawn.${legs} ${its} and all the colours are those of the finished one. Each is seen ${viewOf({ name: 'rest', move: 'rest', at: 0, ...(side !== 'side' && { side }) }, ways, { whole: false, bare })}. ${words}${careOf([side], on && [on.words])}`,
+        `${given} ${people}${even}. ${side === 'back' && !made && !bare ? 'Every arm, leg, hand and shoe and everything that is worn' : drawn} that is drawn stays exactly where it is drawn, at the same angle and of the same length. What is hidden in a drawing stays hidden, and the outline stays as it is drawn.${legs} ${its} and all the colours are those of the finished one. Each is seen ${viewOf({ name: 'rest', move: 'rest', at: 0, ...(side !== 'side' && { side }) }, ways, { whole: false, bare })}. ${words}${careOf([side], on && [on.words])}`,
       );
     };
     for (const one of films[name] ?? []) {

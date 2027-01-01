@@ -1,4 +1,4 @@
-import { explore } from './explore';
+import { chaptersOf, type ExploreOptions, explore, exploreChapter } from './explore';
 import { gapsIn, keysOf, phrase, type Texts } from './phrase';
 import { GAP } from './puzzle';
 import { hotspotsFor, newGame, pagesOf, talkOptions } from './rules';
@@ -150,7 +150,8 @@ export function scriptOf<F extends Flags>(def: GameDef<F>, show?: Shown<F>, limi
     for (const line of [...effects.flatMap((e) => (e.type === 'say' ? [e.line] : [])), ...others])
       add('the beginning', line.text, line.speaker);
   }
-  const { visited } = explore(def, undefined, {
+  const visited: GameState<F>[] = [];
+  const trying: ExploreOptions<F> = {
     ...(limit !== undefined && { limit }),
     each: (before, action, effects, _after, others) => {
       const at = placeOf(before, action);
@@ -159,7 +160,11 @@ export function scriptOf<F extends Flags>(def: GameDef<F>, show?: Shown<F>, limi
       for (const line of [...effects.flatMap((e) => (e.type === 'say' ? [e.line] : [])), ...others])
         lines.push([line.text, line.speaker, aboutOf(action)]);
     },
-  });
+  };
+  if (def.chapters)
+    for (const chapter of chaptersOf(def))
+      for (const state of exploreChapter(def, chapter, trying).visited) visited.push(state);
+  else for (const state of explore(def, undefined, trying).visited) visited.push(state);
   const answers = new Set<string>();
   for (const state of visited)
     for (const { text } of talkOptions(def, state)) {

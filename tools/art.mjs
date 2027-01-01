@@ -23,6 +23,7 @@ import { openGame } from './browser.mjs';
  *   node src/engine/tools/art.mjs see hero rest walk-3 rest~cross~a rest/back    one figure in these positions
  *   node src/engine/tools/art.mjs see hero,dog rest                              several beside each other, in their sizes
  *   node src/engine/tools/art.mjs see yard                                       a place with sticks of a metre in it
+ *   node src/engine/tools/art.mjs see pairs                                      what is seen from afar and from near by (`pairs`)
  *   node src/engine/tools/art.mjs again film-hero-2                              puts a painting aside
  *
  *   node src/engine/tools/art.mjs faces hero ../versions     lays every version of a face on the calm head, to choose from
@@ -54,7 +55,7 @@ try {
   const { cut, out, folder } = await page.run('window.out');
   // Without anything cut before, a part of it would be a game with nearly nothing in it.
   const before =
-    (step === 'draw' || (step === 'cut' && words.length > 0)) && existsSync(cut)
+    (step === 'draw' || step === 'see' || (step === 'cut' && words.length > 0)) && existsSync(cut)
       ? readFileSync(cut, 'utf8')
       : 'undefined';
   const jobs = join(folder, 'jobs.json');
@@ -87,7 +88,7 @@ try {
   }
   const asked =
     step === 'see'
-      ? `see(${JSON.stringify(words[0])}, ${JSON.stringify(words.slice(1))})`
+      ? `see(${JSON.stringify(words[0])}, ${JSON.stringify(words.slice(1))}, ${before})`
       : step === 'faces'
         ? `tried(${JSON.stringify(words[0])}, window.tries)`
         : step === 'cut'

@@ -606,7 +606,7 @@ export class PuzzleBoard<F extends Flags> {
           const nth = place === undefined ? 0 : (among[place] ?? 0);
           if (place !== undefined) among[place] = nth + 1;
           // Several in one place lie a little beside each other.
-          const aside = spot?.many ? nth * 34 : 0;
+          const aside = spot?.many ? nth * (spot.aside ?? 34) : 0;
           button.style.setProperty('--x', String((spot?.x ?? x) + aside));
           button.style.setProperty('--y', String((spot?.y ?? y) + aside / 3));
           button.style.setProperty('--turn', turns ? `${(360 / turns) * turn}deg` : '0deg');

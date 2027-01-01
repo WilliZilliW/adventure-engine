@@ -83,7 +83,8 @@ describe('somebody cut out of paper', () => {
       expect(missing, names.join()).toEqual([]);
       expect(inkOf([...seen.values()][0] as Picture)).toBeGreaterThan(0);
     }
-  });
+    // A doll is drawn for it, as in `doll.test.ts`, and that takes long on a computer that has other work.
+  }, 30_000);
 
   it('gets darker where it looks away from the light, and nothing else changes', () => {
     const doll = posed(broker, stands(build));

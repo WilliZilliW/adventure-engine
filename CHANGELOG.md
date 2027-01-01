@@ -2,6 +2,35 @@
 
 What each version means for a game that uses the engine. Newest first.
 
+## v0.16.0 (1 January 2027)
+
+No game has to change anything. A saved game gets `chapter`, which is empty in a game without chapters.
+
+- New: `chapters` of a game, and `turn.begin`. A long game begins anew in the middle: the place, the facts and the pocket are as a named situation tells, and what the player has found out stays. What was done before can then make no difference any more, so the tools try one chapter after another instead of everything with everything. `review`, `texts` and `playthrough` do so by themselves, and tests with `chaptersOf`, `exploreChapter` and `seamsOf` (`core/explore.ts`), each chapter in a file of its own, so that they run at the same time.
+- New: `CHAPTER=tower npm run playtest` plays one chapter alone. Several can be played side by side.
+- New: `missingOnStage` takes `whole`, which is false for one chapter alone, and a `Review` has `tried`: everything that was tried, for tests that look for replies that nobody can ever hear.
+- New: a plan for the painter can have another manner for people than for places (`people`), and its own words for what makes them alive (`alive`).
+- Changed: the words with which positions are asked for. Whoever was told that the other figures on the sheet are drawings left the last one as a drawing, in black lines without colour. Now they are flat shapes that wait for their paint. A game with a list of its own, `jobs.json`, gets them with the next `sources`.
+- New: `letters: 'drawn'` in the plan. Painters can not spell, and wrote `NOT MOW` on a door. Signs, labels and newspapers are blank on the sheets then, and `cut` lays what is written in the drawing over the finished painting, with the strokes of the painter in it.
+- New: `stays` of a carried thing or a picture of a puzzle. It is never painted, and `cut` puts it into the game as it is drawn. For whatever has to lie on something else line upon line, such as prints of hands, or a map on which one counts.
+- New: `joinAnything` of a game, the reply when one carried thing is drawn on to another and they have nothing to do with each other. Without it the thing goes back and nothing is said, as before. `review` tries every pair once, and tells of one that gets no answer.
+- New: a place for pieces can have `aside: 0`, so that what is laid on it lies exactly on top of each other, and `only`, so that it is right only when nothing lies there that does not belong there. For plates of glass, cards with holes and maps on thin paper.
+- New: `points` of `cutHands`: one finger is out and the others are shut.
+- Changed: `npm run art -- sources` no longer draws a sheet of every figure that has a doll. Nothing used it, and it took minutes.
+- New: pictures of puzzles and papers that nobody has painted yet are drawn from the plan while the game runs, like carried things. Before, they were empty frames.
+- New: `tools/try.mjs` can be played by somebody who does not know the game, another Claude for example. With `-` as the last step it stays open and takes one step after another, by the names that are on the screen. `see` tells what anybody can see, `hints` and `hint:2` give help, an open paper or puzzle is read out, and `button:Close` and `turn:the third card` press what is in it. `go:cellar` and `give:key+lamp` go straight to what one wants to look at.
+- New: `tools/playthrough.mjs` finds pictures that are not there.
+- Mended: whoever leaves in the last line of a talk was gone before that line could be read. The talk stays in the picture until its last word has been said, and that line waits for a click if somebody goes or a board comes after it. A test that reads the events of a talk sees `show` once more at its end.
+- Mended: a board that came after something was told at the top of the picture came down under the text. It comes when the text has been read, and a click that was meant for the text no longer shuts it.
+- Mended: on the first sheet of somebody stout there was empty paper below the feet, and the painter put bare legs under a skirt that reaches the floor. The sheet is as high as the figure now. What has been painted already keeps its sheet.
+- Mended: the sheets with things began with "Finish this a …" if the style has an article.
+- Mended: in a game with `verbs`, a right click on somebody or something without any did nothing. It does what the left one does now.
+- Mended: a notice lay over what is told at the top of the picture. It stands below it now.
+- New: `pairs` in the plan for the painter, and `npm run art -- see pairs`. What is seen small in its place and large in the pocket or in a picture of its own is laid side by side, as it is drawn and as it is painted.
+- Docs: a new rule, V2: what is seen from afar looks as it does from near by (`docs/game-design.md`), and how one keeps to it (`docs/art.md`).
+- Docs: what is empty has to be seen to be empty in the drawing, or the painter puts hands into the sleeves of a suit without anybody in it (`docs/art.md`).
+- Mended: the tools solve dials that lie on a table and have no arrows, and pieces that have to be turned. Those that the answer does not need stay as they lie.
+
 ## v0.15.0 (1 January 2027)
 
 No game has to change anything. All of it is for games that are played as they are drawn, without a painter, and for drawings in the manner of a picture that is cut out of paper.

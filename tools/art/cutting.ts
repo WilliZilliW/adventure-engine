@@ -8,6 +8,7 @@ import type { Cut } from '../../view/painted';
 import { type Sheet, withSheets } from '../../view/sheets';
 import {
   AGAIN,
+  drawnItem,
   faceName,
   filmsOf,
   finishedPlace,
@@ -32,6 +33,7 @@ import { evened, learn, type Stuffs, stuffsOf, surest } from './even';
 import { asCalm, oneHead, upright } from './faces';
 import { freed } from './freed';
 import { fitted, inTwo, type Piece, seated, tucked } from './heads';
+import { written } from './letters';
 import { contact, everyFace, fourWays } from './looks';
 import {
   type Box,
@@ -448,13 +450,20 @@ const SIZES = Array.from({ length: 13 }, (_, i) => 0.82 + i * 0.03);
 
 /** Carried things, each in the middle of a square. */
 export async function cutItems({ made, cut, notes }: Out): Promise<void> {
+  for (const [id, item] of Object.entries(plan.items ?? {}).filter(([, { stays }]) => stays)) {
+    made[`out/item-${id}.webp`] = webp(drawnItem(item));
+    cut.items = [...(cut.items ?? []), id];
+  }
   for (const [i, { ids, boxes, mask: small }] of itemsOf().entries()) {
-    const raw = await painting(`items-${i + 1}`);
-    if (!raw) {
+    const sheet = await painting(`items-${i + 1}`);
+    if (!sheet) {
       notes.push(`items-${i + 1} is not painted yet`);
       cut.open?.push(...ids.map((id) => `item-${id}`));
       continue;
     }
+    const raw = written(sheet, () =>
+      inSize(itemsOf()[i]?.mask as HTMLCanvasElement, sheet.width, sheet.height),
+    );
     const by = raw.width / W;
     const mask = inSize(small, raw.width, raw.height);
     ids.forEach((id, n) => {
@@ -487,7 +496,7 @@ export async function cutItems({ made, cut, notes }: Out): Promise<void> {
 /** Places, with what stands in front and what comes and goes. */
 export async function cutPlaces({ made, cut, notes }: Out, wanted: Wanted): Promise<void> {
   for (const name of Object.keys(plan.places ?? {}).filter(wanted)) {
-    const { layers, drawn, whole, w, h } = placeOf(name);
+    const { layers, drawn, whole, w, h, things = {} } = placeOf(name);
     const base = await finishedPlace(name);
     if (!base) {
       notes.push(`place-${name} is not painted yet`);
@@ -495,7 +504,7 @@ export async function cutPlaces({ made, cut, notes }: Out, wanted: Wanted): Prom
       continue;
     }
     const big = larger(base, w, h);
-    made[`out/place-${name}.webp`] = webp(big);
+    made[`out/place-${name}.webp`] = webp(written(big, () => whole([w, h])));
     const place: Cut['places'][string] = { size: [w, h], layers: {} };
     cut.places[name] = place;
     for (const { id, paint, foot, near, speed } of layers) {
@@ -548,18 +557,18 @@ export async function cutPlaces({ made, cut, notes }: Out, wanted: Wanted): Prom
         // What is round it would have another colour than its place, and before a figure it would be ground in the air.
         const itself = free(large, big, alone, box, foot > 0);
         const lit = keep > 0 ? recoloured(itself, alone, Math.min(wide, high) / 4, keep) : itself;
-        made[`out/thing-${name}-${id}.webp`] = webp(pieceOf(lit, wider(alone), box));
+        const own = things[id]?.paint ?? [];
+        const told = written(lit, () => drawn(own, [w, h]));
+        made[`out/thing-${name}-${id}.webp`] = webp(pieceOf(told, wider(alone), box));
         place.things = { ...place.things, [id]: { box, foot } };
       }
       made[`look/things-${name}-${i + 1}.png`] = png(fourWays(asked, even));
     }
     // They are laid in the order of the plan, as the drawings are, and not in that of the sheets.
-    const { things } = place;
-    if (things)
+    const { things: done } = place;
+    if (done)
       place.things = Object.fromEntries(
-        Object.keys(plan.places?.[name]?.things ?? {}).flatMap((id) =>
-          things[id] ? [[id, things[id]]] : [],
-        ),
+        Object.keys(things).flatMap((id) => (done[id] ? [[id, done[id]]] : [])),
       );
   }
 }

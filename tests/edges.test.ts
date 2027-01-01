@@ -481,8 +481,47 @@ it('shows no more than there is to see when an answer is given', () => {
   });
   const kinds = (option: number) =>
     perform(def, go(def, click('mate')), choose(option)).effects.map(({ type }) => type);
+  // The talk is over when the last word has been said, and not before.
   expect([kinds(0), kinds(1)]).toEqual([
     ['show', 'say'],
-    ['show', 'say'],
+    ['show', 'say', 'show'],
   ]);
+});
+
+it('keeps a talk in the picture until the last word of an answer has been said', () => {
+  const def = make({
+    hotspots: [spot('mate', 'hall', (t) => t.talk('m'))],
+    talks: {
+      m: {
+        start: 'q',
+        nodes: {
+          q: {
+            options: [
+              { text: 'Bye', lines: ['Bye.'], run: (t) => t.set({ a: true }) },
+              { text: 'Again', lines: ['Again.'], run: (t) => t.set({ a: true }), stay: true },
+              {
+                text: 'Out',
+                lines: ['Out.'],
+                run: (t) => {
+                  t.go({ view: 'yard' });
+                  t.say('Air.');
+                },
+              },
+            ],
+          },
+        },
+      },
+    },
+  });
+  const seen = (option: number) => {
+    const { state, effects } = perform(def, go(def, click('mate')), choose(option));
+    const open = effects.map((effect) =>
+      effect.type === 'show' ? effect.state.talk?.id : effect.type === 'say' && effect.line.text,
+    );
+    return [...open, state.talk?.id];
+  };
+  expect(seen(0)).toEqual(['Bye.', undefined, undefined]);
+  expect(seen(1)).toEqual(['Again.', 'm', 'm']);
+  // Somewhere else nobody goes on talking.
+  expect(seen(2)).toEqual(['Out.', undefined, 'Air.', undefined, undefined]);
 });

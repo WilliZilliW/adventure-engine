@@ -17,7 +17,7 @@ import { handsOf } from './hands.mjs';
  * whole one, such as that of the published game, or the path of a page of this folder, which follows every change.
  * The module exports the game as `game`, or as whatever stands after a `#`. The end of the story is `over` of the game.
  * `BEGIN` is the name of a situation to begin from, `LIMIT` how many states are looked at to find the way, `SIZE` the size
- * of the window, `1024x576` for the smallest, and `LANGUAGE` in which of its languages the game is played. `CHROME` and `SLOW` are as in `browser.mjs`.
+ * of the window, `1024x576` for the smallest, `CHAPTER` plays one chapter alone, `beginning` for the first, and `LANGUAGE` in which of its languages the game is played. `CHROME` and `SLOW` are as in `browser.mjs`.
  */
 const [name, folder = 'screenshots', address] = process.argv.slice(2);
 if (!name) throw new Error('Which game? node tools/playthrough.mjs src/game/game.ts');
@@ -25,13 +25,15 @@ const [file, exported = 'game'] = name.split('#');
 const LIMIT = Number(process.env.LIMIT) || undefined;
 const [width, height] = (process.env.SIZE ?? '1280x720').split('x').map(Number);
 const SLOW = Number(process.env.SLOW) || 1;
+/** Only this chapter, from its beginning to where the next one begins. Several can be played at the same time. */
+const { CHAPTER } = process.env;
 mkdirSync(folder, { recursive: true });
 
 const server = await createServer({ root: process.cwd(), logLevel: 'error', server: { port: 0 } });
 await server.listen();
 const engine = resolve(import.meta.dirname, '..');
 const load = (path) => server.ssrLoadModule(path);
-const { explore, keyOf } = await load(`${engine}/core/explore.ts`);
+const { chapterOf, explore, keyOf } = await load(`${engine}/core/explore.ts`);
 const { perform, possibleActions, situation } = await load(`${engine}/core/rules.ts`);
 const { told } = await load(`${engine}/core/chart.ts`);
 const def = (await load(resolve(file)))[exported];
@@ -77,6 +79,8 @@ const LOOK = `(() => {
     if (part.left < -1 || part.top < -1 || part.right > innerWidth + 1 || part.bottom > innerHeight + 1) found.push('outside the window: ' + words);
     if (e.matches('button') && Math.min(b.width, b.height) < 43.5) found.push('too small to hit: ' + words);
   }
+  for (const e of document.querySelectorAll('.stage img'))
+    if (seen(e) && e.complete && e.naturalWidth === 0) found.push('a picture that is not there: ' + (e.getAttribute('src') || e.parentElement.className));
   // A talk is with somebody, so one wants to see their face, and that of whoever listens.
   const stage = document.querySelector('.stage').getBoundingClientRect();
   const texts = [...document.querySelectorAll('.captions .line:not([hidden]), .options button, .topics .chip')].filter(seen);
@@ -122,7 +126,9 @@ const same = (a, b) => keyOf(a) === keyOf(b);
 const alone = (action) => ['tick', 'silence', 'step', 'choose'].includes(action.type);
 /** The shortest way, and if there is one, a way on which every puzzle is solved and none is passed by. */
 const wayFrom = (state) => {
-  const by = (more) => explore(def, def.over, { from: [state], limit: LIMIT, ...more }).shortest;
+  // In a game with chapters only as far as the next one. From there the way is looked for again.
+  const { over } = chapterOf(def, state);
+  const by = (more) => explore(def, over, { from: [state], until: over, limit: LIMIT, ...more }).shortest;
   const puzzles = Object.keys(def.puzzles ?? {}).length > 0;
   const way = (puzzles && by({ leave: ({ type }) => type === 'pass' })) || by({});
   if (!way) throw new Error('From here nobody comes to the end');
@@ -138,13 +144,16 @@ try {
   await game.shot(`${folder}/000-title.png`);
   covered = await game.run('!!running.show.cover');
   await game.begin();
-  if (process.env.BEGIN) await game.run(`running.jump(${q(situation(def, process.env.BEGIN))})`);
+  const begin = CHAPTER ?? process.env.BEGIN;
+  if (begin && begin !== 'beginning') await game.run(`running.jump(${q(situation(def, begin))})`);
   await settle();
   let state = await game.state();
   let way = wayFrom(state);
   console.log(`${way.length} things to do`);
-  while (!def.over(state)) {
+  const first = chapterOf(def, state);
+  while (!def.over(state) && !(CHAPTER && first.over(state))) {
     await look(state);
+    if (way.length === 0) way = wayFrom(state);
     const action = way.shift();
     if (!action) throw new Error('The way is at its end, and the story is not');
     last = told(action);

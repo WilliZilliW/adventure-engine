@@ -86,7 +86,7 @@ Everything in the first two groups is built. What is still missing has a ✗ or 
 | Click and click, or drag | C: both. P and V: click, dragging by script | ✓ both, without a setting | |
 | Put back what is held | Right click in C. A click on the thing itself in most | ✓ the right button, Esc, or a look at it | |
 | Held thing on the cursor, "Use X on Y" | All | ✓ | |
-| Seen that something is a target | C highlights every target, so that it does not give the answer away | ✓ the words show for every target. For two carried things only for those that fit: that rule matters more to us | |
+| Seen that something is a target | C highlights every target, so that it does not give the answer away | ✓ the words show for every target. For two carried things only for those that fit: that rule matters more to us. Whoever draws one on to another that does not fit gets a reply if the game has `joinAnything` | |
 | More than fits | All: scrolls by one or by a row, and shows whether there is more | ✓ arrows and the wheel. The newest is in sight | |
 | Several people with pockets of their own | All | ✓ `heroes`, and `sharedPockets` | |
 | A reply for what nobody thought of | A: one place that knows what, on what and with which verb. C and P: thing, then room, then everything. V: lists by person and mood, by lot | ✓ the place, the thing, the game | |
@@ -246,6 +246,7 @@ Everything in the first two groups is built. What is still missing has a ✗ or 
 | Go anywhere, take anything, set anything while it runs | A, V, P, E, W | ✓ F2 | |
 | Show where one can walk and click | A | ✓ F2: hotspots, floor, regions, where the hero stands | |
 | Begin from a named situation | P | ✓ `situations`, and `?begin=` in the address | |
+| A long game in chapters | P | ✓ `chapters`, `turn.begin` | Nothing that was missed in one can be missing in the next |
 | Every order of actions is tried by a machine | None of them | ✓ `explore` | |
 | A machine plays the game through on the screen | T: by chance, all night | ✓ `tools/playthrough.mjs`, any game along the shortest way | |
 | The puzzle chart, drawn from the game itself | None of them: drawn by hand | ✓ `tools/review.mjs` | |

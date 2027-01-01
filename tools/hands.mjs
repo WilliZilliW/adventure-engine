@@ -72,9 +72,12 @@ export function handsOf(game, { width = 1280, def, wrong = () => {} }) {
     const now = async () => (await game.state()).puzzles[await game.run('running.state.puzzle')]?.at;
     if ('dials' in puzzle) {
       if (puzzle.dials.some(({ turns }) => turns)) return false;
+      // Those that lie on a table have no arrows beside them.
+      const loose = puzzle.dials.every(({ x }) => x === undefined);
+      const face = (i) => (loose ? `${count(i, '.dial')} .face` : count(i, '.on-table .face'));
       for (const i of at.keys())
-        for (let n = 0; n < 40 && ((await now())?.[i] ?? 0) !== at[i]; n++) {
-          await game.tap(`${count(i, '.dial')} .step.next`);
+        for (let n = 0; n < 40 && ((await now())?.[i] ?? puzzle.dials[i].begin ?? 0) !== at[i]; n++) {
+          await game.tap(face(i));
           await game.sleep(60);
         }
     } else if ('word' in puzzle) await game.type(at);
@@ -85,8 +88,15 @@ export function handsOf(game, { width = 1280, def, wrong = () => {} }) {
       }
     else if ('keys' in puzzle) for (const key of at) await game.tap(`.key[data-key="${css(key)}"]`);
     else if ('pieces' in puzzle) {
-      if (Object.values(at).some(({ turn }) => turn)) return false;
-      for (const [piece, { in: place }] of Object.entries(at)) {
+      for (const [piece, { in: place, turn }] of Object.entries(at)) {
+        // It does not matter how this one lies, and the board may be shut by now.
+        if (place === undefined && turn === undefined) continue;
+        const { turns, begin } = puzzle.pieces[piece] ?? {};
+        for (let n = 0; n < (turns ?? 0); n++) {
+          if (((await now())?.[piece]?.turn ?? begin?.turn ?? 0) % turns === (turn ?? 0)) break;
+          await game.tap(`.piece[data-piece="${css(piece)}"]`, 'right');
+          await game.sleep(60);
+        }
         if (place === undefined || (await now())?.[piece]?.in === place) continue;
         await game.tap(`.piece[data-piece="${css(piece)}"]`);
         await game.tap(`.place[data-place="${css(place)}"]`);

@@ -459,6 +459,8 @@ class Player<F extends Flags> implements Running<F> {
   /** Ends what the hero does with the hands before the thing happens. */
   private reached?: () => void;
   private rightTold = 0;
+  /** Something in this game can be looked at, pushed or smelled besides the sensible thing. */
+  private readonly hasVerbs: boolean;
   private readonly backButton: HTMLButtonElement;
   private readonly lookButton: HTMLButtonElement;
   /** Only text: the whole list is behind the button of the journal. */
@@ -521,6 +523,7 @@ class Player<F extends Flags> implements Running<F> {
     private settings: Settings,
     readonly drafts: Drafts,
   ) {
+    this.hasVerbs = def.verbs !== undefined || def.hotspots.some(({ verbs }) => verbs !== undefined);
     this.shelf = new Shelf(def, store, show.saves?.slots ?? 0);
     if (show.record) this.record = new Recorder(def, store);
     this.tongue = new Tongue(show.words, show.languages);
@@ -560,6 +563,7 @@ class Player<F extends Flags> implements Running<F> {
         other: (id, at) => this.handle(id, at),
         fits: (item, on) => canCombine(def, this.state, item, on),
         combine: (item, on) => this.act({ type: 'combine', item, on }),
+        answers: def.joinAnything !== undefined,
         letGo: (on) => {
           const id = on?.closest('.hotspot')?.getAttribute('data-id');
           const { held } = this.inventory;
@@ -611,7 +615,10 @@ class Player<F extends Flags> implements Running<F> {
           arrange: (at) => this.act({ type: 'arrange', at }),
           ready: (at) => this.act({ type: 'try', at }),
           pass: () => this.act({ type: 'pass' }),
-          leave: () => this.act({ type: 'leave' }),
+          // A click that was meant for the last line does not put away the board that has come after it.
+          leave: () => {
+            if (performance.now() > this.ended + SAME_CLICK) this.act({ type: 'leave' });
+          },
           sound: (name) => name !== undefined && this.sound.play(name),
           icon: (name) => this.iconOf(name) ?? '',
           hold: (icon) => this.cursor.hold(icon),
@@ -1037,8 +1044,12 @@ class Player<F extends Flags> implements Running<F> {
         this.skipButton.hidden = this.skipsAll || last || long < SCENE;
         try {
           if (effect.type === 'show') await this.showState(effect.state);
-          else if (effect.type === 'say') await this.sayLine(effect.line, last && !state.talk && !ends);
-          else if (effect.type === 'read') await this.readPaper(effect.paper);
+          else if (effect.type === 'say') {
+            const stays = last && !state.talk && !ends;
+            const goes = stays && this.changesWith(effect.line, state);
+            await this.sayLine(effect.line, stays && !goes);
+            if (goes) this.captions.clear();
+          } else if (effect.type === 'read') await this.readPaper(effect.paper);
           else await this.playCue(effect.name);
         } catch (error) {
           // The rest of the story is worth more than this part of it.
@@ -1062,6 +1073,18 @@ class Player<F extends Flags> implements Running<F> {
       this.reward(state);
     }
     if (ends) this.tellEnd(state);
+  }
+
+  /**
+   * After the last line of a scene somebody leaves, or a board comes down where it stands. It waits for a click then, like
+   * all the others, because it would be heard from somebody who is gone, or lie over what one wants to read.
+   */
+  private changesWith(line: Line, state: GameState<F>): boolean {
+    const { shown, show } = this;
+    if (line.apart && (state.puzzle !== shown.puzzle || state.box !== shown.box)) return true;
+    if (!show.cast || state.view !== shown.view) return false;
+    const stay = new Set(show.cast(state).map(({ id }) => id));
+    return show.cast(shown).some(({ id }) => !stay.has(id));
   }
 
   /** The story is over, and the game has a last page for it. */
@@ -1659,6 +1682,10 @@ class Player<F extends Flags> implements Running<F> {
     this.rightTold = RIGHT;
     const hotspot = this.hotspot(id);
     if (this.inventory.held || this.verbBar?.taken) this.emptyHand();
+    // A player who has learned to look with this button gets an answer everywhere: where there is nothing else to do, it
+    // does what the other one does (I8). In a game without verbs it is no button at all.
+    else if (hotspot && this.hasVerbs && verbsFor(this.def, this.state, hotspot).length === 0)
+      this.approach(id);
     else if (hotspot) this.ask(hotspot, at, false);
   }
 

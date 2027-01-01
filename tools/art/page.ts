@@ -33,9 +33,11 @@ import {
   underPlace,
   W,
 } from './drawn';
+import { isWritten, wordless } from './letters';
 import { contact } from './looks';
 import { merged, mergedJobs, namesIn } from './merged';
 import { type Box, canvasOf, onLargerSheet } from './paint-over';
+import { pairsOf } from './pairs';
 import { drawnInto, together } from './ready';
 import { type Tries, triedFaces } from './tries';
 
@@ -118,7 +120,8 @@ function seeTogether(names: string[], wanted: string[]): Record<string, string> 
   return { 'look/see.png': png(picture), notes: '[]' };
 }
 
-async function see(name: string, wanted: string[]): Promise<Record<string, string>> {
+async function see(name: string, wanted: string[], before?: Cut): Promise<Record<string, string>> {
+  if (name === 'pairs') return { 'look/see.png': png(await pairsOf(wanted, before)), notes: '[]' };
   if (name.includes(',')) return seeTogether(name.split(','), wanted);
   const puppet = plan.figures?.[name];
   if (!puppet && plan.places?.[name]) return seePlace(name, wanted);
@@ -154,11 +157,13 @@ async function sources(asked: string[] = [], before?: Job[]): Promise<Record<str
       names[name].push(one);
     }
   }
+  const blank: string[] = [];
   const places: string[] = [];
   for (const name of Object.keys(plan.places ?? {}).filter(wanted)) {
     const under = await underPlace(name);
     if (under) {
       places.push(name);
+      if (isWritten(() => placeOf(name).whole([W, H]))) blank.push(`place-${name}`);
       made[`sources/place-${name}.png`] = png(onLargerSheet(under, bleed));
     } else
       notes.push(
@@ -187,11 +192,13 @@ async function sources(asked: string[] = [], before?: Job[]): Promise<Record<str
         draw(ctx);
       });
       made[`sources/things-${name}-${i + 1}.png`] = png(drawnInto);
+      if (isWritten(() => canvasOf(W, H, draw))) blank.push(`things-${name}-${i + 1}`);
     });
     things[name] = rounds.map(({ ids }) => ids);
   }
   const items = (wanted('items') ? itemsOf() : []).map(({ ids, boxes, picture, mask }, i) => {
     made[`sources/items-${i + 1}.png`] = png(picture);
+    if (isWritten(() => itemsOf()[i]?.mask as HTMLCanvasElement)) blank.push(`items-${i + 1}`);
     ids.forEach((id, n) => {
       const { x, y, w, h } = boxes[n] as Box;
       const alone = canvasOf(w, h, (ctx) => ctx.drawImage(mask, -x, -y));
@@ -199,9 +206,11 @@ async function sources(asked: string[] = [], before?: Job[]): Promise<Record<str
     });
     return ids;
   });
-  // Whoever has sheets of their own is seen on those, and a doll takes a second to be looked at in each position.
+  // Whoever has sheets of their own is seen on those, and a doll takes a second to be looked at in each position. Whoever goes
+  // into the game as drawn is seen there.
   for (const [name, puppet] of Object.entries(plan.figures ?? {}))
-    if (wanted(name) && !plan.films?.[name]) made[`sources/figure-${name}.png`] = png(contact(puppet));
+    if (wanted(name) && !plan.films?.[name] && !plan.drawn?.[name])
+      made[`sources/figure-${name}.png`] = png(contact(puppet));
   const films: Record<string, string[]> = {};
   const others: Record<string, string[]> = {};
   const heads: NonNullable<Drawn['heads']> = {};
@@ -243,7 +252,19 @@ async function sources(asked: string[] = [], before?: Job[]): Promise<Record<str
     Object.fromEntries(Object.entries(all).filter(([name]) => wanted(name)));
   const ready = Object.fromEntries(places.map((name) => [name, plan.places?.[name] as PlacePlan]));
   const some = { ...plan, places: ready, sheets: only(plan.sheets), films: only(plan.films) };
-  const now = jobsOf(some, { sheets: names, looks, films, others, seen, sizes, worn, heads, things, items });
+  const now = jobsOf(some, {
+    sheets: names,
+    looks,
+    films,
+    others,
+    seen,
+    sizes,
+    worn,
+    heads,
+    things,
+    items,
+    blank,
+  });
   const jobs = before && asked.length > 0 ? mergedJobs(plan, before, now, asked) : now;
   notes.push(...wordsTooLong(jobs));
   if (notes.length > 0) made.notes = JSON.stringify(notes);
@@ -349,8 +370,10 @@ Object.assign(window, {
   pointsOn,
   see,
   tried,
-  sources,
-  cut,
+  // What is written in a drawing is not for the painter.
+  sources: (...asked: Parameters<typeof sources>) =>
+    wordless(plan.letters === 'drawn', () => sources(...asked)),
+  cut: (...asked: Parameters<typeof cut>) => wordless(plan.letters === 'drawn', () => cut(...asked)),
   made: {},
   out: { cut: plan.cut, out: plan.out, folder: plan.folder },
 });

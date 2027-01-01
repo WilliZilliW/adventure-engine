@@ -1,10 +1,18 @@
 import { type Chart, chartOf } from './chart';
-import { type Exploration, type ExploreOptions, explore, keyOf } from './explore';
+import {
+  chaptersOf,
+  type Exploration,
+  type ExploreOptions,
+  explore,
+  exploreChapter,
+  keyOf,
+  seamsOf,
+} from './explore';
 import { hintEntries } from './hints';
 import { type Heard, type Length, lengthOf } from './length';
 import { conclusionOf, inNotebook, topicOf } from './notes';
 import { wordsOf } from './phrase';
-import { clocksFor, hotspotsFor, newGame, regionsFor } from './rules';
+import { canCombine, clocksFor, hotspotsFor, newGame, perform, regionsFor } from './rules';
 import type { Action, Conclusion, Flags, GameDef, GameState } from './types';
 
 /**
@@ -20,6 +28,8 @@ export interface Review {
   faults: string[];
   /** What was tried, by kinds, and how much of it ended in a reply that many other things get as well. */
   tries: Record<string, { all: number; shared: number }>;
+  /** Everything that was tried: `use: key on door`. A reply that is written for anything else is never heard. */
+  tried: ReadonlySet<string>;
   /**
    * The places and things where most tries end in a shared reply, and how many of all of them. That is lazy in one place
    * and meant in another, such as the many parts of one beast, so only a person can tell.
@@ -167,6 +177,29 @@ export function review<F extends Flags>(
     }
   };
 
+  /** Pairs of carried things that `joinAnything` has answered. */
+  const joined = new Set<string>();
+  /**
+   * Two things that have nothing to do with each other. What is said about them leads nowhere, so the ways through the
+   * game leave it out, and every pair is tried once, where it is first carried.
+   */
+  const joins = (state: GameState<F>): void => {
+    if (!def.joinAnything || state.talk || state.puzzle !== null || state.box !== null) return;
+    for (const [n, item] of state.items.entries())
+      for (const on of state.items.slice(n + 1)) {
+        const action: Action = { type: 'combine', item, on };
+        const what = [item, on].sort().join(' with ');
+        if (joined.has(what) || canCombine(def, state, item, on)) continue;
+        joined.add(what);
+        const { effects, state: after, others } = perform(def, state, action);
+        each(state, action, effects, after, others ?? []);
+        const lines = effects.flatMap((e) => (e.type === 'say' ? [e.line] : []));
+        for (const { text } of lines) all.spoken.add(wordsOf(text));
+        if (lines.length === 0) faults.add(`no answer at all: ${JSON.stringify(action)}`);
+        if (keyOf(state) !== keyOf(after)) faults.add(`\`joinAnything\` changes something: ${what}`);
+      }
+  };
+
   const levels = from ? [''] : Object.keys(def.levels ?? { '': 0 });
   const faults = new Set<string>();
   const charts: Record<string, Chart> = {};
@@ -200,10 +233,6 @@ export function review<F extends Flags>(
     })),
   };
   for (const level of levels) {
-    const begin = from ?? newGame(def, level || undefined).state;
-    for (const item of begin.items) carried.add(item);
-    const found: Exploration<F> = explore(heeded, goal, { ...options, from: [begin], each });
-    const where = level && `${level}: `;
     // What the opening says is heard only when a game begins, and not by a machine that begins after it.
     if (!from)
       for (const e of newGame(heeded, level || undefined).effects) {
@@ -211,45 +240,61 @@ export function review<F extends Flags>(
         if (e.type === 'cue') all.cues.add(e.name);
         if (e.type === 'read') papers.add(e.paper);
       }
-    charts[level] = chartOf(found, goal);
-    states += found.states;
-    if (!found.shortest) faults.add(`${where}nobody can come to the end`);
-    else {
-      if (found.shortest.length < shortest)
-        length = lengthOf(
-          def,
-          found.shortest,
-          from ? { state: from, effects: [] } : newGame(def, level || undefined),
-        );
-      shortest = Math.min(shortest, found.shortest.length);
-      if (found.deadEnds.length > 0)
-        faults.add(
-          `${where}${found.deadEnds.length} dead end${found.deadEnds.length > 1 ? 's' : ''}, the first in ${placeOf(found.deadEnds[0])}`,
-        );
-    }
-    for (const { action } of found.silent) faults.add(`${where}no answer at all: ${JSON.stringify(action)}`);
-    for (const text of found.spoken) all.spoken.add(text);
-    for (const text of found.events) all.events.add(text);
-    for (const cue of found.cues) all.cues.add(cue);
-    for (const paper of found.papers) papers.add(paper);
-    for (const reward of found.rewards) rewards.add(reward);
-    for (const state of found.visited) {
-      met.views.add(state.view);
-      if (state.talk) met.nodes.add(`${state.talk.id}/${state.talk.node}`);
-      if (state.puzzle !== null) puzzles.open.add(state.puzzle);
-      for (const [id, { done }] of Object.entries(state.puzzles)) if (done) puzzles.done.add(id);
-      for (const item of state.had) got.items.add(item);
-      for (const id of state.notes) got.notes.add(id);
-      for (const id of Object.keys(state.signs)) got.signs.add(id);
-      for (const { id } of hotspotsFor(def, state)) met.spots.add(id);
-      for (const { id } of regionsFor(def, state)) happened.regions.add(id);
-      for (const [id] of clocksFor(def, state)) ran.clocks.add(id);
-      for (const [id, { when }] of Object.entries(def.actions ?? {}))
-        if (when === undefined || when(state)) ran.actions.add(id);
-      if (!goal(state) && !hintEntries(def, state).some(({ solved }) => !solved)) {
-        withoutHint++;
-        stuck ??= state;
+    const way: Action[] = [];
+    let isWhole = true;
+    for (const chapter of from
+      ? [{ name: '', from, over: goal }]
+      : chaptersOf(heeded, goal, level || undefined)) {
+      const { chapters: many = [] } = def;
+      const name = [level, many.length > 0 ? chapter.name : ''].filter(Boolean).join(', ');
+      const where = name && `${name}: `;
+      for (const item of chapter.from.items) carried.add(item);
+      const found: Exploration<F> = from
+        ? explore(heeded, goal, { ...options, from: [from], each })
+        : exploreChapter(heeded, chapter, { ...options, each });
+      charts[name] = chartOf(found, chapter.over);
+      states += found.states;
+      for (const fault of from ? [] : seamsOf(def, chapter, found)) faults.add(`${where}${fault}`);
+      if (!found.shortest) {
+        faults.add(`${where}nobody can come to the end`);
+        isWhole = false;
+      } else {
+        way.push(...found.shortest);
+        if (found.deadEnds.length > 0)
+          faults.add(
+            `${where}${found.deadEnds.length} dead end${found.deadEnds.length > 1 ? 's' : ''}, the first in ${placeOf(found.deadEnds[0])}`,
+          );
       }
+      for (const { action } of found.silent)
+        faults.add(`${where}no answer at all: ${JSON.stringify(action)}`);
+      for (const text of found.spoken) all.spoken.add(text);
+      for (const text of found.events) all.events.add(text);
+      for (const cue of found.cues) all.cues.add(cue);
+      for (const paper of found.papers) papers.add(paper);
+      for (const reward of found.rewards) rewards.add(reward);
+      for (const state of found.visited) {
+        joins(state);
+        met.views.add(state.view);
+        if (state.talk) met.nodes.add(`${state.talk.id}/${state.talk.node}`);
+        if (state.puzzle !== null) puzzles.open.add(state.puzzle);
+        for (const [id, { done }] of Object.entries(state.puzzles)) if (done) puzzles.done.add(id);
+        for (const item of state.had) got.items.add(item);
+        for (const id of state.notes) got.notes.add(id);
+        for (const id of Object.keys(state.signs)) got.signs.add(id);
+        for (const { id } of hotspotsFor(def, state)) met.spots.add(id);
+        for (const { id } of regionsFor(def, state)) happened.regions.add(id);
+        for (const [id] of clocksFor(def, state)) ran.clocks.add(id);
+        for (const [id, { when }] of Object.entries(def.actions ?? {}))
+          if (when === undefined || when(state)) ran.actions.add(id);
+        if (!chapter.over(state) && !hintEntries(def, state).some(({ solved }) => !solved)) {
+          withoutHint++;
+          stuck ??= state;
+        }
+      }
+    }
+    if (isWhole && way.length < shortest) {
+      length = lengthOf(def, way, from ? { state: from, effects: [] } : newGame(def, level || undefined));
+      shortest = way.length;
     }
   }
 
@@ -321,6 +366,7 @@ export function review<F extends Flags>(
     shortest: Number.isFinite(shortest) ? shortest : 0,
     faults: [...faults],
     tries,
+    tried: new Set(replies.keys()),
     sharedAt: [...places]
       .map(([where, { shared, all }]): [string, number, number] => [where, shared, all])
       .filter(([, count]) => count > 0)

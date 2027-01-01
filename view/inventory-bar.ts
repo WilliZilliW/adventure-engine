@@ -45,6 +45,8 @@ export interface InventoryEvents {
   /** Whether two things are meant to be used on each other. */
   fits: (item: string, on: string) => boolean;
   combine: (item: string, on: string) => void;
+  /** Whether there is a reply when one thing is drawn on to another that it has nothing to do with. */
+  answers: boolean;
   /** The thing in the hand has been let go over this. */
   letGo: (on: Element | null) => void;
   /** What stands beside the cursor. With a name alone, that of the thing comes with it. */
@@ -270,7 +272,7 @@ export class InventoryBar {
     if (!held) return;
     const id = on?.closest('.item')?.getAttribute('data-id');
     if (id === undefined || id === null) this.events.letGo(on);
-    else if (this.events.fits(held.id, id)) {
+    else if (held.id !== id && (this.events.answers || this.events.fits(held.id, id))) {
       this.hold(undefined);
       this.events.combine(held.id, id);
       return;

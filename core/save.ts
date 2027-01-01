@@ -103,6 +103,7 @@ function mended<F extends Flags>(def: GameDef<F>, state: unknown): unknown {
     ...state,
     ...mendedPlace(def, state, start),
     level,
+    chapter: def.chapters?.includes(state.chapter as string) ? state.chapter : null,
     // Where the story can go back to is as old as the rest of the save.
     mark:
       isRecord(state.mark) && isRecord(state.mark.flags)

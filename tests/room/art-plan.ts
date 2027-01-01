@@ -26,7 +26,10 @@ export const plan: ArtPlan = {
   items: {
     key: { words: 'a key', paint: [rect('#b08d3c', 80, 20, 30, 160), rect('#b08d3c', 110, 150, 40, 30)] },
     bag: { words: 'a bag', paint: [rect('#5c4a2f', 20, 60, 160, 120)] },
+    lamp: { words: 'a lamp', paint: [rect('#e8d9a0', 32, 10, 136, 180)] },
   },
+  // The lamp on the wall is the one that one can carry.
+  pairs: { lamp: [{ place: 'hall', box: [1400, 150, 290, 220], things: ['lamp'] }, 'lamp'] },
   places: {
     hall: {
       words: 'A hall.',

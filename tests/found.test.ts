@@ -5,7 +5,7 @@ import { explore } from '../core/explore';
 import { shotNamed, shotsOf } from '../core/film';
 import { noteFaults } from '../core/notes';
 import { person } from '../core/person';
-import { layPiece, puzzleFaults, rightGaps } from '../core/puzzle';
+import { isRight, layPiece, puzzleFaults, rightGaps } from '../core/puzzle';
 import { type Entry, Recorder, readRecords } from '../core/record';
 import { fileOf, momentsIn } from '../core/recordings';
 import { review } from '../core/review';
@@ -87,6 +87,25 @@ describe('a table with pieces', () => {
     const at = { valve: { in: 'x', turn: 1 }, pipe: { turn: 0 } };
     expect(layPiece(at, 'pipe', 'x', [], ['valve'])).toBe(at);
     expect(layPiece(at, 'pipe', 'x', ['x'], ['valve'])).toEqual({ ...at, pipe: { in: 'x', turn: 0 } });
+  });
+
+  it('may have a place where nothing else lies when it is right', () => {
+    const piece = { label: 'a', picture: 'a', w: 1, h: 1 };
+    const pane = { x: 1, y: 1, many: true };
+    const right = (only: boolean, stone: { in: string } | { x: number; y: number }) => {
+      const table = {
+        title: 'Plates',
+        size: { w: 9, h: 9 },
+        places: { pane: { ...pane, only }, sill: pane },
+        pieces: { a: piece, b: piece, stone: piece },
+        answer: { a: 'pane', b: 'pane' },
+        solved: say('Yes.'),
+      } as unknown as PuzzleDef<Small>;
+      const state = {} as Parameters<typeof isRight<Small>>[2];
+      return isRight(table, { a: { in: 'pane' }, b: { in: 'pane' }, stone }, state);
+    };
+    expect([right(false, { in: 'pane' }), right(true, { in: 'pane' })]).toEqual([true, false]);
+    expect([right(true, { in: 'sill' }), right(true, { x: 3, y: 3 })]).toEqual([true, true]);
   });
 
   it('of words takes the same list in another order for the same list', () => {

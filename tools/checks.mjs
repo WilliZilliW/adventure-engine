@@ -148,8 +148,20 @@ const checks = {
     await game.tap('[data-id="door"]');
     await game.until(`${text}.startsWith("${OUTSIDE[0]}")`);
     const event = await look();
+    // What is new stands below it, and does not jump when it has been read.
+    await game.run(
+      `document.querySelector('.notices').append(Object.assign(document.createElement('button'), { className: 'notice', textContent: 'You know now: a name' }))`,
+    );
+    const top = () => game.run('document.querySelector(".notice").getBoundingClientRect().top');
+    const noticed = await top();
+    assert.ok(
+      noticed >= (await game.run(`document.querySelector('${line}').getBoundingClientRect().bottom`)),
+      `${noticed}`,
+    );
     await game.settle();
     const reply = await look();
+    assert.equal(await top(), noticed);
+    await game.run('document.querySelector(".notice").remove()');
     assert.deepEqual([event.apart, reply.apart], [true, false]);
     assert.notEqual(event.box, reply.box);
     assert.ok(event.bottom < 0.17 && reply.bottom > 0.8, JSON.stringify({ event, reply }));
@@ -475,6 +487,23 @@ const yardChecks = {
     assert.ok((await order()) > 0);
     assert.ok((await placeOf(game, 'walker')).scale > scale);
   },
+  async 'a click that puts the settings away stays with them'(game) {
+    const { x, y } = await placeOf(game, 'walker');
+    // A click right after the first scene would still belong to the text.
+    await game.until('performance.now() > running.ended + 400');
+    await game.press('Escape');
+    await game.until('!!document.querySelector(".settings-panel")');
+    await new Promise((later) => setTimeout(later, 500));
+    // Beside the sheet, where there is ground below it.
+    await game.click(60, 1000);
+    await game.until('!document.querySelector(".settings-panel")');
+    assert.equal(await game.run('running.walking'), false);
+    const after = await placeOf(game, 'walker');
+    assert.deepEqual([after.x, after.y], [x, y]);
+    // The next one is for the picture again.
+    await game.click(700, 980);
+    assert.equal(await game.run('running.walking'), true);
+  },
   async 'a click where no feet can be leads as near to it as they can'(game) {
     await watchWalk(game);
     // A click right after the first scene would still belong to the text.
@@ -515,6 +544,25 @@ const yardChecks = {
     await game.sleep(500);
     await game.click(1300, 60);
     assert.equal(await game.run('running.walking'), true);
+  },
+  async 'whoever leaves after their last word is there until it has been read'(game) {
+    await game.run(`(() => {
+      const { cast } = running.show;
+      running.show.cast = (state, from) => cast(state, from).filter(({ id }) => id !== 'keeper' || state.talk?.id === 'bye');
+      const { state } = running;
+      const talk = { id: 'bye', node: 'bye' };
+      running.picture.figures.place('keeper', { x: 700, y: 900 });
+      running.shown = { ...state, talk };
+      running.perform(state, [{ type: 'say', line: { text: 'I have to go.' } }, { type: 'show', state }]);
+    })()`);
+    const there = 'running.picture.figures.heads.some(({ id }) => id === "keeper")';
+    await game.until(`${text} === "I have to go."`);
+    await game.sleep(600);
+    assert.deepEqual(await game.run(`[running.busy, ${there}]`), [true, true]);
+    await game.click(640, 8);
+    await game.until(`!running.busy && !${there}`);
+    // Nobody is heard who is not there.
+    assert.equal(await game.run(`document.querySelector('${line}').hidden`), true);
   },
   async 'things are used on each other, and the yard is left'(game) {
     await game.tap('.item[data-id="string"]');
@@ -1165,7 +1213,7 @@ const artChecks = {
     });
     // What waits is on no sheet and is not cut out. The game knows that it has to draw it.
     assert.ok(cut.open.includes('thing-hall-cat'), `the cat does not wait: ${cut.open}`);
-    assert.deepEqual(cut.items, ['key', 'bag']);
+    assert.deepEqual(cut.items, ['key', 'bag', 'lamp']);
     const shots = cut.films.ann.flatMap(({ film }) => film.shots.map(({ shot }) => shot.name));
     assert.deepEqual(shots, [
       'rest',
@@ -2430,6 +2478,24 @@ const artChecks = {
     })()`);
     assert.deepEqual(colours, ['255 47 109', '255 255 255', '201 180 140', '232 217 160', '201 180 140']);
   },
+  async 'what is seen from afar and from near by is laid side by side'(game) {
+    const seen = await game.run(`(async () => {
+      const made = await see('pairs', ['lamp']);
+      const image = new Image();
+      image.src = made['look/see.png'];
+      await image.decode();
+      const canvas = document.createElement('canvas');
+      [canvas.width, canvas.height] = [image.width, image.height];
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(image, 0, 0);
+      const at = (x, y) => [...ctx.getImageData(x, y, 1, 1).data.slice(0, 3)].join(' ');
+      // The middle of both, and the wall round the one that hangs in its place.
+      const wrong = await see('pairs', ['stool']).then(() => 'nothing', (error) => error.message);
+      return [at(296, 270), at(872, 270), at(130, 270), wrong];
+    })()`);
+    assert.deepEqual(seen.slice(0, 3), ['232 217 160', '232 217 160', '201 180 140']);
+    assert.match(seen[3], /No stool\. There are lamp/);
+  },
   async 'what is put on is drawn over the finished figure, a long one gets a wide sheet and a low one a low sheet, and whoever only stands comes out of the first painting'(
     game,
   ) {
@@ -2510,7 +2576,7 @@ const artChecks = {
     assert.equal(goes.images, 1);
     assert.match(
       goes.prompt,
-      /^The figure on the left is a finished painting .*a blue blanket under a brown saddle/,
+      /^The same figure stands in a row .* The one on the left is painted already .*a blue blanket under a brown saddle/,
     );
     assert.ok(goes.w > 1344 && goes.w <= 1344 * 1.4 && goes.w % 16 === 0, `the sheet is ${goes.w} wide`);
     // Whoever painted the saddle has changed the colours of the horse as well. It stands beside the next one as it was before.

@@ -15,6 +15,7 @@
 
 html:not(.system-cursor),
 html:not(.system-cursor) * {
+  /* biome-ignore lint/complexity/noImportantStyles: Whatever a game or the browser says about the cursor of a button. */
   cursor: none !important;
 }
 
@@ -55,6 +56,7 @@ html.system-cursor .cursor .shape {
 }
 
 [hidden] {
+  /* biome-ignore lint/complexity/noImportantStyles: Whatever a game says about `display`. */
   display: none !important;
 }
 
@@ -1653,6 +1655,14 @@ html:not(.still) .captions .more {
   align-items: flex-end;
   gap: calc(10 * var(--u));
   pointer-events: none;
+  /* It comes back up only when whatever was told beside the story has gone, so that nothing jumps while it is read. */
+  transition: top 0s 8s;
+}
+
+/* What happens is told in the middle of the top, in up to three lines. Nothing lies over it. */
+.stage:has(.captions .line.apart:not([hidden])) .notices {
+  top: calc(90 * var(--u) + 5em);
+  transition: none;
 }
 
 .notice {

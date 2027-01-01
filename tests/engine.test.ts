@@ -193,6 +193,22 @@ describe('two carried items', () => {
     expect(() => perform(def, both, { type: 'combine', item: 'hat', on: 'glue' })).toThrow('combined');
     expect(() => perform(def, both, { type: 'combine', item: 'glue', on: 'glue' })).toThrow('combined');
   });
+
+  it('get a reply of the game when they are not, if it has one', () => {
+    const answers = {
+      ...def,
+      joinAnything: (turn: Turn<RoomFlags>, item: string, on: string) =>
+        turn.say(`Not the ${item} with the ${on}.`),
+    };
+    const reply = (item: string, on: string) =>
+      perform(answers, both, { type: 'combine', item, on }).effects.flatMap((e) =>
+        e.type === 'say' ? [e.line.text] : [],
+      );
+    expect(reply('hat', 'glue')).toEqual(['Not the hat with the glue.']);
+    expect(reply('coin', 'glue')).toEqual(['It sticks.']);
+    expect(canCombine(answers, both, 'hat', 'glue')).toBe(false);
+    expect(() => perform(answers, both, { type: 'combine', item: 'glue', on: 'glue' })).toThrow('combined');
+  });
 });
 
 describe('explore', () => {

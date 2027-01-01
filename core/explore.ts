@@ -1,5 +1,5 @@
 import { wordsOf } from './phrase';
-import { newGame, perform, possibleActions, rewardsIn, wrongFillings } from './rules';
+import { newGame, perform, possibleActions, rewardsIn, situation, wrongFillings } from './rules';
 import type { Action, Effect, Flags, GameDef, GameState, Line } from './types';
 
 /** One thing that can be done in a state, and where it leads: a place in the list of visited states. */
@@ -215,6 +215,72 @@ export function explore<F extends Flags>(
   };
 }
 
+/** A part of the story that is tried by itself. */
+export interface Chapter<F extends Flags> {
+  /** As in the `chapters` of the game. The first one has no name there, and is called `beginning`. */
+  name: string;
+  from: GameState<F>;
+  over: (state: Readonly<GameState<F>>) => boolean;
+}
+
+/** The chapters of a game, in their order. One that has none is a single one. */
+export function chaptersOf<F extends Flags>(
+  def: GameDef<F>,
+  goal: (state: Readonly<GameState<F>>) => boolean = def.over ?? noEnd,
+  level?: string,
+): Chapter<F>[] {
+  const first = { name: 'beginning', from: newGame(def, level).state };
+  const others = (def.chapters ?? []).map((name) => ({
+    name,
+    from: level === undefined ? situation(def, name) : { ...situation(def, name), level },
+  }));
+  return [first, ...others].map(({ name, from }) => ({
+    name,
+    from,
+    over: (state) => state.chapter !== from.chapter || goal(state),
+  }));
+}
+
+/** The chapter to which a state belongs. */
+export function chapterOf<F extends Flags>(
+  def: GameDef<F>,
+  { chapter }: Readonly<GameState<F>>,
+  goal?: (state: Readonly<GameState<F>>) => boolean,
+): Chapter<F> {
+  const all = chaptersOf(def, goal);
+  return all.find(({ from }) => from.chapter === chapter) ?? (all[0] as Chapter<F>);
+}
+
+/** Tries everything in one chapter, from its beginning to where the next one begins. */
+export const exploreChapter = <F extends Flags>(
+  def: GameDef<F>,
+  { from, over }: Chapter<F>,
+  options: Omit<ExploreOptions<F>, 'from' | 'until'> = {},
+): Exploration<F> => explore(def, over, { ...options, from: [from], ...(def.chapters && { until: over }) });
+
+/**
+ * Whether the next chapter begins for the player as it is tried. What is different in a situation from what the story
+ * brings along is then never tried by anybody. Must be empty.
+ */
+export function seamsOf<F extends Flags>(
+  def: GameDef<F>,
+  { from }: Chapter<F>,
+  { visited }: Pick<Exploration<F>, 'visited'>,
+): string[] {
+  const faults = new Set<string>();
+  for (const state of visited) {
+    const { chapter } = state;
+    if (chapter === null || chapter === from.chapter) continue;
+    const wanted = situation(def, chapter);
+    const unknown = state.notes.filter((id) => !wanted.notes.includes(id));
+    if (unknown.length > 0)
+      faults.add(`${chapter} begins with more notes than its situation: ${unknown.sort().join(', ')}`);
+    else if (keyOf({ ...state, level: wanted.level }) !== keyOf(wanted))
+      faults.add(`something happens after ${chapter} has begun and before the player can do anything`);
+  }
+  return [...faults];
+}
+
 /** How often the same wrong try is made. The way past a puzzle is offered long before. */
 const AGAIN = 6;
 const triesOf = <F extends Flags>({ puzzles }: GameState<F>, id: string): number => puzzles[id]?.tried ?? 0;
@@ -328,6 +394,7 @@ export function keyOf<F extends Flags>(
     if (notes.length > 0) parts.push('notes', ...notes.sort());
   }
   if (state.level !== null) parts.push('level', state.level);
+  if (state.chapter !== null) parts.push('chapter', state.chapter);
   if (state.mark) parts.push('mark', sorted(state.mark));
   const signs = idsOf(state.signs);
   if (signs.length > 0) parts.push('signs', ...signs.map((id) => id + (state.signs[id]?.known ? '!' : '')));

@@ -44,6 +44,8 @@ export interface GameState<F extends Flags = Flags> {
   signs: Record<string, SignState>;
   /** How hard it is, in a game that has `levels`. Chosen when the game begins. */
   level: string | null;
+  /** Which of the `chapters` it is, in a game that has them. Nothing in the first one. */
+  chapter: string | null;
   /** Where `turn.rewind` goes back to. */
   mark: Marked<F> | null;
   /** How often a varied reply has been given. Never used by rules. */
@@ -526,11 +528,22 @@ export type PuzzleDef<F extends Flags = Flags> = PuzzleBase<F> &
         /** Where they can be laid. A place holds one piece, unless it has `many`. */
         places: Record<
           string,
-          { x: number; y: number; w?: number; h?: number; label?: Text<F>; many?: boolean }
+          {
+            x: number;
+            y: number;
+            w?: number;
+            h?: number;
+            label?: Text<F>;
+            many?: boolean;
+            /** How far each of `many` lies beside the one under it. 34 without this, and 0 for exactly on top of it. */
+            aside?: number;
+            /** It is only right when nothing lies here that does not belong here. */
+            only?: boolean;
+          }
         >;
         /**
          * Where every piece belongs: a place, or any of several. All that are named here are needed. A piece that is
-         * not may be anywhere.
+         * not may be anywhere, unless the place has `only`.
          */
         answer: Record<string, string | string[]>;
         /** A piece that lies right stays there and is seen to be right. */
@@ -623,6 +636,13 @@ export interface GameDef<F extends Flags = Flags> {
    * is only what is different from a new game. Used in tests, with `situation`, and in the panel for makers.
    */
   situations?: Record<string, Situation<F>>;
+  /**
+   * For a long game: the names of the `situations` with which a new chapter begins, in their order. The first chapter is a
+   * new game, and has no name here. The story comes to them with `turn.begin`. What was found, carried and solved before
+   * can then make no difference any more, so the tools try one chapter after another instead of everything with
+   * everything.
+   */
+  chapters?: string[];
   hotspots: HotspotDef<F>[];
   items: Record<string, ItemDef<F>>;
   /** What happens on coming and going, by the names of the views. */
@@ -665,6 +685,12 @@ export interface GameDef<F extends Flags = Flags> {
   actions?: Record<string, { when?: (state: Readonly<GameState<F>>) => boolean; run: Handler<F> }>;
   /** The reply when an item has no reply of its own on a hotspot. */
   useAnything: (turn: Turn<F>, item: string, hotspot: HotspotDef<F>) => void;
+  /**
+   * The reply when one carried thing is drawn on to another and they have nothing to do with each other. Without it the
+   * thing only goes back. A click takes the other one in the hand instead, as always: nobody wants a reply for that. It may
+   * only say something: what changes the game is a `use` of the one thing with the other, or a recipe.
+   */
+  joinAnything?: (turn: Turn<F>, item: string, on: string) => void;
   /** Answers that have been given are remembered, so that the screen can show which ones are new. */
   marksTried?: boolean;
   /** What is chosen in a conversation is also said aloud by the hero, unless the answer has `lines`. */
@@ -747,6 +773,12 @@ export interface Turn<F extends Flags = Flags> {
    */
   rewind(...keeps: (keyof F)[]): void;
   unmark(): void;
+  /**
+   * A new chapter: from here on everything is as the situation of that name tells, the place, the facts and the pocket. What
+   * the player has found out stays, and what the situation knows besides is known as well. Nothing happens on the way, as
+   * with `rewind`, and nobody comes back from it.
+   */
+  begin(chapter: string): void;
   /** Shows what is in a container. The player puts things in and takes them out until it is shut. */
   open(container: string): void;
   /** Shuts the container or the puzzle that is open. */

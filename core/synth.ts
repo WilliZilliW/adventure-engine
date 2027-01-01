@@ -243,7 +243,10 @@ export const VOWELS = {
 export const mouthed = (throat: Wave, vowel: keyof typeof VOWELS, size = 1): Wave => {
   const places = VOWELS[vowel].map((hz) => hz / size);
   return weighed(throat, (hz) =>
-    places.reduce((sum, f, n) => sum + [1, 0.6, 0.25][n]! / (1 + ((hz - f) / (60 + f * 0.09)) ** 2), 0.02),
+    places.reduce(
+      (sum, f, n) => sum + ([1, 0.6, 0.25][n] ?? 0) / (1 + ((hz - f) / (60 + f * 0.09)) ** 2),
+      0.02,
+    ),
   );
 };
 

@@ -1,6 +1,14 @@
 import { apartFrom, toLab } from '../../core/colour';
 import { facesOf, headIn, headOf, poseOf, type Shot, shotsOf } from '../../core/film';
-import { type ArtPlan, acrossOf, CLOSE, type FilmPlan, type SheetPlan, type Side } from '../../view/art-plan';
+import {
+  type ArtPlan,
+  acrossOf,
+  CLOSE,
+  type FilmPlan,
+  type ItemPlan,
+  type SheetPlan,
+  type Side,
+} from '../../view/art-plan';
 import type { DrawnPuppet } from '../../view/figures';
 import { type DrawnFilm, drawFilm, keyOf, reachOf, SPARE } from '../../view/films';
 import { loadImage } from '../../view/painted';
@@ -41,15 +49,24 @@ const WIDEST = 1.4;
 const EVEN = 16;
 /** A sheet of which less than this part of the height is used is made lower. */
 const LOW = 0.6;
+/** The same for the first sheet of a figure, where no finished one shows the painter where somebody ends. */
+const LOW_AT_FIRST = 0.9;
 
 /**
  * A long low animal lies in the uppermost part of a sheet. A painter fills the empty paper below: a badger that was drawn
- * on its four feet stood upright on two in all eight paintings. So its sheet is only as high as it takes.
+ * on its four feet stood upright on two in all eight paintings. So its sheet is only as high as it takes. The same with a
+ * stout woman in a long skirt: she got bare legs under it, whatever the words said. What has been painted already on a
+ * sheet of the usual height (`painted`) keeps that one.
  */
-function asLowAs(draw: (high: number) => DrawnFilm): DrawnFilm {
+function asLowAs(
+  draw: (high: number) => DrawnFilm,
+  below = LOW,
+  painted?: { width: number; height: number },
+): DrawnFilm {
   const drawn = draw(H);
+  if (painted && Math.abs(painted.height / painted.width - H / W) < 0.01) return drawn;
   const used = Math.max(...drawn.film.shots.map(({ at, size }) => at[1] + size[1]));
-  if (used > H * LOW) return drawn;
+  if (used > H * below) return drawn;
   for (let high = Math.ceil(used / EVEN) * EVEN; high < H; high += EVEN)
     try {
       const low = draw(high);
@@ -190,6 +207,7 @@ export async function filmsOf(
     ...(other ? [{ ...still, side: 'other' } as const] : []),
     ...(back ? [{ ...still, side: 'back' } as const] : []),
   ];
+  const raw = await painting(`film-${name}-look`);
   const look = {
     name: `${name}-look`,
     drawn: asLowAs(
@@ -200,9 +218,10 @@ export async function filmsOf(
           { w: W, h },
           { paper, most: each ? Math.max(CLEAR, H / puppet.tall) : 2 },
         )[0] as DrawnFilm,
+      LOW_AT_FIRST,
+      raw,
     ),
   };
-  const raw = await painting(`film-${look.name}`);
   if (!raw) return { look, first: [], ways: [], waiting: [] };
   const heads = headsOf(puppet, of);
   const painted = shotsOn(raw, look.drawn, heads, { spare: roomIn(look.drawn), pale: of.pale }).map(
@@ -525,13 +544,21 @@ export const partOf = (
 const MOST = 15;
 
 /** Carried things on sheets, in a grid. */
+export const drawnItem = ({ paint, size: [w, h] = [200, 200] }: ItemPlan): HTMLCanvasElement =>
+  canvasOf(w, h, (ctx) => {
+    for (const one of paint) {
+      ctx.save();
+      one(ctx);
+      ctx.restore();
+    }
+  });
 export function itemsOf(): {
   ids: string[];
   boxes: Box[];
   picture: HTMLCanvasElement;
   mask: HTMLCanvasElement;
 }[] {
-  const all = Object.entries(plan.items ?? {});
+  const all = Object.entries(plan.items ?? {}).filter(([, { stays }]) => !stays);
   return Array.from({ length: Math.ceil(all.length / MOST) }, (_, n) => {
     const some = all.slice(n * MOST, (n + 1) * MOST);
     const across = acrossOf(some.length, [W, H]);

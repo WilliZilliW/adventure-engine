@@ -118,6 +118,7 @@ What the player carries needs only a name, a picture and `look`. The rest is the
 | Things that become something else together | `recipes`: what is needed, what is used up, what comes of it                                           |
 | Several of one kind                        | `many` of the item, and a number for `turn.give` and `turn.drop`                                       |
 | Something is used on a place               | `use` of the hotspot. Then `useAny` of the hotspot, of the item, and last `useAnything`                |
+| Two carried things that don't go together  | `joinAnything` of the game: only a reply. Without it the thing goes back and nothing is said           |
 | Looking and doing apart, and other verbs   | `verbs` of the game, of a hotspot and of an item. `verbs` in `Presentation` tells how they are offered |
 | A chest that things are put into           | `containers`, and `turn.open`                                                                          |
 | A limit to what is carried                 | `carries`, and `turn.hasRoom`                                                                          |
@@ -259,7 +260,7 @@ A game can use these in its own tests:
 - `tools/plan-chart.mjs` reads the steps of a plan, before there is a game, tells whether they hold together and draws them, one picture for each part.
 - `tools/review.mjs` writes the review and the puzzle chart into a file.
 - `tools/playthrough.mjs` plays any game to its end on the screen, compares it with the rules and photographs every place.
-- `tools/try.mjs` does single things in a game with the mouse, from the command line. Its beginning lists the steps.
+- `tools/try.mjs` does single things in a game with the mouse, from the command line. Its beginning lists the steps. With `-` at the end it stays open, so that somebody who does not know the game can play it turn by turn.
 - `tools/art.mjs` draws what is painted over for a game in any style, and cuts the paintings out again. [docs/art.md](docs/art.md) tells how.
 - `tools/sound.mjs` cuts the sounds and the music of a game out of recordings, refuses licences that do not fit, and writes down where everything is from. As long as a recording is missing it calculates a draft. [docs/sound.md](docs/sound.md) tells how.
 - `tools/find-sound.mjs` looks for recordings that a game may use, in Freesound (as FSD50K) and Incompetech. With `--hear` both listen, by `tools/hear.py` and a free model: which recording fits the words best, and which sound of the game does not sound like what it should be.

@@ -44,6 +44,26 @@ export const atticWindows = {
 };
 
 export const atticChecks = (folder) => ({
+  async 'a board comes down when what is told at the top has been read, and a hurried click leaves it there'(
+    game,
+  ) {
+    await game.run(`(() => {
+      const state = { ...running.state, puzzle: 'chest' };
+      running.perform(state, [{ type: 'say', line: { text: 'Somebody sighed.', apart: true } }, { type: 'show', state }]);
+    })()`);
+    await says(game, 'Somebody sighed.');
+    await game.sleep(600);
+    assert.equal(await game.run('!!document.querySelector(".puzzle-board:not([hidden])")'), false);
+    await game.click(640, 8);
+    await game.until('!running.busy');
+    await game.click(640, 4);
+    assert.equal(await game.run('running.state.puzzle'), 'chest');
+    assert.equal(await game.run('document.querySelector(".captions .line").hidden'), true);
+    // And a click beside it that is meant puts it away, as before.
+    await game.sleep(500);
+    await game.click(640, 4);
+    await game.until('running.state.puzzle === null');
+  },
   async 'a lock is turned, tried in vain, passed by the reply, and opened'(game) {
     await opens(game, 'chest');
     const face = '.dial:nth-child(1) .face';

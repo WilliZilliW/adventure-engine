@@ -205,12 +205,14 @@ Build in this order, and run `npm run check` after each:
 1. `src/game/state.ts`: the facts. One fact for each thing that can be different. Names that read like sentences.
 2. The places, one file each: areas, labels, exits, where one stands. Areas do not overlap, and nothing is smaller than 83 units (44 pixels in the smallest window). Leave the lowest 130 units and the top left corner free of what matters: the buttons and the goals are there. In a talk one wants to see the faces, and the text grows upwards from the bottom, in the middle of the picture. In the smallest window, with a line of two rows above the answers, it reaches up to 750 of the 1080 units with two answers, to 660 with three, 570 with four and 480 with five. So whoever has something to say stands with their face above that, or beside the middle. `npm run playtest` names the faces that are under a text.
 3. The way through: only what is on the chart, with short texts.
-4. `over`, so that the tools know the end, and `situations` for the beginning of each chapter.
+4. `over`, so that the tools know the end, `situations` for the beginning of each chapter, and `chapters` with their names.
 5. `src/show/presentation.ts`: who stands where, the floor (all the ground that is seen, and not only the strip on which people talk: players walk about for its own sake), `bodies` for each figure, and their `colours` where a colour matters. `missingOnStage` in the tests tells what the rules ask for and nobody has put on the stage.
 6. `npm run review`. Compare `docs/chart.md` with the chart of the plan. They must say the same.
 7. `npm run playtest`, and look at every picture it takes.
 
 If `review` stops at too many states, it names what makes the most of them. What is still carried or known long after it was needed doubles everything that follows. Take it away at the end of its chapter with `turn.drop` and `turn.forget`.
+
+A game of more than an hour is cut into `chapters`. Each begins with one of the `situations`, and the story comes to it with `turn.begin`, which puts everything in its place and leaves only what the player knows. Cut where a door shuts anyway: a night, a journey, everybody back for tea. About 20 to 50 thousand states in a chapter are tried in some ten seconds. Write one test file for each chapter, and they run side by side.
 
 `playtest` takes minutes. It plays a build, so you can go on working meanwhile. Run it in the smallest window as well, `SIZE=1024x576`, where text comes nearest to the faces. It names the puzzles that it has not solved with the mouse on its way: try those with `npm run try`. It goes to the beginning of a chapter, does one thing after another and writes down everything that is said, which is the fastest way to find words that do not fit what was done before: `npm run try -- begin:cellar click:barrel use:key+door shot:open`.
 
@@ -294,6 +296,8 @@ One place at a time, in the order in which they are seen. `running.drafts`, the 
 
 For each place: a sketch, the picture, its layers, the light, what moves by itself, what changes when the story goes on. Everything that a text says has happened is seen (P6, R3).
 
+For each thing that is seen both in its place and in the pocket, a puzzle or a close-up: one drawing for both, a line in `pairs` of the plan, and a look at `npm run art -- see pairs` ([V2](game-design.md), [art.md](art.md#the-same-from-afar-and-from-near-by)).
+
 For each figure: first its list of marks and a bare drawing, judged by somebody who has not made it ([the drawing of a figure](art.md#the-drawing-of-a-figure)). Then one picture of it from all sides, also as it looks to the left, then its parts or its positions. A person who is painted in every position gets a doll with a body, `dollFigure`, and `each: 2` in the film: then a pocket stays where it is and the legs keep their length. `bothWays` gives a body that side, so that nobody who is painted is turned over and everybody keeps the same hand ([art.md](art.md)). Bodies that can already walk, point, sit and nod are in `core/person.ts` and `core/animals.ts`: a new person needs only drawings, and in a painted style those bodies show the painter the positions. Compare every new picture of somebody with the first one and not with the last, part by part: the face, the hair, the hands, every pocket and button, the shoes, the colours, the proportions. Nothing changes that is not meant to (V1). The art tool compares them too, and what it finds is painted again.
 
 **Done when** `npm run playtest` names nothing that the engine had to draw, and every picture has a line in `CREDITS.md`.
@@ -311,6 +315,8 @@ Three rounds of about five people find more than one round of fifteen ([Nielsen]
 - Write down where they stop, what they try there and what they believe. A try that three people make deserves an answer, or is the better solution (P13)
 - Do not ask whether they liked it. Ask what they were trying to do, and what they thought would happen
 - Between the rounds mend the three worst things, not all of them
+
+Before people play it, and when the maker has no time, let another session of Claude play every part that is new. It gets the game and not the code: a copy in which nothing changes meanwhile, `tools/try.mjs` with `-` at the end, and what has happened so far in a few sentences. Tell it to open no file of the game, to look at a picture of every place, to write down what it believes before it takes a hint, and to be blunt.
 
 Nobody can say how many people a session of Claude replaces, but it is not five. Say in the plan how many have really played.
 

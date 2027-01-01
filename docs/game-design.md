@@ -186,6 +186,8 @@ These were forbidden until the maker changed it on 28 December 2026: some storie
 
 **V1. Somebody stays the same.** Every feature and every detail of a figure is the same in every position, in every mood and in every place: the face, the nose, the hair, the hands, the clothes with each pocket, button and patch, the shoes, the colours and the proportions. A pocket does not come and go, and a nose does not grow, unless the game wants it. What is meant to change, such as a torn sleeve, is then changed everywhere from that moment on. Decided by the maker on 28 December 2026.
 
+**V2. From afar as from near by.** What is seen small in its place and large in the pocket, in a puzzle, in a picture of its own or as a paper that one reads is the same thing each time: the same shape and colours, the same number of everything, in the same order and the same way up. Who counts six plates on the glass from the door finds six on the table, and a pin that is bent in the hand lies bent on the floor. What is written on it may be a few words from afar, but no others than near by. And when it changes, by a print, a stain or something that is taken away, it changes in both. Otherwise the player looks for a second one, or takes the difference for a clue. Decided by the maker on 1 January 2027.
+
 ## Where the sources disagree
 
 | Question                          | Views                                                                                    | Our choice                                                       |

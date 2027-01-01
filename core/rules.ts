@@ -80,6 +80,7 @@ export function newGame<F extends Flags>(def: GameDef<F>, level?: string): Resul
     notes: [],
     signs: {},
     level: hard,
+    chapter: null,
     mark: null,
     ...cast,
     talk: null,
@@ -512,8 +513,10 @@ function act<F extends Flags>(def: GameDef<F>, turn: Turn<F>, action: Action): v
       const { item, on } = action;
       const [held, other] = [findCarried(def, state, item), findCarried(def, state, on)];
       const blocked = held.blocked?.(state) ?? other.blocked?.(state);
-      const reply = pairOf(def, state, item, on);
-      if (!reply) throw new Error(`Cannot be combined: ${item}, ${on}`);
+      const { joinAnything } = def;
+      const reply =
+        pairOf(def, state, item, on) ?? (joinAnything && ((t: Turn<F>) => joinAnything(t, item, on)));
+      if (!reply || item === on) throw new Error(`Cannot be combined: ${item}, ${on}`);
       (blocked ?? reply)(turn);
       return;
     }
@@ -876,6 +879,7 @@ export function situation<F extends Flags>(def: GameDef<F>, name: string): GameS
     // Whoever carries something has had it.
     had: [...new Set([...state.had, ...items])],
     seen: def.places ? [...new Set([...state.seen, view])] : [],
+    chapter: def.chapters?.includes(name) ? name : null,
     ...told,
     hero,
     others,
@@ -971,6 +975,8 @@ class TurnRunner<F extends Flags> implements Turn<F> {
   private readonly others: Line[] = [];
   /** True when the screen does not show the current state yet. */
   private stale = false;
+  /** The talk in which an answer has just been given, and where that was. */
+  private closing?: Pick<GameState<F>, 'view' | 'chapter'> & { talk: OpenTalk };
   /** The place that has been come to in this turn, and where from. What happens there is still to come. */
   private arrived?: { from?: string };
   /** How many answers have given themselves in this turn. */
@@ -1075,6 +1081,25 @@ class TurnRunner<F extends Flags> implements Turn<F> {
     // What followed from two notes is known, but not what else came of it. So it can be found once more.
     for (const key of this.def.conclusions?.map(spentConclusion) ?? [])
       if (lost.includes(key)) this.spend(againConclusion(key));
+    this.arrived = undefined;
+    this.breaks++;
+    this.moves++;
+    this.stale = true;
+  }
+
+  begin(chapter: string): void {
+    if (!this.def.chapters?.includes(chapter)) throw new Error(`Unknown chapter: ${chapter}`);
+    const { notes, signs, counts, hints, level } = this.current;
+    const next = situation(this.def, chapter);
+    this.current = clone({
+      ...next,
+      notes: [...new Set([...notes, ...next.notes])],
+      signs: { ...next.signs, ...signs },
+      counts,
+      hints,
+      level,
+      mark: null,
+    });
     this.arrived = undefined;
     this.breaks++;
     this.moves++;
@@ -1413,9 +1438,11 @@ class TurnRunner<F extends Flags> implements Turn<F> {
     if (!this.current.given.includes(key)) this.current.given.push(key);
   }
 
+  /** An answer has been given. The talk is over for the rules, and is seen to go on until all that belongs to it is said. */
   endTalk(): void {
+    const { talk, view, chapter } = this.current;
+    if (talk) this.closing = { talk, view, chapter };
     this.current.talk = null;
-    this.stale = true;
   }
 
   finish(): Result<F> {
@@ -1423,6 +1450,8 @@ class TurnRunner<F extends Flags> implements Turn<F> {
     if (this.def.signs)
       for (const { text } of talkOptions(this.def, this.current))
         this.sees(...signsIn(this.def, textOf(text, this.current)));
+    if (this.closing) this.stale = true;
+    this.closing = undefined;
     this.show();
     return { state: clone(this.current), effects: this.effects, others: this.others };
   }
@@ -1430,6 +1459,21 @@ class TurnRunner<F extends Flags> implements Turn<F> {
   private show(): void {
     if (!this.stale || this.between === 'before') return;
     this.stale = false;
-    this.effects.push({ type: 'show', state: clone(this.current) });
+    const state = clone(this.current);
+    const { talk, box, puzzle, view, chapter } = state;
+    const { closing } = this;
+    // Another question, or the same one again, has taken its place.
+    if (talk) this.closing = undefined;
+    // Whoever is only there as long as one talks with them does not vanish before they have said the last word.
+    if (
+      closing &&
+      !talk &&
+      box === null &&
+      puzzle === null &&
+      view === closing.view &&
+      chapter === closing.chapter
+    )
+      state.talk = closing.talk;
+    this.effects.push({ type: 'show', state });
   }
 }

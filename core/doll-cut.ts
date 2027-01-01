@@ -429,10 +429,15 @@ export const cutMoustache = (
   );
 };
 
-/** Large hands with three fingers and a thumb, in flat pieces. */
+/** Large hands with three fingers and a thumb, in flat pieces. `points` is the arm whose hand has one finger out and the others shut. */
 export function cutHands(
   { arms }: Bones,
-  { colour, shade = inShade(colour), size = 1.2 }: { colour: string; shade?: string; size?: number },
+  {
+    colour,
+    shade = inShade(colour),
+    size = 1.2,
+    points,
+  }: { colour: string; shade?: string; size?: number; points?: 0 | 1 },
 ): DollPart[] {
   const finger = (across: number, far: number): Solid =>
     joined(
@@ -447,6 +452,19 @@ export function cutHands(
     prism([0.2, 1.4, 2.6], [1, 5.6, 5.6], 1.5, 1.3, 4, [1, 0, 1]),
     prism([1, 5.6, 5.6], [1.6, 8.6, 5.4], 1.3, 0.8, 4, [1, 0, 1]),
   );
+  /** A finger that is shut: its knuckle stands out, and its end lies in the palm. */
+  const shut = (across: number): Solid =>
+    joined(
+      prism([0, 5, across], [-0.6, 8, across], 1.4, 1.35, 4, [1, 0, 1]),
+      prism([-0.6, 8, across], [2.8, 6.4, across], 1.3, 1.1, 4, [1, 0, 1]),
+    );
+  const pointing = joined(
+    gem([0, 3.4, 0], [1.9, 4.6, 3.5]),
+    finger(2.2, 1.6),
+    shut(-0.1),
+    shut(-2.3),
+    prism([0.8, 1.6, 2.4], [3, 5.4, 2.2], 1.5, 1.1, 4, [1, 0, 1]),
+  );
   return pairOf((i, side, name): DollPart => {
     const { bend, end, hand: way, palm } = arms[i];
     const flat = unit(minus(palm, times(way, dot(palm, way))));
@@ -459,7 +477,7 @@ export function cutHands(
       one: `${name}-skin`,
       colour,
       shaded: shade,
-      solid: on(frame, scaled(size, hand)),
+      solid: on(frame, scaled(size, i === points ? pointing : hand)),
       frame,
       folds: 1.1,
     };

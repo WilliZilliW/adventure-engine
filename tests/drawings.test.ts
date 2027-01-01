@@ -100,3 +100,42 @@ it('is told as something without a picture of its own', async () => {
   for (const [id, icon] of Object.entries(show.icons ?? {}))
     expect(typeof icon === 'function' && icon(state)).toBe(`drawn ${id}`);
 });
+
+it('draws the pictures of puzzles and papers that nobody has painted', () => {
+  const solved = () => {};
+  const whole = make({
+    puzzles: {
+      lock: {
+        title: 'A lock',
+        picture: 'door',
+        dials: [{ faces: ['1', { picture: 'moon', shows: 'a moon' }] }],
+        answer: [1],
+        solved,
+      },
+      jar: {
+        title: 'A jar',
+        pieces: { one: { label: 'a shard', picture: 'shard', w: 9, h: 9 } },
+        places: {},
+        answer: {},
+        solved,
+      },
+      who: { title: 'Who', gaps: { thief: { picture: 'shadow' } }, answer: { thief: 'x' }, solved },
+      tune: { title: 'A tune', keys: { low: { label: 'low', picture: 'bell' } }, answer: ['low'], solved },
+    },
+    papers: { map: { pages: ['Nothing.', { picture: 'map', shows: 'a map' }] } },
+  });
+  const { art } = lookOf({ sheets: {}, places: {} }, []);
+  const drafts: Drafts = new Set();
+  const { icons = {} } = filledIn(
+    whole,
+    { title: 'Small', arts: [{ ...art, icon: (id) => `drawn ${id}` }], icons: { bell: 'painted' } },
+    drafts,
+  );
+  const names = ['door', 'moon', 'shard', 'shadow', 'map'];
+  for (const name of names) {
+    const icon = icons[name];
+    expect(typeof icon === 'function' && icon(state), name).toBe(`drawn ${name}`);
+  }
+  expect(icons.bell).toBe('painted');
+  expect([...drafts]).toEqual(names.map((name) => `picture ${name}`));
+});

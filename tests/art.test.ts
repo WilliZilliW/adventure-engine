@@ -479,7 +479,7 @@ describe('what is asked of whoever paints', () => {
       ).at(-1)?.prompt ?? '';
     for (const film of [{}, { bare: true }, { made: 'dented tin plates with rivets' }]) {
       expect(ask(film)).toMatch(
-        /The first one is finished and stays exactly as it is\..*Paint over every drawing.*stays exactly where it is drawn, at the same angle and of the same length\. What is hidden in a drawing stays hidden\./,
+        /The first one is finished and stays exactly as it is\..*Paint each of them, also the last one.*stays exactly where it is drawn, at the same angle and of the same length\. What is hidden in a drawing stays hidden\./,
       );
       // Words for what is free forbid it, and words for the movement bring another one.
       expect(ask(film)).not.toMatch(/\b(plain|smooth|only|walk\w*|step\w*)\b/);
@@ -548,7 +548,7 @@ describe('what is asked of whoever paints', () => {
     expect(back).toMatch(/Each is seen from behind\./);
     expect(back).not.toMatch(/pocket|eyes|freckles|button/);
     for (const one of [side, back, other])
-      expect(one).toMatch(/^The figure on the left is a finished painting/);
+      expect(one).toMatch(/^The same figure stands in a row .* The one on the left is painted already/);
   });
 
   it('halves a drawing that is much larger than it is seen, but never so far that it gets soft', () => {

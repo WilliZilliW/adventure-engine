@@ -110,6 +110,21 @@ describe('the review', () => {
     expect(found.faults).toEqual(['never seen: window', 'never carried: coin']);
   });
 
+  it('tries every two things that are carried together, if the game has a reply for them', () => {
+    expect([...found.tried].filter((what) => what.startsWith('combine'))).toEqual([]);
+    const both = review({ ...game, joinAnything: (t, item, on) => t.say(`The ${item} and the ${on}?`) });
+    expect([...both.tried].filter((what) => what.startsWith('combine'))).toEqual([
+      'combine: feather with key',
+    ]);
+    expect(both.states).toBe(found.states);
+    expect(both.faults).toEqual(found.faults);
+    const silent = review({ ...game, joinAnything: (t) => t.set({ bell: false }) });
+    expect(silent.faults.filter((fault) => !found.faults.includes(fault))).toEqual([
+      expect.stringContaining('no answer at all: {"type":"combine"'),
+      '`joinAnything` changes something: feather with key',
+    ]);
+  });
+
   it('counts the replies that many things share', () => {
     // The key fits only the door and is gone before the way is there. The feather fits nothing.
     expect(found.tries.use).toEqual({ all: 9, shared: 8 });

@@ -12,6 +12,21 @@ type State<F extends Flags> = Readonly<GameState<F>>;
 const now = <F extends Flags>(text: Text<F>, state: State<F>): string =>
   typeof text === 'function' ? text(state) : text;
 
+/** All the pictures that a puzzle shows, and what each of them is. */
+export function picturesOf<F extends Flags>(puzzle: PuzzleDef<F>): [picture: string, is: Text<F>][] {
+  const { title, picture } = puzzle;
+  const all: [string | undefined, Text<F>][] = [[picture, title]];
+  if ('dials' in puzzle)
+    for (const { faces } of puzzle.dials)
+      for (const face of faces) if (typeof face !== 'string') all.push([face.picture, face.shows]);
+  if ('pieces' in puzzle)
+    for (const piece of Object.values(puzzle.pieces)) all.push([piece.picture, piece.label]);
+  if ('gaps' in puzzle)
+    for (const gap of Object.values(puzzle.gaps)) all.push([gap.picture, gap.label ?? title]);
+  if ('keys' in puzzle) for (const key of Object.values(puzzle.keys)) all.push([key.picture, key.label]);
+  return all.flatMap(([one, is]) => (one === undefined ? [] : [[one, is]]));
+}
+
 /** What can be written in more than one way is given with a line between them: `lamp|lantern`. */
 const ways = (words: string): string[] => words.split('|').map((one) => one.trim());
 
@@ -261,7 +276,16 @@ export function isRight<F extends Flags>(puzzle: PuzzleDef<F>, at: Plain, state:
   if ('keys' in puzzle) return tuneOf(puzzle, state)?.join(' ') === (at as string[]).join(' ');
   if ('gaps' in puzzle) return gapsNow(puzzle, at as Filled).wrong === 0;
   const there = piecesOf(puzzle, state);
-  return Object.keys(puzzle.answer).every((id) => there.includes(id) && liesRight(puzzle, at, id));
+  /** Something lies where only what belongs there may lie. */
+  const strays = there.some((id) => {
+    const { in: place } = (at as Lying)[id] ?? {};
+    return (
+      place !== undefined &&
+      puzzle.places[place]?.only === true &&
+      ![puzzle.answer[id] ?? []].flat().includes(place)
+    );
+  });
+  return !strays && Object.keys(puzzle.answer).every((id) => there.includes(id) && liesRight(puzzle, at, id));
 }
 
 /** How a puzzle stands when it is solved. Undefined if it can not be solved yet, because a piece is missing. */
