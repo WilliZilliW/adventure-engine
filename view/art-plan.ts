@@ -165,6 +165,14 @@ export interface FilmPlan extends FilmOf {
  * Everything that is painted for one look of a game. `tools/art.mjs` draws it, whoever paints paints over it, and the same
  * tool cuts it out for the game.
  */
+/** What of a figure is drawn for the game. Its moods and mouths are heads of their own. */
+export interface DrawnPlan extends FilmOf {
+  /** Pixels of the drawing for a unit of the game. */
+  density?: number;
+  /** Everything is as wide as this. */
+  size?: readonly [w: number, h: number];
+}
+
 export interface ArtPlan {
   /** Where the work is kept, in the game: `art/gouache`. */
   folder: string;
@@ -195,6 +203,12 @@ export interface ArtPlan {
   items?: Record<string, ItemPlan>;
   /** By the name of the figure whose joints show the positions. */
   films?: Record<string, FilmPlan>;
+  /**
+   * Figures that go into the game just as they are drawn, by `tools/art.mjs draw`. It is the way for a game whose style is a
+   * drawing, and for one that is played before anybody paints: a drawn film is loaded in a moment, and a doll takes
+   * seconds for every position.
+   */
+  drawn?: Record<string, DrawnPlan>;
   /**
    * How the moods of the game's own look, for whoever paints the faces: `frosty: 'cold and offended, with half-shut eyes and
    * the corners of the mouth down'`. The moods that every ready body has are told already.

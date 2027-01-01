@@ -48,6 +48,8 @@ export interface Feeling {
   eyes?: string;
   /** How the head is held, in degrees: more looks down, and less than 0 is haughty. */
   head?: number;
+  /** How far whoever it is is turned in the picture, as the maker of the pictures tells it: a cut face looks that way. */
+  turned?: number;
 }
 
 /** What an arm does: how far forward the upper arm goes, how far the elbow and the wrist are bent, in degrees. */

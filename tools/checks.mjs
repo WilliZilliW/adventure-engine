@@ -1423,6 +1423,60 @@ const artChecks = {
     );
     assert.ok(large * 3 < turned, numbers.join());
   },
+  async 'whoever is only drawn is the same in the game as in the drawing, with every face and from every side'(
+    game,
+  ) {
+    // The body and the head go into files apart. Put together again they are what the doll is, also where the head covered it.
+    const { missing, files, heads, apart } = await game.run(`(async () => {
+      const { plan } = await import('/tests/room/art-drawn-plan.ts');
+      const { fromFilm } = await import('/view/films.ts');
+      const { poseOf, shotNamed } = await import('/core/film.ts');
+      const { stamp } = await import('/view/plain.ts');
+      const made = await draw(['broker']);
+      const films = JSON.parse(made.cut).films.broker;
+      const images = await Promise.all(films.map(async ({ name }) => {
+        const image = new Image();
+        image.src = made['out/' + name + '.webp'];
+        await image.decode();
+        return image;
+      }));
+      const doll = plan.figures.broker;
+      const filmed = fromFilm(doll, films.map(({ film }) => film), images);
+      const pixels = (puppet, text) => {
+        const canvas = document.createElement('canvas');
+        [canvas.width, canvas.height] = [260, 320];
+        const ctx = canvas.getContext('2d');
+        const { seen, pose } = poseOf(puppet, shotNamed(puppet, text, { walk: 8 }));
+        stamp(ctx, seen, pose, 130, 290, 1);
+        return ctx.getImageData(0, 0, 260, 320).data;
+      };
+      const apart = {};
+      for (const text of ['rest', 'rest/other', 'rest/front', 'walk-3', 'walk-6/other', 'rest~cross', 'rest~a', 'rest~blink']) {
+        const [one, two] = [pixels(doll, text), pixels(filmed, text)];
+        let [ink, off] = [0, 0];
+        for (let i = 0; i < one.length; i += 4) {
+          if (one[i + 3] > 128) ink++;
+          const by = Math.max(...[0, 1, 2].map((n) => Math.abs(one[i + n] * one[i + 3] - two[i + n] * two[i + 3]) / 255), Math.abs(one[i + 3] - two[i + 3]));
+          if (by > 70) off++;
+        }
+        apart[text] = ink > 4000 ? off / ink : 1;
+      }
+      return {
+        missing: Object.keys(made).filter((name) => name.startsWith('out/')).length - films.length,
+        files: films.map(({ name }) => name),
+        heads: films.filter(({ film }) => film.heads).flatMap(({ film }) => film.shots).length,
+        apart,
+      };
+    })()`);
+    assert.equal(missing, 0);
+    assert.ok(files.includes('film-broker-1') && files.includes('film-broker-heads-1'), files.join());
+    assert.ok(heads >= 12, `only ${heads} heads`);
+    assert.deepEqual(
+      Object.entries(apart).filter(([, off]) => off > 0.035),
+      [],
+      JSON.stringify(apart),
+    );
+  },
   async 'whoever is seen in another way too keeps the painted head of the first one'(game) {
     const round = async () => {
       await game.run(
@@ -2774,6 +2828,36 @@ const dollChecks = (folder) => ({
     assert.equal(Object.keys(found).length, 25);
     await game.shot(`${folder}/dolls-grown.png`);
   },
+  async 'somebody cut out of paper has no line round them, and both eyes also with a bowed head'(game) {
+    const found = await game.run(`(() => {
+      const ctx = document.querySelector('canvas').getContext('2d');
+      return Object.fromEntries(Object.entries(places).map(([text, [x, y]]) => {
+        const { data } = ctx.getImageData(x - WIDE / 2, y - HIGH + 46, WIDE, HIGH - 24);
+        const at = (i, j) => (j * WIDE + i) * 4;
+        let [ink, black, rim, dark] = [0, 0, 0, 0];
+        for (let j = 1; j < HIGH - 25; j++) for (let i = 1; i < WIDE - 1; i++) {
+          const k = at(i, j);
+          if (data[k + 3] < 250) continue;
+          ink++;
+          if ([at(i - 2, j), at(i + 2, j)].some((n) => data[n + 3] < 30)) {
+            rim++;
+            if (Math.max(data[k], data[k + 1], data[k + 2]) < 34) dark++;
+          }
+          // The pupils are the darkest there is in the face.
+          if (data[k] < 62 && data[k + 1] < 50 && data[k + 2] < 42) black++;
+        }
+        return [text, { ink, black, line: dark / rim }];
+      }));
+    })()`);
+    await game.shot(`${folder}/dolls-cut.png`);
+    const still = found.rest;
+    for (const [text, { ink, line }] of Object.entries(found)) {
+      assert.ok(ink > still.ink * 0.55 && ink < still.ink * 1.4, `${text} has ${ink}, and ${still.ink}`);
+      assert.ok(line < 0.2, `${text} has a dark line round ${Math.round(line * 100)} % of it`);
+    }
+    // A small part far from the neck was cut off when the head was turned back: an eye and a brow were gone.
+    assert.ok(found.nods.black > still.black * 0.6, JSON.stringify(found));
+  },
   async 'onlookers and all dolls: nobody is drawn before somebody sees them, and roughly until they are painted'(
     game,
   ) {
@@ -3016,7 +3100,9 @@ const pageOf = (name) => {
           ? 'art-wide-plan'
           : name.startsWith('whoever is seen in another way')
             ? 'art-rider-plan'
-            : 'art-plan';
+            : name.startsWith('whoever is only drawn')
+              ? 'art-drawn-plan'
+              : 'art-plan';
     return new URL(`../../tools/art/index.html?plan=/tests/room/${plan}.ts`, url).href;
   }
   if (name in recordChecks) return new URL('?record', url).href;
@@ -3027,6 +3113,9 @@ const pageOf = (name) => {
       'dolls.html?show=rest,rest/front,rest/other,rest/back,walk-1,walk-4,walk-8/other,sits,sits/other,rest~merry',
       url,
     ).href;
+  if (name.startsWith('somebody cut out of paper'))
+    return new URL('dolls.html?who=broker&show=rest,rest/front,rest/other,walk-3,nods,rest~cross~a', url)
+      .href;
   if (name.startsWith('onlookers ')) return new URL('dolls.html?onlookers&who=hen,cob,porter', url).href;
   if (name.startsWith('grown-ups and animals made of a doll'))
     return new URL(

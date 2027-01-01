@@ -108,6 +108,62 @@ export function egg([cx, cy, cz]: Vec, [rx, ry, rz]: Vec): Solid {
   };
 }
 
+const [EDGE, CORNER] = [Math.SQRT1_2, 1 / Math.sqrt(3)];
+/** An egg that is cut with a knife: flat sides that meet in sharp edges, as in a picture made of paper. */
+export function gem([cx, cy, cz]: Vec, [rx, ry, rz]: Vec): Solid {
+  const [xy, yz, zx] = [Math.hypot(rx, ry) * EDGE, Math.hypot(ry, rz) * EDGE, Math.hypot(rz, rx) * EDGE];
+  const all = Math.hypot(rx, ry, rz) * CORNER;
+  return (x, y, z) => {
+    const [px, py, pz] = [Math.abs(x - cx), Math.abs(y - cy), Math.abs(z - cz)];
+    return Math.max(
+      px - rx,
+      py - ry,
+      pz - rz,
+      (px + py) * EDGE - xy,
+      (py + pz) * EDGE - yz,
+      (pz + px) * EDGE - zx,
+      (px + py + pz) * CORNER - all,
+    );
+  };
+}
+
+/** How far a point is from the middle of something with so many flat sides. The first side looks along the second number. */
+export const sided = (sides: number): ((across: number, ahead: number) => number) => {
+  const ways = Array.from({ length: sides }, (_, i) => {
+    const turn = (i * 2 * Math.PI) / sides;
+    return [Math.sin(turn), Math.cos(turn)] as const;
+  });
+  return (across, ahead) => {
+    let far = 0;
+    for (const [x, z] of ways) far = Math.max(far, across * x + ahead * z);
+    return far;
+  };
+};
+/** What stands upright and is round gets so many flat sides. */
+export const cutRound = (sides: number, solid: Solid): Solid => {
+  const far = sided(sides);
+  return (x, y, z) => {
+    const by = far(x, z) / Math.max(Math.hypot(x, z), 1e-6);
+    return solid(x * by, y, z * by);
+  };
+};
+/** A limb with flat sides. One of them looks to where `ahead` points. */
+export function prism(a: Vec, b: Vec, thick: number, end = thick, sides = 6, ahead: Vec = [0, 0, 1]): Solid {
+  const way = unit(minus(b, a));
+  const most = long(minus(b, a));
+  const front = unit(minus(ahead, times(way, dot(ahead, way))));
+  const side = cross(way, front);
+  const far = sided(sides);
+  return (x, y, z) => {
+    const p: Vec = [x - a[0], y - a[1], z - a[2]];
+    const along = dot(p, way);
+    const t = Math.min(Math.max(along / Math.max(most, 1e-6), 0), 1);
+    const over = along - t * most;
+    const round = far(dot(p, side), dot(p, front));
+    return (over ? Math.hypot(round, over) : round) - (thick + (end - thick) * t);
+  };
+}
+
 /** A box with round edges, told by the half of each side. */
 export function block([hx, hy, hz]: Vec, round = 0.5): Solid {
   return (x, y, z) => {

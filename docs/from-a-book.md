@@ -271,6 +271,10 @@ Without pictures, from beginning to end, and without your help. What they do not
 
 Take the scene with the most in it: people, light, something small that matters. Make it in two or three styles, **finished**, with somebody who moves and changes face. If the maker has already named the style, make two or three ways of that one: more or less detail, stronger or softer lines, darker or lighter. A sketch tells nothing about a style.
 
+**If the maker has named a model, such as a game, a film or a painter, look at it before anything is drawn.** Open real pictures of it and a moving one, in a browser, and as many as there are on its own page. Measure what you see: how many heads high somebody is, how long the legs are, how large the eyes, what part of the picture is dark, where the light comes from, whether anything stands upright. Write it into `docs/style.md` as a table with the model on one side and yours on the other, and end it with five or six questions that every figure and place has to pass. Then lay a drawing of yours beside three pictures of the model, and look again. Learned on 1 January 2027: a whole cast was drawn five heads high and with large eyes, and twelve places flat and bright, from what was *known* about a game. The maker said in one line that it was guessed, and everything was drawn again. The pictures had been one click away.
+
+The manner is taken, and nothing that is in it: no figure, place, sign, joke or composition. No picture of it goes into the repository or to the painter.
+
 How pictures are made and get into the game is in [art.md](art.md).
 
 Look at them as the player does: in the game, in the smallest window, with the text box open. Ask:

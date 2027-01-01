@@ -1,5 +1,5 @@
 import type { Doll, DollPart } from './doll';
-import { dot, plus, type Solid, seenFrom, times, type Vec } from './solid';
+import { dot, plus, type Solid, seenFrom, times, unit, type Vec } from './solid';
 
 /**
  * Looks at a doll: which part is seen at every point of a picture, and where its lines go. A ray goes from each point into
@@ -16,12 +16,43 @@ export interface Looking {
   scale: number;
   /** How far round the point on the ground between its feet the picture reaches, in centimetres. */
   reach: { left: number; right: number; up: number; down: number };
-  /** How far before and behind its middle there is something, in centimetres. 75 is enough for a person, and not for a horse. */
+  /**
+   * How far before and behind its middle there is something, in centimetres. Without it as far as it is large: three quarters
+   * of the longest way in `reach`, and never less than 75.
+   */
   deep?: number;
-  /** The colour of the lines. */
+  /** The colour of the lines. With `own` every part has a line in a dark shade of its own colour. */
   ink?: string;
+  /** With `inside` there is no line round the whole doll, only where two parts meet and where a fold is. */
+  outline?: 'inside';
+  /** How dark a line in its own colour is: 0.34 of it without a word, and nearer to 1 a softer one. */
+  faint?: number;
+  /** Lays a shade on what looks away from the light, with a firm edge, as in a picture that is cut out of paper. */
+  shade?: Shade;
   /** How much of its colour the farther leg keeps, 0 to 1. */
   farther?: number;
+}
+
+/** Light on a doll. Without it every part has one even colour, which is what a painter wants to paint over. */
+export interface Shade {
+  /** To where the light is, as it is seen: to the right, up, and towards us. */
+  from: Vec;
+  /**
+   * The light is always on the side to which somebody looks, and `from` tells it for whoever looks to the right. So the front
+   * of a face is light and its side is dark whichever way it looks, as in any game that turns its figures over.
+   */
+  turns?: true;
+  /**
+   * So many square centimetres a spot of light in the shade has to have, or of shade in the light. A smaller one is left out,
+   * and so is a much smaller one of something that only peeps through something else, such as skin through hair.
+   */
+  spots?: number;
+  /** How much of its colour something keeps in the shade, 0 to 1. */
+  keeps?: number;
+  /** The colour of the shade, which is laid over that. */
+  tint?: string;
+  /** Where the shade begins: 1 is what looks straight at the light, and 0 what is turned away from it by a right angle. */
+  under?: number;
 }
 
 /** A picture in rows, four numbers for a pixel: red, green, blue and how solid it is. */
@@ -60,7 +91,19 @@ const rgbOf = (colour: string): Vec =>
 
 export function lookedAt(
   { bones, parts }: Doll,
-  { turned, above = 4, scale, reach, ink = '#4a3a30', farther = 0.76, deep: front = 75 }: Looking,
+  {
+    turned,
+    above = 4,
+    scale,
+    reach,
+    ink = '#4a3a30',
+    farther = 0.76,
+    // Whoever bends down or lies back reaches as far towards us as to the sides, and a large head further still.
+    deep: front = Math.max(75, 0.75 * Math.max(reach.up, reach.left, reach.right)),
+    shade,
+    outline,
+    faint = 0.34,
+  }: Looking,
 ): Looked {
   const [t, e] = [(turned * Math.PI) / 180, (above * Math.PI) / 180];
   const level: Vec = [-Math.sin(t), 0, Math.cos(t)];
@@ -142,21 +185,41 @@ export function lookedAt(
     }
   healed(part, depth, W, H);
   sewn(parts, part, depth, W, H, 1.9 * fine);
+  if (shade?.spots) closed(part, depth, W, (shade.spots / 3) * fine * fine);
 
   const colours = parts.map(({ colour }) => rgbOf(colour));
-  const inked = rgbOf(ink);
+  const inked = ink === 'own' ? undefined : rgbOf(ink);
+  const ownInk = colours.map((colour) => plus(times(colour, faint), OWN_INK));
+  const shadeAt =
+    shade &&
+    shadesOf(
+      shade.turns && turned < 0 ? { ...shade, from: [-shade.from[0], shade.from[1], shade.from[2]] } : shade,
+      part,
+      depth,
+      W,
+      H,
+      fine,
+    );
+  const inShade = parts.map(({ shaded }) => shaded && rgbOf(shaded));
+  const tint = rgbOf(shade?.tint ?? '#3c4c90');
+  const keeps = shade?.keeps ?? 0.74;
   const known = new Map<string, Vec>();
   const far = turned > 0 && turned < 180 ? 'left' : turned < 0 ? 'right' : undefined;
-  const line = linesOf(parts, part, depth, W, H, far);
+  const line = linesOf(parts, part, depth, W, H, far, outline === 'inside');
   const colourAt = (x: number, y: number): Vec => {
     const i = y * W + x;
-    if (line[i]) return inked;
+    if (line[i]) return inked ?? (ownInk[part[i] as number] as Vec);
     const one = parts[part[i] as number] as DollPart;
     const point = plus(start(x, y), towards, depth[i]);
     const drawn = one.drawn?.(...seenFrom(one.frame ?? bones.body, point));
     if (drawn && !known.has(drawn)) known.set(drawn, rgbOf(drawn));
     const colour = (drawn && known.get(drawn)) || (colours[part[i] as number] as Vec);
-    return one.leg && one.leg === far ? times(colour, farther) : colour;
+    const seen = one.leg && one.leg === far ? times(colour, farther) : colour;
+    const own = inShade[part[i] as number];
+    if (own && shadeAt?.[i]) return drawn ? times(seen, 0.88) : own;
+    return shadeAt?.[i]
+      ? plus(times(seen, keeps), tint, (1 - keeps) * (0.3 + 0.0022 * Math.max(...seen)))
+      : seen;
   };
   // Every pixel out of the few places that were looked at in it, for each part apart.
   const pictures = new Map<string, Picture>();
@@ -188,6 +251,118 @@ export function lookedAt(
     parts: pictures,
     seen: (point) => [(dot(point, right) + reach.left) * scale, (reach.up - dot(point, up)) * scale],
   };
+}
+
+/** What a line in the colour of its part gets besides a third of that: a little of a dark blue. */
+const OWN_INK: Vec = [12, 12, 26];
+
+/** How wide the spot is over which a slope is measured, in centimetres. Less shows every wrinkle of the distances. */
+const SLOPE = 0.9;
+
+/** Which points look away from the light. What is next to another part is measured on its own side only. */
+function shadesOf(
+  { from: light, under = 0.3, spots = 0 }: Shade,
+  part: Int16Array,
+  depth: Float32Array,
+  W: number,
+  H: number,
+  fine: number,
+): Uint8Array {
+  const dark = new Uint8Array(W * H);
+  const [lx, ly, lz] = unit(light);
+  const wide = Math.max(1, Math.round(SLOPE * fine));
+  /** How fast it comes towards us along one direction, in centimetres for a centimetre. */
+  const slope = (i: number, by: number, room: number, back: number): number => {
+    const mine = part[i];
+    let [a, b] = [0, 0];
+    for (let n = 1; n <= wide && n <= room; n++) {
+      if (
+        part[i + n * by] !== mine ||
+        Math.abs((depth[i + n * by] as number) - (depth[i + (n - 1) * by] as number)) > 1.5
+      )
+        break;
+      a = n;
+    }
+    for (let n = 1; n <= wide && n <= back; n++) {
+      if (
+        part[i - n * by] !== mine ||
+        Math.abs((depth[i - n * by] as number) - (depth[i - (n - 1) * by] as number)) > 1.5
+      )
+        break;
+      b = n;
+    }
+    if (a + b === 0) return 0;
+    return (((depth[i + a * by] as number) - (depth[i - b * by] as number)) * fine) / (a + b);
+  };
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      const i = y * W + x;
+      if ((part[i] as number) < 0) continue;
+      const [sx, sy] = [-slope(i, 1, W - 1 - x, x), slope(i, W, H - 1 - y, y)];
+      if ((sx * lx + sy * ly + lz) / Math.hypot(sx, sy, 1) < under) dark[i] = 1;
+    }
+  if (spots > 0) evened(dark, part, W, spots * fine * fine);
+  return dark;
+}
+
+/** Gives a small piece of a part, which has nearly all of itself elsewhere, to what it peeps through. */
+function closed(part: Int16Array, depth: Float32Array, W: number, least: number): void {
+  const known = new Uint8Array(part.length);
+  const pieces: { mine: number; spot: number[]; round: Map<number, number> }[] = [];
+  const largest = new Map<number, number>();
+  for (let first = 0; first < part.length; first++) {
+    const mine = part[first] as number;
+    if (mine < 0 || known[first]) continue;
+    const [spot, round] = [[first], new Map<number, number>()];
+    known[first] = 1;
+    for (let n = 0; n < spot.length; n++) {
+      const i = spot[n] as number;
+      for (const next of [i - 1, i + 1, i - W, i + W]) {
+        const other = part[next] ?? -1;
+        if (other !== mine) round.set(other, (round.get(other) ?? 0) + 1);
+        else if (!known[next]) {
+          known[next] = 1;
+          spot.push(next);
+        }
+      }
+    }
+    largest.set(mine, Math.max(largest.get(mine) ?? 0, spot.length));
+    if (spot.length < least) pieces.push({ mine, spot, round });
+  }
+  for (const { mine, spot, round } of pieces) {
+    if (spot.length > 0.03 * (largest.get(mine) as number)) continue;
+    const [through, edge] = [...round].reduce((a, b) => (b[1] > a[1] ? b : a));
+    if (through < 0 || edge < 0.6 * [...round.values()].reduce((a, b) => a + b, 0)) continue;
+    for (const i of spot.sort((a, b) => a - b)) {
+      // As deep as what it now belongs to, or a fold would be drawn round it.
+      const near = [i - 1, i - W, i + 1, i + W].find((next) => part[next] === through);
+      if (near !== undefined) depth[i] = depth[near] as number;
+      part[i] = through;
+    }
+  }
+}
+
+/** Takes every spot away that is smaller than that, and is not most of its part. */
+function evened(dark: Uint8Array, part: Int16Array, W: number, least: number): void {
+  const sizes = new Map<number, number>();
+  for (const one of part) sizes.set(one, (sizes.get(one) ?? 0) + 1);
+  const done = new Uint8Array(part.length);
+  for (let first = 0; first < part.length; first++) {
+    const mine = part[first] as number;
+    if (mine < 0 || done[first]) continue;
+    const spot = [first];
+    done[first] = 1;
+    for (let n = 0; n < spot.length; n++) {
+      const i = spot[n] as number;
+      for (const next of [i - 1, i + 1, i - W, i + W]) {
+        if (part[next] !== mine || done[next] || dark[next] !== dark[first]) continue;
+        done[next] = 1;
+        spot.push(next);
+      }
+    }
+    if (spot.length < Math.min(least, (sizes.get(mine) ?? 0) * 0.3))
+      for (const i of spot) dark[i] = 1 - (dark[i] as number);
+  }
 }
 
 /** A ray that only grazes a fold can go past. Such a hole of a few points, with the doll on both sides of it, is no gap. */
@@ -240,6 +415,7 @@ function linesOf(
   W: number,
   H: number,
   far: DollPart['leg'],
+  onlyInside: boolean,
 ): Uint8Array {
   const line = new Uint8Array(W * H);
   // Parts of one skin count as one. The farther leg has a colour of its own, and so a line round it.
@@ -259,6 +435,7 @@ function linesOf(
         const [i, n] = [y * W + x, (y + dy) * W + x + dx];
         const [a, b] = [part[i] as number, part[n] as number];
         if (a < 0 && b < 0) continue;
+        if (onlyInside && (a < 0 || b < 0)) continue;
         const inside =
           Math.abs((depth[i] as number) - (depth[n] as number)) > (folds[Math.max(a, 0)] as number);
         if (a !== b && (a < 0 || b < 0 || same[a] !== same[b])) line[i] = line[n] = 1;

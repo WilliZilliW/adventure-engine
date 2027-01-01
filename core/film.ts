@@ -81,7 +81,7 @@ export function headOf<Source>(puppet: Puppet<Source>): Puppet<Source> {
 }
 
 /** The heads of a figure, in the order in which they are painted. The first one is the one at rest. `other` are those that look the other way. */
-export function facesOf(puppet: Puppet, { moods = [], mouths = [] }: FilmOf, side?: 'other'): Shot[] {
+export function facesOf(puppet: Puppet, { moods = [], mouths = [] }: FilmOf, side?: SideName): Shot[] {
   if (moods.length === 0 && mouths.length === 0) return [];
   if (!headParts(puppet).has(HEAD)) throw new Error('Moods and mouths need a part with the name `head`');
   const strange = moods.filter((mood) => !puppet.moods?.[mood]);

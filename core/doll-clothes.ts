@@ -5,6 +5,7 @@ import {
   block,
   cone,
   cross,
+  cutRound,
   egg,
   type Frame,
   from,
@@ -19,6 +20,7 @@ import {
   scaled,
   seenFrom,
   shared,
+  sided,
   times,
   unit,
   type Vec,
@@ -40,9 +42,16 @@ export interface GownLook {
   chest?: number;
   /** How full the bosom is: 1 for a grown-up woman, 0 for a child. */
   bust?: number;
+  /** So many flat sides it has, for a picture that is cut out of paper: shoulders and skirt are straight then. */
+  sides?: number;
   /** Narrow shoulders and a thin neck. */
   childlike?: true;
+  /** The colour of a blouse, if that is not the one of the skirt, and of a belt between them. */
+  bodice?: string;
+  belt?: string;
   collar?: string;
+  /** The collar stands round the neck up to the chin, as about 1910, instead of lying on the shoulders. */
+  stands?: true;
   apron?: {
     colour: string;
     band: string;
@@ -79,7 +88,10 @@ export function gown({ build, body, legs, sits }: Bones, look: GownLook): DollPa
     5 * by,
     4.4 * by,
   );
-  const upper = cone([0, shoulder - 11 * by, 0.6], [0, high, 0], chest, waist);
+  const round = cone([0, shoulder - 11 * by, 0.6], [0, high, 0], chest, waist);
+  const upper = look.sides ? cutRound(look.sides, round) : round;
+  /** A straight line from the neck down to the end of each shoulder. */
+  const sloped = behind([4 * by, neck - 3.4, 0], [neck - shoulder + 0.4, build.shoulders - 2, 0]);
   const nape = cone([0, neck - 3.4 * by, -1.4], [0, neck - 14 * by, -0.4], 4.5 * by, 9.4 * by);
   const bust = mirrored(egg([5.2, shoulder - 14.5, 5], [6.2, 6.4, 5.6]));
   const trunk: Solid = (x, y, z) => {
@@ -88,7 +100,8 @@ export function gown({ build, body, legs, sits }: Bones, look: GownLook): DollPa
       sloping(Math.abs(x), y, z),
       3,
     );
-    return full ? melted(plain, bust(x, y, z), 4) : plain;
+    const whole = full ? melted(plain, bust(x, y, z), 4) : plain;
+    return look.sides ? Math.max(whole, sloped(Math.abs(x), y, z)) : whole;
   };
   // The skirt hangs from the waist to a hem that is level, over the middle of the feet and a little towards the hips.
   const top = from(body, [0, high, 0]);
@@ -96,18 +109,19 @@ export function gown({ build, body, legs, sits }: Bones, look: GownLook): DollPa
   const under = between([body.at[0], 0, body.at[2]], [feet[0], 0, feet[2]], 0.5);
   const long = top[1] - off;
   const deep = 0.86;
+  const far = look.sides ? sided(look.sides) : Math.hypot;
   const skirt: Solid = (x, y, z) => {
     const h = Math.min(Math.max((top[1] - y) / long, -0.1), 1.1);
     const cx = top[0] + (under[0] - top[0]) * h;
     const cz = top[2] + (under[2] - top[2]) * h;
     const h0 = Math.max(h, 0);
     // Round over the hips first, and then straight down.
-    const hips = childlike ? 0.14 : 0.3;
+    const hips = look.sides ? 0 : childlike ? 0.14 : 0.3;
     const wide =
       waist +
       (hem - waist) * (hips * Math.min(h0 / 0.16, 1) * (2 - Math.min(h0 / 0.16, 1)) + (1 - hips) * h0);
     const d = flat + (deep - flat) * Math.min(h0 * 3, 1);
-    return Math.max((Math.hypot(x - cx, (z - cz) / d) - wide) * d * 0.95, y - top[1] - 1, off - 6 - y);
+    return Math.max((far(x - cx, (z - cz) / d) - wide) * d * 0.95, y - top[1] - 1, off - 6 - y);
   };
   const upperPart = on(body, (x, y, z) => Math.max(trunk(x, y, z), high - 1.5 - y));
   // A knee that goes ahead pushes the cloth before it, and the heel behind lifts it: no leg ever comes through a skirt.
@@ -115,7 +129,7 @@ export function gown({ build, body, legs, sits }: Bones, look: GownLook): DollPa
     const { from: hip, bend: knee, end: ankle } = legs[i];
     const shin = between(knee, ankle, Math.min(Math.max((knee[1] - off + 4) / (knee[1] - ankle[1]), 0), 1));
     return joined(
-      cone(hip, knee, 7 * by, 6.6 * by),
+      cone(hip, knee, (look.sides ? 4.4 : 7) * by, 6.6 * by),
       cone(knee, plus(shin, unit(minus(shin, knee)), 5), 6.6 * by, 6.2 * by),
     );
   });
@@ -123,15 +137,44 @@ export function gown({ build, body, legs, sits }: Bones, look: GownLook): DollPa
   const hangs = swings ? melt(3.5, melt(1.6, upperPart, skirt), ...pushed) : melt(1.6, upperPart, skirt);
   const dress: Solid = (x, y, z) => Math.max(hangs(x, y, z), off - y);
   const open = on(body, (x, y, z) => 4.5 * by - Math.hypot(x, y - neck + 0.6, Math.max(2 - z, 0)));
-  const parts: DollPart[] = [
-    {
-      id: 'dress',
-      colour: look.colour,
-      solid: (x, y, z) => Math.max(dress(x, y, z), open(x, y, z) + (look.collar ? 1.3 : 0)),
-      folds: 99,
-    },
-  ];
-  if (look.collar) {
+  const whole: Solid = (x, y, z) => Math.max(dress(x, y, z), open(x, y, z) + (look.collar ? 1.3 : 0));
+  const middle: Solid = on(body, (_x, y) => high - y);
+  const parts: DollPart[] = look.bodice
+    ? [
+        {
+          id: 'dress',
+          colour: look.colour,
+          solid: (x, y, z) => Math.max(whole(x, y, z), -middle(x, y, z)),
+          folds: 99,
+        },
+        {
+          id: 'bodice',
+          colour: look.bodice,
+          solid: (x, y, z) => Math.max(whole(x, y, z), middle(x, y, z)),
+          folds: 99,
+        },
+      ]
+    : [{ id: 'dress', colour: look.colour, solid: whole, folds: 99 }];
+  if (look.belt)
+    parts.push({
+      id: 'belt',
+      colour: look.belt,
+      solid: (x, y, z) => Math.max(dress(x, y, z) - 0.7, Math.abs(middle(x, y, z)) - 1.5),
+    });
+  if (look.collar && look.stands)
+    parts.push({
+      id: 'collar',
+      colour: look.collar,
+      solid: on(
+        body,
+        shared(
+          cone([0, neck - 9, -1], [0, neck + 2, -1.8], 6.4 * by, 5 * by),
+          (_x, y) => neck - 7 - y,
+          (_x, y, z) => y - neck - 0.4 + Math.max(z, 0) * 0.12,
+        ),
+      ),
+    });
+  else if (look.collar) {
     const lies = on(body, (x, y, z) => {
       const [across, up] = [Math.abs(x) / by, (y - neck) / by];
       const front = Math.max(

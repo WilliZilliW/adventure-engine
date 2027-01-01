@@ -34,6 +34,8 @@ import { nearness } from './layers';
 export type DrawnPuppet = Puppet<HTMLCanvasElement | HTMLImageElement> & {
   /** The same with fewer pixels, for one that takes long to draw and is there for a painter. The game shows this one until it is painted. */
   rough?: () => DrawnPuppet;
+  /** The body without its head, and the head without its body, each with nothing left out behind the other. */
+  apart?: { body: () => DrawnPuppet; head: () => DrawnPuppet };
 };
 
 /** Somebody or something in the picture that moves. */

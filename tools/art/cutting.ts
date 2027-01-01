@@ -63,7 +63,7 @@ export interface Out {
 type Wanted = (name: string) => boolean;
 
 export const png = (canvas: HTMLCanvasElement) => canvas.toDataURL('image/png');
-const webp = (canvas: HTMLCanvasElement) => canvas.toDataURL('image/webp', 0.86);
+export const webp = (canvas: HTMLCanvasElement) => canvas.toDataURL('image/webp', 0.86);
 
 /** A figure whose drawings can be exchanged without touching those of the plan. */
 const copyOf = ({ parts, sides, ...rest }: DrawnPuppet): DrawnPuppet => ({

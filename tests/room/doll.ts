@@ -1,8 +1,11 @@
 import { type Build, CHILD, type DollOf } from '../../core/doll';
 import { steelArms, steelLegs, tabard } from '../../core/doll-armour';
 import { beastly, hen, horse, horseWalks, reins } from '../../core/doll-beast';
+import { bowler, combedHair } from '../../core/doll-character';
 import { breeches, gown, rolledSleeves, shirt, shoes } from '../../core/doll-clothes';
+import { cutFace, cutHands, cutMoustache, locks, shapedBuild } from '../../core/doll-cut';
 import { beard, croppedHair, fallingHair, GROWN, grownFace, linenCap, sized } from '../../core/doll-grown';
+import { coatSleeves, lowShoes, suit, trousers } from '../../core/doll-suit';
 import { face, hands, legs, pocket, roundCollar, shortHair, sleeves, smock } from '../../core/doll-wear';
 import { joined } from '../../core/solid';
 
@@ -78,6 +81,31 @@ export const sentry: DollOf = {
     ...steelLegs(bones, STEEL),
     ...steelArms(bones, STEEL),
     ...hands(bones, { colour: SKIN, size: 1.08 }),
+  ],
+};
+
+/** Somebody cut out of paper: three heads tall, with flat sides and without a line round him. */
+const CUT_HEAD = 2.1;
+export const broker: DollOf = {
+  build: shapedBuild({ tall: 170, head: CUT_HEAD, legs: 58, shoulders: 13, throat: 13 }),
+  dressed: (bones, now) => [
+    ...suit(bones, {
+      colour: '#6d8fa6',
+      sides: 8,
+      waistcoat: { colour: '#e2b83c' },
+      shirt: '#f1ede0',
+      collar: '#f1ede0',
+      tie: { colour: '#8a4f5f' },
+    }),
+    ...coatSleeves(bones, { colour: '#6d8fa6', cuff: '#f1ede0', sides: 8 }),
+    ...trousers(bones, { colour: '#4a3428' }),
+    ...lowShoes(bones, { colour: '#2f251d', pointed: 2 }),
+    ...cutHands(bones, { colour: SKIN }),
+    ...cutFace(bones, { ...FACE, shade: '#ab7452', size: CUT_HEAD }, now),
+    cutMoustache(bones, { colour: '#4a3428', size: CUT_HEAD }),
+    combedHair(bones, { colour: '#4a3428', strands: '#33241c', size: CUT_HEAD, cut: true }),
+    locks(bones, { colour: '#4a3428', size: CUT_HEAD, at: [[[3, 17, 7], [7, 14, 9], 2]] }),
+    ...bowler(bones, { colour: '#3f3a4a', band: '#8a4f5f', size: CUT_HEAD, cut: true }),
   ],
 };
 

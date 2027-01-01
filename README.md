@@ -135,6 +135,8 @@ Nobody has to begin with the joints. `person()`, `beast()` and `bird()` in `core
 
 A figure that is painted in every position is drawn from a doll with a body instead, in three dimensions: `dollFigure` in `view/doll.ts`, shown by `/tests/room/dolls.html`. [docs/art.md](docs/art.md) tells why and how.
 
+The same dolls go into a game without a painter, cut out as if of paper: `drawn` in the plan, and `npm run art -- draw`. `view/stage.ts` makes places to fit them, with a slanting view and hard light, out of straight drawings. Both are in [docs/art.md](docs/art.md) under "Drawn by code".
+
 Everything else about figures is there for a game that wants it. The test world, `tests/room/world.ts` and `world-main.ts`, has a small example of each.
 
 | What                                                         | How                                              |

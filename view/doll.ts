@@ -1,4 +1,4 @@
-import { type Doll, type DollOf, posed, type Stance, stands, WALK, walks } from '../core/doll';
+import { type Doll, type DollOf, type DollPart, posed, type Stance, stands, WALK, walks } from '../core/doll';
 import { type Looked, type Looking, lookedAt, PARTLY, type Picture, roomFor } from '../core/doll-look';
 import { HEAD } from '../core/film';
 import { FEELS, type Feeling } from '../core/person';
@@ -38,7 +38,11 @@ export interface DollFigure extends DollOf {
   /** Pixels of a drawing for one unit. */
   density?: number;
   idles?: DrawnPuppet['idles'];
+  /** With what it is drawn: the colour of the lines, and a shade on what looks away from the light. */
+  drawn?: Drawn;
 }
+/** With what every position of a doll is drawn. */
+export type Drawn = Pick<Looking, 'ink' | 'shade' | 'above' | 'outline' | 'faint'>;
 
 /** The mouths of somebody who speaks. The shut one is the face itself. */
 const SPEAKS = ['a', 'o', 'e'];
@@ -79,6 +83,7 @@ export interface BeastFigure {
   turned?: number;
   density?: number;
   idles?: DrawnPuppet['idles'];
+  drawn?: Drawn;
 }
 
 /** Only what is not empty, and where that begins. A sleeve is a small part of the picture of somebody. */
@@ -115,6 +120,7 @@ export function dollFigure(figure: DollFigure): DrawnPuppet {
     look = 9,
     density = 2,
     idles,
+    drawn,
   } = figure;
   /** Units of the game in a centimetre. */
   const by = tall / build.tall;
@@ -133,7 +139,7 @@ export function dollFigure(figure: DollFigure): DrawnPuppet {
     );
     const position = (name: string, stance: Stance, farther?: number): Position => ({
       name,
-      doll: (now) => posed(figure, { look: aside, ...stance }, now),
+      doll: (now) => posed(figure, { look: aside, ...stance }, { ...now, turned: way }),
       ...(farther !== undefined && { farther }),
     });
     // While a foot is on the ground the body goes as far as the foot comes back, and that is seen partly from ahead.
@@ -169,18 +175,27 @@ export function dollFigure(figure: DollFigure): DrawnPuppet {
       feels: { ...FEELS, ...feels },
       speaks: SPEAKS,
       ...(idles && { idles }),
+      ...(drawn && { drawn }),
     });
   };
   return {
     ...seenAs('side'),
     sides: { front: seenAs('front'), other: seenAs('other'), back: seenAs('back') },
     ...(density * tall > ROUGH && { rough: () => dollFigure({ ...figure, density: ROUGH / tall }) }),
+    apart: {
+      body: () =>
+        dollFigure({ ...figure, dressed: (bones, now) => figure.dressed(bones, now).filter(isBody) }),
+      head: () =>
+        dollFigure({ ...figure, dressed: (bones, now) => figure.dressed(bones, now).filter(isHead) }),
+    },
   };
 }
+const isHead = ({ head }: DollPart): boolean => !!head;
+const isBody = (part: DollPart): boolean => !isHead(part);
 
 /** Makes a figure out of an animal, or of anything else that is there in positions of its own. */
 export function beastFigure(figure: BeastFigure): DrawnPuppet {
-  const { tall, high, positions, walk, moves = {}, reach, deep, faces, idles } = figure;
+  const { tall, high, positions, walk, moves = {}, reach, deep, faces, idles, drawn } = figure;
   const { sides = ['front', 'other', 'back'], turned = PARTLY, density = 2, feels, speaks = [] } = figure;
   const by = tall / high;
   const seenAs = (side: Side): DrawnPuppet => {
@@ -196,10 +211,14 @@ export function beastFigure(figure: BeastFigure): DrawnPuppet {
       ...(deep !== undefined && { deep }),
       left: way < 0,
       ...(walk && { stride: walk.stride * by * (across || 1), walk }),
-      positions: Object.entries(positions).map(([name, doll]) => ({ name, doll: (now) => doll(way, now) })),
+      positions: Object.entries(positions).map(([name, doll]) => ({
+        name,
+        doll: (now) => doll(way, { ...now, turned: way }),
+      })),
       moves,
       ...((feels || speaks.length > 0) && { neck: [0, 0], feels: feels ?? {}, speaks }),
       ...(idles && { idles }),
+      ...(drawn && { drawn }),
     });
   };
   return {
@@ -227,12 +246,13 @@ interface Pictured {
   feels?: Record<string, Feeling>;
   speaks?: string[];
   idles?: DrawnPuppet['idles'];
+  drawn?: Drawn;
 }
 
 /** A figure as it is seen from one side. */
 function pictured(one: Pictured): DrawnPuppet {
   const { tall, by, density, way, reach, deep, left, positions, stride, walk, moves, neck, idles } = one;
-  const { feels = {}, speaks = [] } = one;
+  const { feels = {}, speaks = [], drawn: how = {} } = one;
   const known = new Map<string, Looked>();
   const calm = new Map<string, Doll>();
   const dollIn = ({ name, doll }: Position): Doll => {
@@ -253,7 +273,7 @@ function pictured(one: Pictured): DrawnPuppet {
           Math.min(first, x),
           Math.max(last, x),
           Math.min(top, y),
-          y > bottom ? y : bottom,
+          Math.max(y, bottom),
         ];
       }
     }
@@ -274,6 +294,7 @@ function pictured(one: Pictured): DrawnPuppet {
     const kept = known.get(key);
     if (kept) return kept;
     const looked = lookedAt(doll(now), {
+      ...how,
       turned: way,
       scale: by * density,
       // Another face is another head, and everything else is known.
@@ -430,15 +451,25 @@ function pictured(one: Pictured): DrawnPuppet {
 function turnedBack(one: Drawing<HTMLCanvasElement>, turn: number): Drawing<HTMLCanvasElement> {
   if (turn === 0) return one;
   const { source, joint } = one;
-  // Turned round its neck it reaches further to one side than before.
-  const room = Math.ceil(Math.max(source.width, source.height) * 0.3);
+  const { width, height } = source;
+  const by = (-turn * Math.PI) / 180;
+  // Where its corners come. An eye is small and far from the neck, so it goes a long way for its size.
+  const corners = [0, width].flatMap((x) =>
+    [0, height].map((y): [number, number] => {
+      const [dx, dy] = [x - joint[0], y - joint[1]];
+      return [dx * Math.cos(by) - dy * Math.sin(by), dx * Math.sin(by) + dy * Math.cos(by)];
+    }),
+  );
+  const side = (axis: 0 | 1, most: (...of: number[]) => number) => most(...corners.map((at) => at[axis]));
+  const [left, top] = [Math.floor(side(0, Math.min)) - 2, Math.floor(side(1, Math.min)) - 2];
   const canvas = document.createElement('canvas');
-  [canvas.width, canvas.height] = [source.width + 2 * room, source.height + 2 * room];
+  canvas.width = Math.ceil(side(0, Math.max)) + 2 - left;
+  canvas.height = Math.ceil(side(1, Math.max)) + 2 - top;
   const ctx = canvas.getContext('2d') as CanvasRenderingContext2D;
   ctx.imageSmoothingQuality = 'high';
-  const neck = joint.map((at) => at + room) as [number, number];
+  const neck: [number, number] = [-left, -top];
   ctx.translate(...neck);
-  ctx.rotate((-turn * Math.PI) / 180);
+  ctx.rotate(by);
   ctx.drawImage(source, -joint[0], -joint[1]);
   return { ...one, source: canvas, joint: neck };
 }

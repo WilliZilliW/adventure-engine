@@ -341,7 +341,53 @@ The plan is only ever fetched with `import()` in what the game loads. It draws i
 
 `plain` in `view/plain.ts` draws the bodies in flat colours and shows how a part gets its drawing. A game that draws its own people gives a function of the same kind to `dressed`: it gets a canvas, the part and its box, and draws. Look at a figure in every movement on one page before you go on to the next one. What sticks out of a part, such as a long nose, a hat or a bag, needs `room` on its bone, or it is cut off at the edge. `eachBone` in `core/body.ts` gives it from every side.
 
-What makes such a figure look cheap: circles and straight tubes where a body has weight, the same line everywhere, one flat colour without a shadow, a face without a skull, hands like mittens. What helps: a clear outline that tells who it is even in black, one large, one middling and one small shape, clothes that say something, and a lighter and a darker side.
+### Figures cut with a knife
+
+A picture-book look with flat planes, large heads and no outline comes out of the same dolls as the painted figures do, and needs no painter. Nothing of it is asked of a game that looks another way.
+
+- `shapedBuild` in `core/doll-cut.ts` gives a body any proportions: the height, the size of the head, how long the legs are. A large head on a small body needs all the other measures told, because nothing follows from a real person any more.
+- `sides` in the clothes and `cut` in hats and hair make flat sides, so that a shade has a straight hard edge. `cutFace`, `cutHands`, `cutMoustache` and `locks` belong to them.
+- `drawn: { ink: 'own', outline: 'inside', shade }` draws no line round the figure, and the inner ones in the colour of what they lie on.
+- **The face is read before everything else.** With one light for both sides somebody who looks to the other side has their whole face in the dark, and the eyes are gone. `shade: { turns: true }` lets the light always come from where they look, so that the front of the face is light and the cheek is dark, whichever way they stand.
+- A shade that is only darker makes skin grey. `cutFace` gives skin a warm shade of its own, and the nose a light and a dark side: it is what shows from afar where somebody looks. Any part can be given its colour in the shade: `shaded`.
+- Both pupils look where the head looks, with white behind them. Two dots in the middle of two ovals stare at nobody.
+- Small islands of shade on a bowed cheek or in hair look like dirt. `spots` takes away what is smaller than so many square centimetres.
+- **One clear shape for each:** a wedge, an egg, a column, a bell. Fill everybody with black beside each other, and nobody may be taken for somebody else.
+- `drawn` in the plan and `npm run art -- draw` put all positions, faces and sides into files once. The game loads pictures, as it does with painted ones.
+
+Look at every position before the game does: who sits on a chair that is too high for them, who lies, who stands on one leg, who sleeps. Sleeping needs a mood with shut eyes, and a move alone does not shut them.
+
+**Drawings of this kind can be painted over as well**, and it takes little: tried on 1 January 2027 with eight figures and one place, and the first version of each page was good. The drawing says already what is light and what is dark, and the painter keeps it. What was learned:
+
+- Four people on one page, 1344 x 960, each about 800 high, on a flat pale grey. Everybody kept their face, their clothes and what they held.
+- `gouache in flat angular planes like cut paper, visible dry brush texture inside every plane, a light side and a cool dark side on every face with a hard edge between, no black outlines` keeps the look. `grain and scratches in the paint` made an old torn print out of a room, with white cracks and worn corners. Say what the brush does, and nothing of what has happened to the paper.
+- A pane of light with a round or a broken edge that has no lamp is painted as faithfully as a chair. Mend it in the drawing.
+- Hair that stands out over the forehead became the peak of a yellow cap. It had looked like one in the drawing too.
+
+### Places on a stage
+
+Places that are drawn in code look flat for three reasons: one looks straight at a wall, everything is upright, and everything is as bright as everything else. `view/pen.ts` and `view/stage.ts` mend all three at once, without drawing the place anew:
+
+```ts
+staged(hall, {
+  yaw: -0.08, lean: 60, seed: 0.9,
+  light: { dark: '#4c5590', half: '#a49cb4', lit: [[[36, 284], [212, 300], [212, 690], [36, 760]]] },
+  front: (ctx) => before(ctx, [[0, 900], [110, 880], [150, 1080], [0, 1080]], { edge: '#e3b464' }),
+});
+```
+
+- **The place is drawn straight**, with the shapes of `pen.ts`, and bends when it is shown: with `yaw` one looks from one side, and with `lean` nothing stands quite upright. Shapes that meet still meet, and letters lean with what they stand on.
+- **The light is told as shapes with hard edges**, where they would fall: out of a window, along the floor, through a door. What is not lit is left in a deep colour and not in grey. Half of the picture or more is dark.
+- **No light goes past the edge of what is light.** A patch that is a little larger than a window, a clock or an open door lies round it like a halo, and looks like a mistake. `shines` takes the outline of the thing itself, and `dims` the same for half light. `lit` is for what falls on a floor or a wall.
+- **A patch of light with a hard edge asks where it comes from.** If there is no window or lamp for it, leave it out. Where one only has to see something in the dark, `lifts` makes a round soft place without an edge.
+- **What stands nearer is drawn in the sizes of people.** Before a place is finished, put somebody into it: a door is higher than a hat, a bed is longer than a person, a table is as high as the hands of whoever sits at it, and a shoe on the floor is no longer than the shoes of whoever stands beside it. What is seen in a room and again from near by has to be the same piece, with the same things in the same places.
+- **Nobody stands before something of their own colour.** A brown coat before a brown shelf is gone, however well both are drawn. Move one of them, or make what is behind blue and dark.
+- **Somebody else looks at it, who has not drawn it**, and says of everything what they take it for. A chair was read as a gravestone, a telephone as a lamp and a globe as a head. That is not seen by whoever knows what it is.
+- **Something almost black stands at the edges before everything**, with a thin line of light on one side. It never covers what can be clicked, a face, or the floor where one walks.
+- What can be clicked lies in the light or has a lit edge.
+- **Areas and standing places bend as well.** `bendOf` tells where a point is now. Move the numbers of the game once, when the stage is settled, and look at the areas laid over the picture.
+
+What makes a figure that is drawn by code look cheap: circles and straight tubes where a body has weight, the same line everywhere, one flat colour without a shadow, a face without a skull, hands like mittens. What helps: a clear outline that tells who it is even in black, one large, one middling and one small shape, clothes that say something, and a lighter and a darker side.
 
 ## Cut out of old pictures
 

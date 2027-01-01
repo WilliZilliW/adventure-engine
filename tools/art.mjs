@@ -13,9 +13,15 @@ import { openGame } from './browser.mjs';
  *   node src/engine/tools/art.mjs cut hero yard items    only this figure, this place and the carried things
  *   node src/engine/tools/art.mjs sources yard           only what is needed to paint this one
  *
+ * Without a painter, for a game that is played as it is drawn (`drawn` in the plan):
+ *
+ *   node src/engine/tools/art.mjs draw                   draws the figures into files of the game. Places need none
+ *   node src/engine/tools/art.mjs draw hero dog          only these. Several runs can go on at the same time
+ *
  * While drawing and painting:
  *
  *   node src/engine/tools/art.mjs see hero rest walk-3 rest~cross~a rest/back    one figure in these positions
+ *   node src/engine/tools/art.mjs see hero,dog rest                              several beside each other, in their sizes
  *   node src/engine/tools/art.mjs see yard                                       a place with sticks of a metre in it
  *   node src/engine/tools/art.mjs again film-hero-2                              puts a painting aside
  *
@@ -30,8 +36,8 @@ import { openGame } from './browser.mjs';
 const [step, ...rest] = process.argv.slice(2);
 const file = rest.find((word) => word.endsWith('.ts')) ?? 'art/plan.ts';
 const words = rest.filter((word) => word !== file);
-if (!['sources', 'cut', 'see', 'again', 'faces'].includes(step))
-  throw new Error('sources, cut, see, again or faces?');
+if (!['sources', 'cut', 'draw', 'see', 'again', 'faces'].includes(step))
+  throw new Error('sources, cut, draw, see, again or faces?');
 if (words.length === 0 && (step === 'see' || step === 'again')) throw new Error(`${step} what?`);
 if (words.length !== 2 && step === 'faces') throw new Error('Whose faces, and in which folder?');
 const root = process.cwd();
@@ -48,7 +54,9 @@ try {
   const { cut, out, folder } = await page.run('window.out');
   // Without anything cut before, a part of it would be a game with nearly nothing in it.
   const before =
-    step === 'cut' && words.length > 0 && existsSync(cut) ? readFileSync(cut, 'utf8') : 'undefined';
+    (step === 'draw' || (step === 'cut' && words.length > 0)) && existsSync(cut)
+      ? readFileSync(cut, 'utf8')
+      : 'undefined';
   const jobs = join(folder, 'jobs.json');
   const asBefore = existsSync(jobs) ? readFileSync(jobs, 'utf8') : '[]';
   const told = words.length > 0 && existsSync(jobs) ? asBefore : 'undefined';
@@ -84,7 +92,9 @@ try {
         ? `tried(${JSON.stringify(words[0])}, window.tries)`
         : step === 'cut'
           ? `cut(${JSON.stringify(words)}, ${before})`
-          : `sources(${JSON.stringify(words)}, ${told})`;
+          : step === 'draw'
+            ? `draw(${JSON.stringify(words)}, ${before})`
+            : `sources(${JSON.stringify(words)}, ${told})`;
   if (step !== 'again') await page.run(`Promise.resolve(${asked}).then((made) => { window.made = made; })`);
   // One at a time: all of them at once are too much for one answer.
   for (const name of await page.run('Object.keys(window.made)')) {
@@ -102,8 +112,28 @@ try {
       continue;
     }
     const path =
-      name === 'cut' ? cut : name.startsWith('out/') ? join(out, name.slice(4)) : join(folder, name);
+      name === 'look/see.png' && process.env.AS
+        ? process.env.AS
+        : name === 'cut'
+          ? cut
+          : name.startsWith('out/')
+            ? join(out, name.slice(4))
+            : join(folder, name);
     // Two runs at the same time write the same list, and what the first one has put into it would be gone.
+    if (name === 'cut' && step === 'draw') {
+      // Several figures are drawn at the same time, and each run only knows its own.
+      const now = () => (existsSync(path) ? readFileSync(path, 'utf8') : 'undefined');
+      for (;;) {
+        const was = now();
+        const all = await page.run(`together(${was})`);
+        if (now() !== was) continue;
+        mkdirSync(dirname(resolve(path)), { recursive: true });
+        writeFileSync(path, all);
+        break;
+      }
+      console.log(path);
+      continue;
+    }
     const was = { cut: before, 'jobs.json': told }[name];
     if (was && was !== 'undefined' && readFileSync(path, 'utf8') !== was)
       throw new Error(`Another run has written ${path} meanwhile. Run this one again, one after the other`);

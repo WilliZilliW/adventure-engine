@@ -1,9 +1,9 @@
-import { CHILD, sitsOnTheGround } from '../../core/doll';
+import { CHILD, sitsOnTheGround, stands } from '../../core/doll';
 import { poseOf, shotNamed } from '../../core/film';
 import { beastFigure, dollFigure } from '../../view/doll';
 import type { DrawnPuppet } from '../../view/figures';
 import { stamp } from '../../view/plain';
-import { cobFigure, henFigure, porter, sentry, tiler, weaver } from './doll';
+import { broker, cobFigure, henFigure, porter, sentry, tiler, weaver } from './doll';
 import { onlookers } from './onlookers';
 
 /**
@@ -22,6 +22,14 @@ const figures: Record<string, () => DrawnPuppet> = {
   weaver: () => dollFigure({ ...weaver, tall: 280, density: 1 }),
   porter: () => dollFigure({ ...porter, tall: 280, density: 1 }),
   sentry: () => dollFigure({ ...sentry, tall: 280, density: 1 }),
+  broker: () =>
+    dollFigure({
+      ...broker,
+      tall: 240,
+      density: 1,
+      drawn: { ink: 'own', outline: 'inside', shade: { from: [-0.62, 0.55, 0.56], keeps: 0.7, under: 0.34 } },
+      moves: { nods: { ms: 1000, stances: [{ ...stands(broker.build), nod: 34 }] } },
+    }),
   cob: () => beastFigure({ ...cobFigure, tall: 180, density: 1 }),
   hen: () => beastFigure({ ...henFigure, density: 1 }),
 };

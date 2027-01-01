@@ -206,6 +206,8 @@ export interface DollPart {
   sewnOn?: string;
   /** Parts with the same word here are one skin or one cloth: no line is drawn where they meet. */
   one?: string;
+  /** Its colour in the shade, where `shade` of the looking is not enough: skin in a blue shade looks dead. */
+  shaded?: string;
 }
 
 /** A doll in one position. */

@@ -156,7 +156,7 @@ describe('animals', () => {
   });
 
   it('are all in the picture, however long they are', () => {
-    // Whatever is farther before or behind than `deep` is not seen at all.
+    // Whatever is farther before or behind than `deep` is not seen at all. Without it there is room for how large it is.
     const at = (deep?: number) =>
       lookedAt(cobFigure.positions.rest(), {
         turned: 0,
@@ -164,8 +164,10 @@ describe('animals', () => {
         reach: cobFigure.reach,
         ...(deep && { deep }),
       });
-    expect(inkIn(at(cobFigure.deep).parts.get('head'))).toBeGreaterThan(100);
-    expect(inkIn(at().parts.get('head'))).toBeLessThan(inkIn(at(cobFigure.deep).parts.get('head')));
+    const whole = inkIn(at(cobFigure.deep).parts.get('head'));
+    expect(whole).toBeGreaterThan(100);
+    expect(inkIn(at(75).parts.get('head'))).toBeLessThan(whole);
+    expect(inkIn(at().parts.get('head'))).toBe(whole);
   });
 
   it('peck with the beak at the ground', () => {

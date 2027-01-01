@@ -12,7 +12,7 @@ import {
   wordsToThinkOf,
 } from '../../view/art-plan';
 import type { DrawnPuppet } from '../../view/figures';
-import { type DrawnFilm, drawFilm } from '../../view/films';
+import { type DrawnFilm, drawFilm, reachOf } from '../../view/films';
 import type { Cut } from '../../view/painted';
 import { stamp } from '../../view/plain';
 import { cutFilms, cutItems, cutPlaces, cutSheets, type Out, png } from './cutting';
@@ -36,6 +36,7 @@ import {
 import { contact } from './looks';
 import { merged, mergedJobs, namesIn } from './merged';
 import { type Box, canvasOf, onLargerSheet } from './paint-over';
+import { drawnInto, together } from './ready';
 import { type Tries, triedFaces } from './tries';
 
 /**
@@ -89,13 +90,42 @@ function seePlace(name: string, wanted: string[]): Record<string, string> {
 }
 
 /** One figure in a few positions, as large as they go, or a place with everything in it. For somebody who is drawing it. */
+/** Several figures on one line, as large as they are beside each other: `see ann,ben,cat rest walk-3`. */
+function seeTogether(names: string[], wanted: string[]): Record<string, string> {
+  const shown = names.flatMap((name) => {
+    const puppet = plan.figures?.[name];
+    if (!puppet) throw new Error(`No figure ${name}`);
+    return (wanted.length > 0 ? wanted : ['rest']).map((text) => {
+      const shot = shotNamed(puppet, text, (plan.films?.[name] ?? plan.drawn?.[name])?.moves);
+      return { puppet, shot, reach: reachOf(puppet, shot) };
+    });
+  });
+  const gap = 24;
+  const across = shown.reduce((sum, { reach: [left, , right] }) => sum + right - left + gap, gap);
+  const top = Math.max(...shown.map(({ reach }) => -reach[1])) + gap;
+  const low = Math.max(...shown.map(({ reach }) => reach[3])) + gap;
+  const by = Math.min(2, 2600 / across);
+  const picture = canvasOf(across * by, (top + low) * by, (ctx) => {
+    ctx.fillStyle = paper;
+    ctx.fillRect(0, 0, across * by, (top + low) * by);
+    let x = gap;
+    for (const { puppet, shot, reach } of shown) {
+      const { seen, pose } = poseOf(puppet, shot);
+      stamp(ctx, seen as DrawnPuppet, pose, (x - reach[0]) * by, top * by, by);
+      x += reach[2] - reach[0] + gap;
+    }
+  });
+  return { 'look/see.png': png(picture), notes: '[]' };
+}
+
 async function see(name: string, wanted: string[]): Promise<Record<string, string>> {
+  if (name.includes(',')) return seeTogether(name.split(','), wanted);
   const puppet = plan.figures?.[name];
   if (!puppet && plan.places?.[name]) return seePlace(name, wanted);
   if (!puppet)
     throw new Error(`No ${name}. There are ${Object.keys({ ...plan.figures, ...plan.places }).join(', ')}`);
   const shots = (wanted.length > 0 ? wanted : ['rest']).map((one) =>
-    shotNamed(puppet, one, plan.films?.[name]?.moves),
+    shotNamed(puppet, one, (plan.films?.[name] ?? plan.drawn?.[name])?.moves),
   );
   const [drawn] = drawFilm(puppet, shots, { w: W, h: H }, { paper, most: 4 });
   return { 'look/see.png': png((drawn as DrawnFilm).picture), notes: '[]' };
@@ -299,7 +329,21 @@ const faceOn = async (name: string, face: string) => {
   );
 };
 
+/** Figures that go into the game as they are drawn. */
+async function draw(names: string[] = []): Promise<Record<string, string>> {
+  const wanted = names.length > 0 ? names : Object.keys(plan.drawn ?? {});
+  const { made, films } = drawnInto(wanted);
+  return { ...made, cut: JSON.stringify({ sheets: {}, places: {}, films }) };
+}
+let apart: Cut | undefined;
+
 Object.assign(window, {
+  draw: async (names: string[]) => {
+    const made = await draw(names);
+    apart = JSON.parse(made.cut as string) as Cut;
+    return made;
+  },
+  together: (before: Cut | undefined) => `${JSON.stringify(together(plan, before, apart as Cut))}\n`,
   faceOn,
   headsOf,
   pointsOn,

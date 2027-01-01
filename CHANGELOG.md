@@ -2,6 +2,21 @@
 
 What each version means for a game that uses the engine. Newest first.
 
+## v0.15.0 (1 January 2027)
+
+No game has to change anything. All of it is for games that are played as they are drawn, without a painter, and for drawings in the manner of a picture that is cut out of paper.
+
+- New: `drawn` in the plan, and `npm run art -- draw`. Figures go into the game as they are drawn: every position, face and side is drawn once into files, as with a painted figure, and the game loads them in a moment. A doll that is drawn while the game runs takes seconds for each position. Several runs can draw at the same time.
+- New: `view/stage.ts` and `view/pen.ts` make a stage of a place that is drawn in code. `staged` turns and leans the whole place, lays light and dark over it with hard edges, and puts something dark at the front. `bendOf` tells where a point of the straight drawing is then, for areas and standing places.
+- New: people who are cut with a knife, out of the same dolls as the painted ones. `core/doll-cut.ts` has any proportions (`shapedBuild`), a face with flat sides, hands, locks and a moustache. `core/doll-suit.ts` has a coat with lapels, a waistcoat, tie, trousers and low shoes, and `core/doll-character.ts` hair, glasses, hats and caps. `gown` takes `sides`, `bodice`, `belt` and a collar that `stands`.
+- New: `drawn` of a doll. `shade` lays a shade with a firm edge on what looks away from the light, `ink: 'own'` draws the lines in a dark shade of what they lie on, and `outline: 'inside'` leaves out the line round the whole figure. `gem`, `prism`, `sided` and `cutRound` in `core/solid.ts` are the solids for it.
+- New: faces that can be read from afar. `shade` takes `turns`, so that the light always comes from the side to which somebody looks, and `spots`, which takes small islands of shade away. A part can have its own colour in the shade (`shaded`), a cut nose has a light and a dark side, and both pupils look where the head looks. `turned` of a `Feeling` tells a doll which way it is seen.
+- New: a stage has `shines` and `dims` for what is light inside its own outline, a window or a lamp, and `lifts` for a soft place in the dark without an edge.
+- New: `npm run art -- see ann,ben,cat rest` shows several figures beside each other in their true sizes, and `AS=<file>` writes the picture somewhere else.
+- Mended: of a doll whose head is bowed or leans, a small part far from the neck was cut off. An eye or a brow was gone in some positions. Look again at the heads of sleeping, nodding and bending figures. Paintings that are finished do not change.
+- Changed: whatever is farther before or behind a doll than `deep` is not seen. Without it that was 75 cm for everybody, and now it is as much as `reach` is large. Nobody loses anything by that.
+- Docs: what to do when the maker names a model for the style: open real pictures of it and measure, before anything is drawn (`docs/from-a-book.md`, stage 9). Figures cut with a knife, and places on a stage: how light is told, how things are measured against people, and what came of it when such drawings were painted over (`docs/art.md`, "Drawn by code").
+
 ## v0.14.1 (1 January 2027)
 
 No game has to change anything. All three were found by somebody who played a game for the first time.
