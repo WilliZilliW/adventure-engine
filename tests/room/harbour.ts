@@ -30,7 +30,17 @@ const ends = (what: string): Pick<PuzzleDef<HarbourFlags>, 'solved' | 'passed'> 
   },
 });
 
+/** More than one wants to see at once. */
+const SHIPS = ['Anna', 'Bris', 'Dagny', 'Elida', 'Freja', 'Gerda', 'Hulda', 'Inga', 'Karin', 'Lovisa'];
+const ships = SHIPS.map((name) => name.toLowerCase());
+
 const NOTES = {
+  ...(Object.fromEntries(
+    SHIPS.map((name, i) => [
+      ships[i],
+      { label: `the ${name}`, text: `She lies at pier ${i + 1}.`, kind: 'ships' },
+    ]),
+  ) as Record<string, { label: string; text?: string; kind?: string; picture?: string; quiet?: boolean }>),
   mara: { label: 'Mara', text: 'She rows people across.', kind: 'people', picture: 'mara' },
   odd: { label: 'Odd', text: 'He mends nets.', kind: 'people', picture: 'odd' },
   pilot: { label: 'the pilot', text: 'Nobody has seen the pilot today.', kind: 'people', picture: 'pilot' },
@@ -59,6 +69,33 @@ export const puzzles: Record<string, PuzzleDef<HarbourFlags>> = {
     },
     answer: { who: 'pilot', what: 'lamp', witness: ['mara', 'odd'], other: ['mara', 'odd'] },
     ...ends('So that is how it was.'),
+  },
+  // A long story, and every word that one knows for it.
+  log: {
+    title: 'The log of the harbour',
+    story: [
+      'At six {first} came in. At seven {second} went out, and nobody waved.',
+      'At eight {third} lay where {fourth} always lies, and there were words about it.',
+      'At nine {fifth} hit the pier. The pier is well.',
+      'At ten nothing came, and {sixth} went to meet it.',
+    ],
+    gaps: {
+      first: { label: 'who came in' },
+      second: { label: 'who went out' },
+      third: { label: 'who lay there' },
+      fourth: { label: 'who always lies there' },
+      fifth: { label: 'who hit the pier' },
+      sixth: { label: 'who went to meet it' },
+    },
+    answer: {
+      first: 'anna',
+      second: 'bris',
+      third: 'dagny',
+      fourth: 'elida',
+      fifth: 'freja',
+      sixth: 'gerda',
+    },
+    ...ends('That is how it is written down.'),
   },
   // Drawings with names. They are confirmed two at a time.
   crew: {
@@ -112,6 +149,10 @@ export const puzzles: Record<string, PuzzleDef<HarbourFlags>> = {
       },
       'mara|rowing boat': (t) => t.say('*Mara. Owes nothing.*'),
       gull: (t) => t.read('page'),
+      ships: (t) => {
+        t.note(...ships);
+        t.say('There are ten of them.');
+      },
       // Somebody talks to the player before the register is shut.
       odd: (t) => t.talk('clerk'),
     },
@@ -299,6 +340,7 @@ export const harbour: GameDef<HarbourFlags> = {
       if (t.state.flags.gate) t.say('He nods.');
       else t.talk('quarrel');
     }),
+    spot('log', 1260, 480, 'a thick book', opens('log')),
     {
       ...spot('jetty', 960, 480, 'the old jetty', (t) => {
         t.mark();

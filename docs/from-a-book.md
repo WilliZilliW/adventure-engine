@@ -169,8 +169,8 @@ Choose also: how one clicks (one click, two buttons, verbs, I11), where text sta
 Read [game-design.md](game-design.md), chapters Puzzles and Structure, and [puzzles.md](puzzles.md).
 
 1. Begin with the last thing that happens in the chapter. What has to be true for it? Write each of those below it, and ask the same of them. Gilbert's chart shows what depends on what and not what comes first ([how](https://grumpygamer.com/puzzle_dependency_charts)).
-2. Solving one thing opens two or three. Then they come together again. At the end of a chapter there is one narrow place.
-3. Mix four or five kinds from [puzzles.md](puzzles.md). Not twice the same in a chapter. In a game of one chapter its parts count as chapters, and the first time something is taught (L1) does not count.
+2. Solving one thing opens two or three. Then they come together again. At the end of a chapter there is one narrow place. Look for the longest chain, above all at the beginning of a chapter, and open something beside it (S2).
+3. Mix four or five kinds from [puzzles.md](puzzles.md). In every chapter there are things that are picked up, put together and used somewhere else. The same kind may come again when it asks for a new thought (P9).
 4. For every puzzle fill in this line. **A puzzle whose line has a gap is not ready.**
 
 | Puzzle | What is in the way, and when it is seen | Clue 1 | Clue 2 | What people try first, and what they get | What it tells about the story | Why it is there at all |

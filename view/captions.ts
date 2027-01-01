@@ -35,14 +35,18 @@ export interface Shown {
 /** What somebody can be asked about, or shown, besides the answers. */
 export interface Topics {
   kind: 'ask' | 'present';
+  /** To which question they belong. Each has a name of its own, also if it comes again in another conversation. */
+  question: string;
   /** What stands above them: "Ask about". */
   label: string;
+  /** What leads from a long list back to the answers. */
+  back: string;
   /** `label` is as it is written on them, and in a game without words only for those who can not see the picture. */
   all: { id: string; label: string; picture?: string; tried: boolean }[];
   pick: (id: string) => void;
 }
 
-/** So many subjects are in sight without being asked for. */
+/** So many subjects are in sight without being asked for. Of more the player takes out the list, and the answers make room. */
 const IN_SIGHT = 6;
 /** Lines that stay in the column. */
 const EARLIER = 60;
@@ -60,6 +64,8 @@ export class Captions {
   private readonly earlier = el('div', { class: 'earlier' });
   /** Which subjects the player has folded away or taken out. */
   private readonly folds = new Map<string, boolean>();
+  /** The question to which the player has taken out a long list. To the next one the answers are seen again. */
+  private out = { question: '', kinds: new Set<string>() };
   /** The subject that was chosen last, so that the keyboard goes on from there. */
   private last?: string;
   private readonly line = el(
@@ -168,7 +174,8 @@ export class Captions {
     );
     if (options.length > 0) this.more.hidden = true;
     this.timeLeft(undefined);
-    const first = this.options.firstElementChild ?? this.topics.querySelector('summary');
+    const list = this.topics.querySelector('.many[open] > summary');
+    const first = list ?? this.options.firstElementChild ?? this.topics.querySelector('summary');
     // Whoever goes through the subjects with keys goes on from the one that was the last.
     const again = this.last && this.topics.querySelector(`[data-topic="${CSS.escape(this.last)}"]`);
     ((again || first) as HTMLElement | null)?.focus({ preventScroll: true });
@@ -179,20 +186,30 @@ export class Captions {
     const before = new Map(
       [...this.topics.querySelectorAll('.chips')].map((chips) => [chips.className, chips.scrollTop]),
     );
+    // Answers without subjects are another question, and nothing at all is the time in which somebody speaks.
+    const between = this.options.childElementCount > 0 ? '' : this.out.question;
+    const { question = between } = topics[0] ?? {};
+    if (question !== this.out.question) this.out = { question, kinds: new Set() };
+    const { kinds } = this.out;
     this.topics.replaceChildren(
-      ...topics.map(({ kind, label, all, pick }) =>
-        el(
+      ...topics.map(({ kind, label, back, all, pick }) => {
+        const many = all.length > IN_SIGHT;
+        const isOut = () => (many ? kinds.has(kind) : (this.folds.get(kind) ?? true));
+        return el(
           'details',
           {
-            class: `topic-${kind}`,
-            open: this.folds.get(kind) ?? all.length <= IN_SIGHT,
+            class: `topic-${kind}${many ? ' many' : ''}`,
+            open: isOut(),
             toggle: ({ target }: Event) => {
               const { open } = target as HTMLDetailsElement;
               // It also tells about how it was drawn.
-              if (open !== (this.folds.get(kind) ?? all.length <= IN_SIGHT)) this.folds.set(kind, open);
+              if (open === isOut()) return;
+              if (!many) this.folds.set(kind, open);
+              else if (open) kinds.add(kind);
+              else kinds.delete(kind);
             },
           },
-          el('summary', {}, label),
+          el('summary', {}, label, el('span', { class: 'back' }, back)),
           el(
             'div',
             { class: `chips of-${kind}` },
@@ -215,8 +232,8 @@ export class Captions {
               return button;
             }),
           ),
-        ),
-      ),
+        );
+      }),
     );
     for (const chips of this.topics.querySelectorAll('.chips'))
       chips.scrollTop = before.get(chips.className) ?? 0;
@@ -244,6 +261,7 @@ export class Captions {
   forget(): void {
     this.earlier.replaceChildren();
     this.folds.clear();
+    this.out.kinds.clear();
     this.was = undefined;
   }
 

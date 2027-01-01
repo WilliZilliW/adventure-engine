@@ -73,6 +73,7 @@ export function gapsBoard<F extends Flags>(
       return;
     }
     choose(asked === gap ? {} : { asked: gap });
+    bank.scrollTop = 0;
     if (asked !== undefined && events.byKeyboard())
       bank.querySelector<HTMLElement>('.word:not(:disabled)')?.focus({ preventScroll: true });
   };

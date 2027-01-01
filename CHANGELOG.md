@@ -2,6 +2,18 @@
 
 What each version means for a game that uses the engine. Newest first.
 
+## v0.14.0 (1 January 2027)
+
+No game has to change anything. One with texts in another language may add `toAnswers`, which is there in English and Finnish.
+
+- New: of more than six subjects in a talk the player takes out a list, and as long as it is open the answers make room for it. A word in it leads back to them (`toAnswers`), and to the next question they are there again by themselves. Before, a detective who knew twenty things had a list over the faces of those who talked.
+- New: what has not been asked yet stands first in the next talk with the same person, if the game marks what was tried. Nothing changes its place while one talks.
+- Mended: a story with gaps and many words went out of a small window, and its buttons with it. Now only the words are scrolled, those that fit into the chosen gap stand first, and a list that goes on fades away at its lower edge.
+- Mended: `tools/playthrough.mjs` took a subject that was scrolled out of sight for one outside the window or over a face.
+- Mended: `tools/playthrough.mjs` looked at a board while it was still coming down, and a high one was then "outside the window".
+- Mended: `tools/try.mjs` stopped at a paper about which something is said when it has been put away. It can be photographed now, and `press:Escape` goes on.
+- Docs: three decisions of the maker. A game is not a pipe: something is open beside the longest chain, also before the first door of a chapter (S2). The same kind of puzzle may come again when it asks for a new thought, and every chapter has things that are picked up, put together and used (P9).
+
 ## v0.13.0 (1 January 2027)
 
 No game has to change anything.

@@ -46,6 +46,7 @@ const tooSmall = (game, inside) =>
     return b.width > 0 && Math.min(b.width, b.height) < 43.5
       ? [e.className + ' ' + e.textContent + ' ' + Math.round(b.width) + 'x' + Math.round(b.height)] : []; })`);
 
+const SHIPS = ['anna', 'bris', 'dagny', 'elida', 'freja', 'gerda', 'hulda', 'inga', 'karin', 'lovisa'];
 const LIGHT = { notes: ['mara', 'odd', 'pilot', 'lamp', 'rope'] };
 
 export const harbourPages = {
@@ -54,6 +55,8 @@ export const harbourPages = {
   'a word is understood in the language of the player': '?tongues',
 };
 export const harbourWindows = {
+  'a long list of subjects takes the place of the answers': { width: 1024, height: 576 },
+  'many words leave the buttons of a board where they are': { width: 1024, height: 576 },
   'everything that is known is large enough in the smallest window': { width: 1024, height: 576 },
   'gaps are filled with a finger': { touch: true, width: 1280, height: 720 },
 };
@@ -115,6 +118,77 @@ export const harbourChecks = (folder) => ({
     await says(game, 'Yes?');
     assert.equal(await game.run('document.querySelector(".topic-ask").open'), false);
     assert.equal(await game.run('document.querySelector(".topic-present")'), null);
+  },
+  async 'a long list of subjects takes the place of the answers'(game) {
+    await begin(game, { notes: [...SHIPS, 'mara', 'odd', 'wet'] });
+    await game.tap(spot('mara'));
+    await says(game, 'Yes?');
+    const answers = 'document.querySelector(".options").getBoundingClientRect().height';
+    // Folded in at first, so that one sees the answers.
+    assert.equal(await game.run('document.querySelector(".topic-ask").open'), false);
+    assert.ok((await game.run(answers)) > 0);
+    assert.equal(await game.run('document.querySelector(".topic-ask .back").offsetWidth'), 0);
+    await pick(game, '.topic-ask summary');
+    await game.until(`${answers} === 0`);
+    assert.ok((await game.run('document.querySelector(".topic-ask .back").offsetWidth')) > 0);
+    await game.shot(`${folder}/harbour-many.png`);
+    // The line and the list together stay in the lower half.
+    const top = await game.run(
+      '(({ top }) => (top - document.querySelector(".stage").getBoundingClientRect().top) / document.querySelector(".stage").clientHeight)(document.querySelector(".captions .line").getBoundingClientRect())',
+    );
+    assert.ok(top > 0.5, `the line begins at ${top}`);
+    // What has been asked keeps its place as long as one talks, and the list stays out.
+    await pick(game, chip('ask', 'bris'));
+    await says(game, 'I know nothing about that.');
+    const order = () =>
+      game.run('[...document.querySelectorAll(".topic-ask .chip")].map((e) => e.dataset.topic.slice(4))');
+    assert.deepEqual((await order()).slice(0, 3), ['anna', 'bris', 'dagny']);
+    // To another question the answers are seen at once.
+    await pick(game, chip('ask', 'wet'));
+    await says(game, 'Boots? What boots?');
+    await answer(game, 'Never mind.');
+    await says(game, 'Yes?');
+    await game.until(`${answers} > 0`);
+    await answer(game, 'Goodbye.');
+    await game.until('running.state.talk === null && !running.busy');
+    await game.tap(spot('mara'));
+    await says(game, 'Yes?');
+    // The next time it stands behind what is new.
+    assert.equal((await order()).at(0), 'anna');
+    assert.deepEqual((await order()).slice(-2), ['bris', 'wet']);
+  },
+  async 'many words leave the buttons of a board where they are'(game) {
+    await begin(game, { notes: [...SHIPS, 'mara', 'odd', 'pilot', 'wet', 'tide', 'boat'] });
+    await opens(game, 'log');
+    const inside = (selector) =>
+      game.run(`(() => { const b = document.querySelector('${selector}').getBoundingClientRect();
+        return b.height > 0 && b.top >= 0 && b.bottom <= innerHeight; })()`);
+    const board = () =>
+      game.run(
+        '(({ scrollHeight, clientHeight }) => scrollHeight - clientHeight)(document.querySelector(".puzzle"))',
+      );
+    assert.ok((await board()) <= 1, 'the board itself has to be scrolled');
+    for (const part of ['.puzzle .close', '.puzzle .story', '.bank']) assert.ok(await inside(part), part);
+    await game.shot(`${folder}/harbour-log.png`);
+    // Also while there is a button more.
+    await game.tap(word('lovisa'));
+    await game.tap(gap('first'));
+    await stands(game, 'log', { first: 'lovisa' });
+    await game.tap(gap('first'));
+    await game.until('!document.querySelector(".puzzle .out").hidden');
+    assert.ok(await inside('.puzzle .out'));
+    assert.ok((await board()) <= 1);
+    // And while every word is long, and it can be passed by.
+    const all = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth'];
+    await game.run(
+      `running.jump({ ...running.state, puzzles: { log: { at: ${same(Object.fromEntries(all.map((id) => [id, 'boat'])))} } } })`,
+    );
+    await game.until('document.querySelectorAll(".gap.filled").length === 6 && !running.busy');
+    await game.run('document.querySelector(".puzzle .pass").hidden = false');
+    for (const part of ['.puzzle .close', '.puzzle .pass']) assert.ok(await inside(part), part);
+    assert.ok((await board()) <= 1);
+    assert.ok((await game.run('document.querySelector(".bank").clientHeight')) >= 43);
+    await game.shot(`${folder}/harbour-log-full.png`);
   },
   async 'with the keyboard the subjects are gone through one after another'(game) {
     await begin(game, LIGHT);

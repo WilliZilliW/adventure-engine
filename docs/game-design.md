@@ -34,7 +34,9 @@ Tags in brackets point to the source list at the end. **[ours]** marks our own c
 
 **P8. Ask why.** For every puzzle and object: who put it here, and what for? "Because adventure games have them" is not an answer. That rules out number locks, sliding tiles and ciphers nobody in the story had a reason to make. [Nicholson]
 
-**P9. More than one item for one lock.** Mix in items with several uses, several items for one solution, and puzzles solved by observing, comparing or arranging. Do not repeat a puzzle type within a chapter. [puzzles.md](puzzles.md) lists the kinds there are, with the games they are best known from. [Nelson] [Rees]; the chapter limit is [ours]
+**P9. More than one item for one lock.** Mix in items with several uses, several items for one solution, and puzzles solved by observing, comparing or arranging. Use many kinds in one game. [puzzles.md](puzzles.md) lists the kinds there are, with the games they are best known from. [Nelson] [Rees]
+
+A good part of them are the traditional ones, in every chapter: things that are picked up, put together and used somewhere else. Words that are put into the gaps of a text are seldom met in adventures, and are there only where the story has a form, a page or a letter to fill in. The same kind may come again, also right after itself, as long as it asks for a new thought and not for the same handling once more. All three decided by the maker on 1 January 2027. Until then a kind was allowed only once in a chapter, which was a rule of [ours].
 
 **P10. Everything needed is within reach.** Keep all parts of a puzzle in one small area. Links between areas are few and obvious. Never require an item the player could have missed and cannot go back for. [Grip-puzzles] [Gilbert]
 
@@ -70,6 +72,8 @@ These were forbidden until the maker changed it on 28 December 2026: some storie
 **S1. Draw the dependency chart first.** One box per puzzle step, one line per requirement. Start from the end of the chapter and work backwards. Build nothing before the chart holds. [Gilbert-charts]
 
 **S2. Small diamonds.** Solving one thing opens two or three others. They narrow to one bottleneck that ends the chapter, and the next one opens. A single chain leaves a stuck player with nothing to do. Too much open at once is paralysing. [Gilbert-charts] [Falstein] [Maher]
+
+**A game is not a pipe** (the maker, 1 January 2027). There is more than one place to go to and more than one thing to get on with, also before the first door of a chapter is open: whoever waits for a key can already see the door, and talk to the people in front of it. Only what the story can not do without is a narrow place. `npm run review` tells how many steps have to be done one after another. If that is more than half of them, look for what could be open earlier.
 
 **S3. Never unwinnable.** No sequence of actions, in any order, may block the ending. Warn before any point of no return. [Nelson]
 
@@ -128,7 +132,7 @@ These were forbidden until the maker changed it on 28 December 2026: some storie
 
 ## Talk
 
-**T1. Three or four answers at a time.** Two feel like a trap and six like a form. Subjects to ask about can be more, when they look like a list and not like answers. [Freed]; the subjects are [ours]
+**T1. Three or four answers at a time.** Two feel like a trap and six like a form. Subjects to ask about can be more, when they look like a list and not like answers. Offer those to which somebody has an answer of their own: `askAny` is for the one who has an opinion about everything, and not for filling the list of everybody. [Freed]; the subjects are [ours]
 
 **T2. Every answer is somebody.** The answers differ in what they want and not only in their words, and each says something that only fits here. "Yes", "No" and "Tell me more" are none. [Freed] [GameAnalytics]
 

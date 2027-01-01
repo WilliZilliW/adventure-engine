@@ -59,14 +59,22 @@ const q = JSON.stringify;
 /** What stands on the screen that nobody can read or hit. */
 const LOOK = `(() => {
   const found = [];
-  const seen = (e) => { const b = e.getBoundingClientRect(); return b.width > 0 && b.height > 0 && !e.closest('[hidden]') && getComputedStyle(e).visibility !== 'hidden'; };
+  const seen = (e) => { const b = e.getBoundingClientRect(); return b.width > 0 && b.height > 0 && !e.closest('[hidden], details:not([open]) .chips') && getComputedStyle(e).visibility !== 'hidden'; };
   const wide = (e) => { const all = document.createRange(); all.selectNodeContents(e); return all.getBoundingClientRect().width; };
-  for (const e of document.querySelectorAll('.captions .line:not([hidden]), .options button, .goal, .topics .chip, .puzzle button, .hud button, .ending-panel button')) {
-    if (!seen(e)) continue;
+  // A long list is scrolled inside itself. What is scrolled out of sight is neither in the way nor lost.
+  const inSight = (e) => {
     const b = e.getBoundingClientRect();
+    const list = e.closest('.chips, .bank')?.getBoundingClientRect();
+    if (!list) return b;
+    const [top, bottom] = [Math.max(b.top, list.top), Math.min(b.bottom, list.bottom)];
+    return new DOMRect(b.left, top, b.width, Math.max(bottom - top, 0));
+  };
+  for (const e of document.querySelectorAll('.captions .line:not([hidden]), .options button, .goal, .topics .chip, .puzzle button, .hud button, .ending-panel button')) {
+    const [b, part] = [e.getBoundingClientRect(), inSight(e)];
+    if (!seen(e) || part.height === 0) continue;
     const words = (e.getAttribute('aria-label') ?? e.textContent).trim().slice(0, 60);
     if (wide(e) > b.width + 2) found.push('does not fit: ' + words);
-    if (b.left < -1 || b.top < -1 || b.right > innerWidth + 1 || b.bottom > innerHeight + 1) found.push('outside the window: ' + words);
+    if (part.left < -1 || part.top < -1 || part.right > innerWidth + 1 || part.bottom > innerHeight + 1) found.push('outside the window: ' + words);
     if (e.matches('button') && Math.min(b.width, b.height) < 43.5) found.push('too small to hit: ' + words);
   }
   // A talk is with somebody, so one wants to see their face, and that of whoever listens.
@@ -75,7 +83,7 @@ const LOOK = `(() => {
   for (const { id, x, y, w, h } of running.panels.open || running.state.puzzle !== null ? [] : running.picture.figures.heads) {
     const [a, b] = [running.toPixels({ x, y }), running.toPixels({ x: x + w, y: y + h })];
     const whole = (b.x - a.x) * (b.y - a.y);
-    const over = texts.map((e) => e.getBoundingClientRect()).reduce((sum, t) => {
+    const over = texts.map(inSight).reduce((sum, t) => {
       const across = Math.min(t.right - stage.left, b.x) - Math.max(t.left - stage.left, a.x);
       const down = Math.min(t.bottom - stage.top, b.y) - Math.max(t.top - stage.top, a.y);
       return sum + Math.max(across, 0) * Math.max(down, 0);
@@ -100,6 +108,8 @@ const LOOK = `(() => {
 const places = new Set();
 async function look(state) {
   const where = state.talk ? `${state.view}, talk ${state.talk.id}` : state.view;
+  // A board that is just coming down from above is not in its place yet.
+  await game.until('!document.querySelector(".puzzle-board")?.getAnimations().length');
   for (const fault of await game.run(LOOK)) faults.add(`${where}: ${fault}`);
   const place = [state.view, state.variant, state.talk?.id, state.puzzle].filter(Boolean).join('-');
   if (places.has(place)) return;

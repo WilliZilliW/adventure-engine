@@ -124,6 +124,9 @@ export function handsOf(game, { width = 1280, def, wrong = () => {} }) {
         return choose(action.verb ?? 'look').then(() => true);
       case 'choose':
         await game.sleep(400);
+        // A long list of subjects has taken the place of the answers.
+        if (!(await is('.in-column')) && (await is('.topics .many[open]')))
+          await game.tap('.topics .many[open] .back');
         await game.tap(`.options button:nth-child(${action.option + 1})`);
         return true;
       case 'ask':

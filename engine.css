@@ -633,16 +633,14 @@ button {
 }
 
 /* A story with gaps, and drawings without names. */
-.gaps {
-  display: grid;
-  justify-items: center;
-  gap: calc(18 * var(--u));
-  width: calc(1300 * var(--u));
-  max-width: 100%;
+/* Its parts stand in the board itself, where the words can make room for everything else. */
+.gaps,
+.puzzle .table:not(.sized):not(:has(> .behind)):has(> .gaps) {
+  display: contents;
 }
 
 .gaps .story {
-  max-width: 100%;
+  max-width: min(100%, calc(1300 * var(--u)));
   font-size: 1.1em;
   line-height: 2.1;
 }
@@ -726,6 +724,9 @@ button {
   justify-content: center;
   gap: calc(10 * var(--u));
   max-width: calc(1300 * var(--u));
+  /* Of many only they are scrolled, and the buttons of the board stay where they are. */
+  flex: 0 1 auto;
+  min-height: max(44px, 64 * var(--u));
   max-height: calc(300 * var(--u));
   overflow: auto;
   scrollbar-width: thin;
@@ -743,8 +744,37 @@ button {
   pointer-events: none;
 }
 
+/* What fits into the chosen gap stands first. */
 .bank .word:disabled {
+  order: 1;
   opacity: 0.35;
+}
+
+/* A list of which a part is out of sight fades away at its lower edge until one has come to its end. */
+@property --fade {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@supports (animation-timeline: scroll(self)) {
+  .bank,
+  .captions .chips {
+    mask-image: linear-gradient(to top, transparent, #000 var(--fade));
+    animation: more-below linear both;
+    animation-timeline: scroll(self);
+  }
+}
+
+@keyframes more-below {
+  0%,
+  90% {
+    --fade: 24px;
+  }
+
+  100% {
+    --fade: 0px;
+  }
 }
 
 .gaps .status {
@@ -1378,6 +1408,29 @@ html:not(.still) .captions .more {
 
 .captions .topics details[open] > summary::before {
   content: "\25be";
+}
+
+/* A long list and the answers together would reach up to the faces. So the answers make room as long as it is open. */
+.captions:not(.in-column):has(.many[open]) .options {
+  display: none;
+}
+
+.captions .topics .back {
+  display: none;
+  margin-inline-start: auto;
+  text-decoration: underline;
+}
+
+.captions:not(.in-column):has(> .options > button) .many[open] .back {
+  display: inline;
+}
+
+.captions:not(.in-column) .many[open] {
+  flex: 3;
+}
+
+.captions:not(.in-column) .many .chips {
+  max-height: calc(250 * var(--u));
 }
 
 .captions .chips {

@@ -253,10 +253,12 @@ export async function openGame(url, { width = 1920, height = 1080, stored = {}, 
     problems,
     heard,
     state: async () => JSON.parse(await run('JSON.stringify(window.running.state)')),
-    /** Moves the text on until the player is in charge again. */
-    async settle(ms = 25_000) {
+    /** Moves the text on until the player is in charge again, or has something to read in front of them if it `stops` there. */
+    async settle(ms = 25_000, stops = false) {
       const end = Date.now() + ms * SLOW;
       while (await listen()) {
+        // What is said about a paper is said when it has been put away.
+        if (stops && (await run('window.running?.panels.open === true'))) break;
         if (Date.now() > end) throw new Error(`Still busy after ${ms * SLOW} ms: ${lastLine}`);
         // The click moves a text on. Beside a panel that has just opened it would close the panel, and while somebody only
         // walks it would lead them somewhere else.

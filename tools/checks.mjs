@@ -3062,6 +3062,7 @@ const onlookers = new Set([
   'the smallest phone has room for everything',
   'people are asked about what is known and shown what is carried',
   'with the keyboard the subjects are gone through one after another',
+  'a long list of subjects takes the place of the answers',
   'names are looked up in a register',
   'a witness is caught with what is known',
   'what has been said stays in sight in a column',

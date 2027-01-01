@@ -46,6 +46,7 @@ export const FI: Words = {
   // In a conversation, besides the answers
   askAbout: 'Kysy aiheesta',
   showThem: 'Näytä',
+  toAnswers: 'Takaisin vastauksiin',
 
   // What has been found out
   newNote: 'Nyt tiedät: {notes}',

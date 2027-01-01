@@ -173,7 +173,7 @@ Everything in the first two groups is built. What is still missing has a ✗ or 
 | Read again what was said | None of them | ✓ | |
 | Many answers side by side, so that they cover no faces | Not looked up | ✓ `answersBeside` | |
 | Earlier lines stay in sight while one talks | None of them | ✓ `textAt: 'column'` | |
-| Asking about what one knows, showing what one carries | By script. AGS and Visionaire have no list of topics of their own | ✓ `ask` and `show` of a question | |
+| Asking about what one knows, showing what one carries | By script. AGS and Visionaire have no list of topics of their own | ✓ `ask` and `show` of a question. What has not been asked yet stands first. More than six are a list that the player takes out, and the answers make room for it | |
 | Quarrels won with what was learned, witnesses who lie | By script | ✓ `duel`, `testimony`: they write an ordinary conversation | |
 
 ## Scenes that play by themselves

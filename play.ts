@@ -1941,19 +1941,43 @@ class Player<F extends Flags> implements Running<F> {
     this.act(action);
   }
 
-  /** What can be asked about, and what can be shown, in the conversation that is open. */
+  /** What had been tried when the player came to a question for the first time in this conversation. */
+  private readonly old = new Map<string, { notes: string[]; items: string[] }>();
+  /** So many conversations there have been since the page was opened. */
+  private talks = 0;
+
+  /**
+   * What can be asked about, and what can be shown, in the conversation that is open. What has not been tried yet stands
+   * first. Nothing changes its place while one talks.
+   */
   private topics(state: GameState<F>): Topics[] {
-    if (!state.talk) return [];
+    if (!state.talk) {
+      if (this.old.size > 0) this.talks++;
+      this.old.clear();
+      return [];
+    }
     const { def, show, tongue } = this;
-    const { notes, items } = topicsFor(def, state);
     const tried = triedTopics(def, state);
+    const question = `${this.talks}/${state.talk.id}/${state.talk.node}`;
+    const old = this.old.get(question) ?? tried;
+    this.old.set(question, old);
+    const offered = topicsFor(def, state);
+    const newFirst = (all: string[], before: string[]) => [
+      ...all.filter((id) => !before.includes(id)),
+      ...all.filter((id) => before.includes(id)),
+    ];
+    const notes = newFirst(offered.notes, old.notes);
+    const items = newFirst(offered.items, old.items);
+    const back = tongue.word('toAnswers');
     const carried = new Map(carriedItems(def, state, show.icons ?? {}).map((item) => [item.id, item]));
     const noteOf = (id: string) => this.now(def.notes?.[id]?.label ?? id);
     const itemOf = (id: string) => tongue.say(carried.get(id)?.name ?? id);
     return [
       {
         kind: 'ask',
+        question,
         label: tongue.word('askAbout'),
+        back,
         pick: (note) => this.answer({ type: 'ask', note }, noteOf(note)),
         all: notes.map((id) => {
           const { picture } = def.notes?.[id] ?? {};
@@ -1963,7 +1987,9 @@ class Player<F extends Flags> implements Running<F> {
       },
       {
         kind: 'present',
+        question,
         label: tongue.word('showThem'),
+        back,
         pick: (item) => this.answer({ type: 'present', item }, itemOf(item)),
         all: items.map((id) => ({
           id,

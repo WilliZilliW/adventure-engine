@@ -105,7 +105,7 @@ const tellOpen = async () => {
 const settle = async () => {
   await game.sleep(60);
   await game.until('!running.walking', 60_000);
-  await game.settle();
+  await game.settle(undefined, true);
   tell();
   await tellOpen();
 };

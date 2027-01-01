@@ -51,6 +51,8 @@ export const WORDS = {
   // In a conversation, besides the answers
   askAbout: 'Ask about',
   showThem: 'Show',
+  /** On a long list of subjects, which takes the place of the answers as long as it is open. */
+  toAnswers: 'Back to the answers',
 
   // What has been found out
   newNote: 'You know now: {notes}',
