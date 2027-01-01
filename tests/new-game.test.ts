@@ -49,6 +49,21 @@ it('begins a new game with its own name in every file', () => {
   for (const file of own) expect(read(file), file).not.toMatch(/my.adventure/i);
 });
 
+it('takes a title with every sign in it', () => {
+  const titles: [string, string, string][] = [
+    ["Trent's Last Case", `title: "Trent's Last Case"`, "<title>Trent's Last Case</title>"],
+    ['Salt & "Pepper"', `title: 'Salt & "Pepper"'`, '<title>Salt &amp; "Pepper"</title>'],
+    [`"It's" $& <b>`, `title: '"It\\'s" $& <b>'`, `<title>"It's" $&amp; &lt;b></title>`],
+  ];
+  titles.forEach(([title, inCode, inPage], i) => {
+    begin(`signs ${i}`, title);
+    const read = (file: string) => readFileSync(join(at, `signs ${i}`, file), 'utf8');
+    expect(read('src/show/presentation.ts')).toContain(inCode);
+    expect(read('index.html')).toContain(inPage);
+    JSON.parse(read('package.json'));
+  });
+});
+
 it('writes over nothing', () => {
   const folder = join(at, 'full');
   begin('full', 'Full');

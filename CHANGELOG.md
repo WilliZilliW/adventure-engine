@@ -2,6 +2,13 @@
 
 What each version means for a game that uses the engine. Newest first.
 
+## v0.13.0 (1 January 2027)
+
+No game has to change anything.
+
+- New: `tools/plan-chart.mjs` reads the steps of a plan before there is a game. It tells what is needed before it can be had, what is for nothing, what reaches back past a door that has shut and what can be missed, and draws one picture for each part, with the lines going round the boxes. Two games had written it for themselves. `docs/from-a-book.md` tells when to use it.
+- Mended: `tools/new-game.mjs` takes a title with any sign in it. "Trent's Last Case" ended a text of the code too early, and the new game did not start.
+
 ## v0.12.8 (1 January 2027)
 
 No game has to change anything, and nothing in the code is different.

@@ -249,6 +249,7 @@ Everything in the first two groups is built. What is still missing has a ✗ or 
 | Every order of actions is tried by a machine | None of them | ✓ `explore` | |
 | A machine plays the game through on the screen | T: by chance, all night | ✓ `tools/playthrough.mjs`, any game along the shortest way | |
 | The puzzle chart, drawn from the game itself | None of them: drawn by hand | ✓ `tools/review.mjs` | |
+| The puzzle chart of a plan, before there is a game | None of them | ✓ `tools/plan-chart.mjs`: tells whether it holds, and draws it | |
 | Things never used, texts said twice, too long or missing | V: some of it | ✓ `tools/review.mjs` | |
 | Templates for a new game | All | ✓ `tools/new-game.mjs`, `starter/` | |
 

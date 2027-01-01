@@ -24,6 +24,17 @@ if (existsSync(to) && readdirSync(to).some((name) => name !== '.git'))
 const id = basename(to)
   .toLowerCase()
   .replace(/[^a-z0-9]+/g, '-');
+/** The title as each kind of file has to write it: "Trent's Last Case" would end a text of the code too early. */
+const inFile = (file) => {
+  if (file.endsWith('.html')) return title.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  if (file.endsWith('.json')) return JSON.stringify(title).slice(1, -1);
+  return title;
+};
+/** In single quotes as everywhere in the code, or in double ones where that saves a backslash, as the formatter has it. */
+const inCode =
+  title.split("'").length > title.split('"').length
+    ? JSON.stringify(title)
+    : `'${title.replace(/[\\']/g, '\\$&')}'`;
 const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
 
 mkdirSync(to, { recursive: true });
@@ -36,7 +47,11 @@ renameSync(join(to, '_biome.json'), join(to, 'biome.json'));
 for (const file of readdirSync(to, { recursive: true })) {
   const path = join(to, String(file));
   if (!/\.(ts|css|html|json|md)$/.test(path)) continue;
-  const text = readFileSync(path, 'utf8').replaceAll('My Adventure', title).replaceAll('my-adventure', id);
+  // As functions, because `$&` in a title would mean something in a text.
+  const text = readFileSync(path, 'utf8')
+    .replaceAll("'My Adventure'", () => (path.endsWith('.ts') ? inCode : `'${inFile(path)}'`))
+    .replaceAll('My Adventure', () => inFile(path))
+    .replaceAll('my-adventure', id);
   const at = dirname(join(starter, String(file)));
   const moved = (whole, quote, address) => {
     const inEngine = relative(engine, resolve(at, address));

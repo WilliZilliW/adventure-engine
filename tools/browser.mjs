@@ -21,10 +21,10 @@ const PLACES = {
     '/opt/pw-browsers/chromium',
   ],
 }[process.platform];
-const CHROME =
+export const CHROME =
   process.env.CHROME ?? PLACES?.find((place) => existsSync(place)) ?? PLACES?.[0] ?? 'google-chrome';
 /** Chrome refuses to start for the root user of a container otherwise. */
-const ROOT = process.platform === 'linux' && process.getuid?.() === 0 ? ['--no-sandbox'] : [];
+export const ROOT = process.platform === 'linux' && process.getuid?.() === 0 ? ['--no-sandbox'] : [];
 /** Lets a computer without a graphics card draw with its processor. Others have no use for it. */
 const SOFTWARE = process.platform === 'linux' ? ['--enable-unsafe-swiftshader'] : [];
 

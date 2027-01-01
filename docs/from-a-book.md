@@ -176,7 +176,8 @@ Read [game-design.md](game-design.md), chapters Puzzles and Structure, and [puzz
 | Puzzle | What is in the way, and when it is seen | Clue 1 | Clue 2 | What people try first, and what they get | What it tells about the story | Why it is there at all |
 |---|---|---|---|---|---|---|
 
-5. Read the chart as somebody who has never seen it. For every step: **how would I have known?** If the answer is "one tries everything", mend it (P5).
+5. Write the steps down as `tools/plan-chart.mjs` wants them, and run it. It finds what is needed before it can be had, what is for nothing, what can be missed for ever, and what reaches back past a door that has shut. Nobody sees that by reading once there are more than twenty steps.
+6. Read the chart as somebody who has never seen it. For every step: **how would I have known?** If the answer is "one tries everything", mend it (P5).
 
 **Done when** the chart holds in every order, each chapter begins with something easy (S4, L1), and each puzzle comes out of the one idea or out of the people.
 
@@ -187,7 +188,7 @@ Show the maker, before anything is built, on one page if you can:
 - The story in five sentences, and the one idea
 - Who one is, and the people: what each wants, how each speaks
 - The places, and how one gets from one to another
-- The puzzle chart, as a picture. Write it as Mermaid into the plan, like the one that `npm run review` draws from the finished game: then the two can be laid side by side
+- The puzzle chart, as a picture, one for each chapter. Write its steps into `docs/plan-chart/steps.mjs`, and `node src/engine/tools/plan-chart.mjs docs/plan-chart/steps.mjs` tells whether it holds and draws it. `npm run review` later draws the same from the finished game: then the two can be laid side by side
 - The fifteen lines
 - What of the book is kept, changed and left out
 - Which parts of the engine are used, and what has to be built

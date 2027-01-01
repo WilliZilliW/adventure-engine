@@ -254,6 +254,7 @@ A game can use these in its own tests:
 - `core/puzzle.ts` finds puzzles that can not be solved, with `puzzleFaults`.
 - `core/notes.ts` finds notes, signs and conclusions that do not exist or lead nowhere, with `noteFaults`.
 - `core/rules.ts` makes the state of a named beginning, with `situation`.
+- `tools/plan-chart.mjs` reads the steps of a plan, before there is a game, tells whether they hold together and draws them, one picture for each part.
 - `tools/review.mjs` writes the review and the puzzle chart into a file.
 - `tools/playthrough.mjs` plays any game to its end on the screen, compares it with the rules and photographs every place.
 - `tools/try.mjs` does single things in a game with the mouse, from the command line. Its beginning lists the steps.
