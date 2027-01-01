@@ -145,6 +145,7 @@ async function facesIn(
   { name: way, faces, close }: Way,
   stuffs: Stuffs,
   notes: string[],
+  called = way,
 ) {
   if (!close) return undefined;
   const found: { face: Shot; piece: Piece }[] = [];
@@ -177,7 +178,7 @@ async function facesIn(
   for (let n = 2; n < 9 && (laid[0]?.film.scale ?? 0) < 1.9; n++) laid = layOutOn(n);
   const sheets = laid.map(({ film }) => withHeads(film, ({ name }) => heads.get(name) as Piece));
   const mine: Sheets = laid.map(({ film }, i) => ({
-    name: `film-${way}-face-${i + 1}`,
+    name: `film-${called}-face-${i + 1}`,
     film: { ...film, heads: true },
   }));
   return { mine, sheets, rest: heads.get('rest') as Piece };
@@ -256,6 +257,39 @@ const withHeads = (film: Film, headFor: (shot: Shot) => Piece): HTMLCanvasElemen
     }
   });
 
+/** Somebody whose head is painted: that of the figure itself, or of the one it is taken from. */
+interface Headed {
+  puppet: DrawnPuppet;
+  first: { shot: Shot; piece: Piece }[];
+  ways: Way[];
+  stuffs: Stuffs;
+}
+
+/** The figure from which another one has its head. */
+async function headFrom(key: string): Promise<Headed> {
+  const [puppet, planned] = [plan.figures?.[key] as DrawnPuppet | undefined, plan.films?.[key]];
+  if (!puppet || !planned) throw new Error(`No head can be taken from ${key}, who is not painted whole`);
+  const { first, ways } = await filmsOf(key, planned);
+  return {
+    puppet,
+    first,
+    ways,
+    stuffs: surest(first.map(({ shot, piece }) => stuffsOf(puppet, shot, piece))),
+  };
+}
+
+/** The faces that somebody needs, as `whose` has them. */
+function lentTo({ name, faces }: Way, whose: Headed, notes: string[]): Way {
+  const from = whose.ways.find((way) => way.faces[0]?.side === faces[0]?.side);
+  const wanted = faces.flatMap((face) => {
+    const found = from?.faces.find((one) => one.name === face.name);
+    if (!found)
+      notes.push(`${name} needs the face ${face.name}, and there is none where the head is taken from`);
+    return found ? [found] : [];
+  });
+  return { ...(from as Way), faces: wanted };
+}
+
 /** Figures that are painted whole in every position. */
 export async function cutFilms({ made, cut, notes }: Out, wanted: Wanted): Promise<void> {
   for (const [key, planned] of Object.entries(plan.films ?? {})) {
@@ -273,23 +307,26 @@ export async function cutFilms({ made, cut, notes }: Out, wanted: Wanted): Promi
     }));
     // What is seen better from the front or from behind has its colour from there.
     const stuffs = surest(all.first.map(({ shot, piece }) => stuffsOf(puppet, shot, piece)));
+    const lent = planned.headOf ? await headFrom(planned.headOf) : undefined;
+    const whose: Headed = lent ?? { puppet, first: all.first, ways, stuffs };
     const done = new Set<string>();
     if (ways.length === 0) notes.push(`film-${look.name} is not painted yet`);
     const heads: [Sheets[number], HTMLCanvasElement][] = [];
     // Whoever has faces has the same head in every position, from whatever side.
     const calm = ways.some(({ close }) => close)
       ? calmHeads(
-          puppet,
-          all.first.filter(({ shot }) =>
+          whose.puppet,
+          whose.first.filter(({ shot }) =>
             ways.some(({ films }) =>
               films.some(({ drawn }) => drawn.film.shots.some((one) => one.shot.side === shot.side)),
             ),
           ),
-          stuffs,
+          whose.stuffs,
         )
       : undefined;
     for (const way of ways) {
-      const faces = await facesIn(puppet, way, stuffs, notes);
+      const theirs = lent && way.faces.length > 0 ? lentTo(way, lent, notes) : way;
+      const faces = await facesIn(whose.puppet, theirs, whose.stuffs, notes, way.name);
       // Who has been painted standing once more, beside the steps, stands like that in the game.
       const anew = new Set<Shot['side']>();
       for (const { name, drawn } of way.films)
@@ -341,7 +378,7 @@ export async function cutFilms({ made, cut, notes }: Out, wanted: Wanted): Promi
           const fit = fitted(two.head, goal, two.turn, !speaks ? [1] : size === undefined ? SIZES : [size]);
           if (speaks) size ??= fit.size;
           if (fit.apart > 25) notes.push(`${where}: the head is not that of the faces`);
-          const seat = seated(goal, two.head, two.turn, fit, puppet.tall);
+          const seat = seated(goal, two.head, two.turn, fit, two.tall);
           const at = two.at.map((units, n) =>
             Number((units + (fit.by[n] as number) + (seat[n] as number)).toFixed(2)),
           );
@@ -422,12 +459,13 @@ export async function cutItems({ made, cut, notes }: Out): Promise<void> {
     const mask = inSize(small, raw.width, raw.height);
     ids.forEach((id, n) => {
       const { x, y, w, h } = boxes[n] as Box;
-      const { canvas } = cutOut(raw, mask, {
+      const box = {
         x: Math.round(x * by),
         y: Math.round(y * by),
         w: Math.floor(w * by),
         h: Math.floor(h * by),
-      });
+      };
+      const { canvas } = cutOut(raw, mask, box, 0, undefined, true);
       const round = boundsOf(canvas);
       if (!round) {
         notes.push(`item ${id} is not there`);

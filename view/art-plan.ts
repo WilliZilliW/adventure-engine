@@ -115,6 +115,12 @@ export interface FilmPlan extends FilmOf {
    * there: freckles go, the eyes change their colour and a child grows old.
    */
   face?: string[];
+  /**
+   * Whose painted head this one has, by the name of that figure: a rider is the same one who walks about, and is painted much
+   * smaller on a horse. The faces are taken from there and not painted again. Both dolls need the same head, turned the same
+   * way, and the other one has every face that this one needs. Cut this one again when the other one is painted anew.
+   */
+  headOf?: string;
   /** An animal, or anything else that wears nothing: a horse, a dragon. The painter is told so. */
   bare?: boolean;
   /**
@@ -125,7 +131,7 @@ export interface FilmPlan extends FilmOf {
   /**
    * For an animal of which three or more stand on a page (`each`), what so many equal ones are called: `a flock of equal
    * hens`, `a group of equal white horses`. Without it a painter takes the page for a lesson in painting, from the bare lines
-   * to the finished hen. It is not for people.
+   * to the finished hen. It is not for people, unless they ride one.
    */
   flock?: string;
   /**
@@ -371,6 +377,29 @@ export function wordsToThinkOf({
   return [...strange, ...silent];
 }
 
+const NUMBERS =
+  'one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen'.split(' ');
+const inWords = (count: number): string => NUMBERS[count - 1] ?? `${count}`;
+
+/** So many things stand beside each other on a sheet with this many of them: as large as they go. */
+export function acrossOf(count: number, [w, h]: [w: number, h: number]): number {
+  const cell = (across: number) => Math.min(w / across, h / Math.ceil(count / across));
+  return Array.from({ length: count }, (_, i) => i + 1).reduce(
+    (best, across) => (cell(across) > cell(best) ? across : best),
+    1,
+  );
+}
+
+/**
+ * Which row of a sheet the words speak of. One long list of things was painted as one long row: the second thing came twice,
+ * the fourth moved, and some came that nobody had drawn, in eight paintings out of eight.
+ */
+function rowName(row: number, rows: number): string {
+  if (row === 0) return 'Top row';
+  if (row === rows - 1) return 'Bottom row';
+  return rows === 3 ? 'Middle row' : `Row ${inWords(row + 1)} from the top`;
+}
+
 /** The words for a painter who paints over a drawing and must not move anything in it. */
 export function jobsOf(
   plan: ArtPlan,
@@ -419,11 +448,23 @@ export function jobsOf(
     });
   }
   items.forEach((ids, i) => {
-    const words = ids.map((id) => plan.items?.[id]?.words).join('; ');
+    const across = acrossOf(ids.length, [w, h]);
+    const rows = Array.from({ length: Math.ceil(ids.length / across) }, (_, n) =>
+      ids
+        .slice(n * across, (n + 1) * across)
+        .map((id) => plan.items?.[id]?.words)
+        .join('; '),
+    );
+    const named = rows
+      .map(
+        (row, n) => `${rows.length > 1 ? `${rowName(n, rows.length)}, from` : 'From'} left to right: ${row}.`,
+      )
+      .join(' ');
+    const each = ids.length === 1 ? 'the thing' : `each of its ${inWords(ids.length)} things`;
     jobs.push({
       out: `paintings/items-${i + 1}.webp`,
       images: [`sources/items-${i + 1}.png`],
-      prompt: `Repaint these separate things as ${plan.style}${even}. From left to right, row by row: ${words}. Keep every one exactly where it is, with the same outline, size and colour. The background stays plain empty paper of one even colour.`,
+      prompt: `Paint over the drawing, so that ${each} becomes the real thing, as ${plan.style}${even}. ${named} Everything that is drawn stays exactly where it is drawn, at the same angle and of the same size, and nothing else is added. The background stays the flat sage green of the drawing from edge to edge, clean and empty, also right under the things.`,
       w,
       h,
       seed: 4,

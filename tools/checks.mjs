@@ -1423,6 +1423,74 @@ const artChecks = {
     );
     assert.ok(large * 3 < turned, numbers.join());
   },
+  async 'whoever is seen in another way too keeps the painted head of the first one'(game) {
+    const round = async () => {
+      await game.run(
+        'window.lock = 0; window.given ??= {}; sources().then((made) => { window.made = made; })',
+      );
+      await game.run(`${paintOver}(made)`);
+      return JSON.parse(await game.run('made["jobs.json"]')).map(({ out }) => out.slice(10, -5));
+    };
+    await round();
+    const names = await round();
+    assert.ok(names.includes('film-ben-face-a') && names.includes('film-ben-other-face-blink'), names.join());
+    assert.deepEqual(
+      names.filter((name) => name.startsWith('film-tim-')),
+      ['film-tim-look', 'film-tim-1', 'film-tim-other-1'],
+      'nobody paints a face for him',
+    );
+    const seen = await game.run(`(async () => {
+      const load = async (from) => {
+        const image = new Image();
+        image.src = from;
+        await image.decode();
+        const canvas = document.createElement('canvas');
+        [canvas.width, canvas.height] = [image.width, image.height];
+        canvas.getContext('2d').drawImage(image, 0, 0);
+        return canvas;
+      };
+      // On his own paintings he has a green patch on the head, which is not seen in the game.
+      for (const [one, side] of [['tim-look'], ['tim-look', 'other'], ['tim-1'], ['tim-other-1', 'other']]) {
+        const canvas = await load(given['film-' + one]);
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#20c030';
+        for (const [x, y] of await pointsOn('tim', one, 'head', 0, -50, side)) ctx.fillRect(x - 9, y - 9, 18, 18);
+        given['film-' + one] = canvas.toDataURL('image/webp', 0.95);
+      }
+      window.made = await cut();
+      const { ben, tim } = JSON.parse(made.cut).films;
+      const heads = (films) => films.filter(({ film }) => film.heads).map(({ name, film }) => [name, film.shots.map(({ shot }) => shot.name)]);
+      let green = 0;
+      for (const { name } of tim) {
+        const canvas = await load(made['out/' + name + '.webp']);
+        const { data } = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
+        for (let i = 0; i < data.length; i += 4) if (data[i + 3] > 128 && data[i + 1] > 150 && data[i] < 90 && data[i + 2] < 110) green++;
+      }
+      const size = (films, end) => {
+        const { film } = films.find(({ name }) => name.endsWith(end));
+        return film.shots[0].size[1] / film.scale;
+      };
+      return { ben: heads(ben), tim: heads(tim), green, sizes: ['-face-1', '-other-face-1'].map((end) => size(tim, end) / size(ben, end)), notes: JSON.parse(made.notes),
+        held: tim.flatMap(({ film }) => film.heads ? [] : film.shots.map(({ head }) => !!head)) };
+    })()`);
+    const faces = ['rest', 'rest~a', 'rest~blink'];
+    assert.deepEqual(seen.tim, [
+      ['film-tim-face-1', faces],
+      ['film-tim-other-face-1', faces],
+    ]);
+    assert.deepEqual(
+      seen.ben.map(([, shots]) => shots),
+      [faces, faces],
+    );
+    assert.equal(seen.green, 0, 'his own head came along');
+    assert.ok(seen.held.length > 2 && seen.held.every(Boolean), 'he has no head in some position');
+    for (const size of seen.sizes)
+      assert.ok(Math.abs(size - 1) < 0.06, `the heads are ${seen.sizes} as large`);
+    assert.deepEqual(
+      seen.notes.filter((note) => /not painted|not that of/.test(note)),
+      [],
+    );
+  },
   async 'a long nose is cut off only where there is no room for it'(game) {
     const seen = await game.run(`(async () => {
       const { dressed, stamp } = await import('/view/plain.ts');
@@ -1689,6 +1757,57 @@ const artChecks = {
     })()`);
     assert.ok(seen[0] > 97, `only ${seen[0]} % of the collar was there to begin with`);
     assert.equal(seen[1], seen[0], 'some of the collar went behind the head');
+  },
+  async 'a spear before the hair stays with the hand that holds it, and the hair behind it with the head'(
+    game,
+  ) {
+    const seen = await game.run(`(async () => {
+      const { dressed, stamp } = await import('/view/plain.ts');
+      const { canvasOf } = await import('/tools/art/paint-over.ts');
+      const { stuffsOf } = await import('/tools/art/even.ts');
+      const { inTwo } = await import('/tools/art/heads.ts');
+      const bones = [
+        { id: 'horse', at: [0, 0], box: { w: 160, h: 220, joint: [80, 220] }, shows: ['plain'] },
+        { id: 'body', at: [0, -200], box: { w: 80, h: 100, joint: [40, 100] }, shows: ['plain'] },
+        { id: 'head', at: [0, -290], box: { w: 60, h: 70, joint: [30, 70] }, shows: ['plain'] },
+        { id: 'spear', at: [-22, -200], box: { w: 8, h: 190, joint: [4, 190] }, shows: ['plain'] },
+      ];
+      // Drawn in two colours, and painted in one.
+      const dolls = [['#d8b25c', '#c39a62', 0], ['#b98a4a', '#b98a4a', 2]].map(([hair, wood, by]) =>
+        dressed({ tall: 400, moves: { rest: { ms: 1000, frames: [[0, {}]] } }, bones }, (ctx, { id, box }) => {
+          const fill = (colour, ...at) => { ctx.fillStyle = colour; ctx.fillRect(...at); };
+          const { w, h } = box;
+          if (id === 'horse') return fill('#e8e4da', 0, 0, w, h);
+          if (id === 'body') return fill('#9aa4ac', 0, 0, w, h);
+          if (id === 'spear') {
+            // The painter holds it a little farther in, and the line round it is open at both ends.
+            fill('#2c241e', by, 0, w - by, h);
+            return fill(wood, by + 1, 0, w - by - 2, h);
+          }
+          fill(hair, 0, 0, 34, h);
+          fill('#efc6a8', 34, 0, 26, h);
+          fill('#efc6a8', 20, 50, 40, 20);
+        }));
+      const shot = { name: 'rest', move: 'rest', at: 0 };
+      const source = canvasOf(400, 960, (ctx) => stamp(ctx, dolls[1], {}, 200, 900, 2));
+      const piece = { source, joint: [200, 900], density: 2 };
+      const { head, body, tall } = inTwo(dolls[0], shot, piece, stuffsOf(dolls[0], shot, piece));
+      const share = (canvas, x, y, w, h) => {
+        const { data } = canvas.getContext('2d').getImageData(x, y, w, h);
+        let n = 0;
+        for (let i = 3; i < data.length; i += 4) if (data[i] > 200) n++;
+        return Math.round((n / (w * h)) * 100);
+      };
+      // The spear is between x 152 and 164, and the head goes from y 180 to 320, x 140 to 260.
+      return { spear: share(body, 154, 190, 8, 120), taken: share(head.source, 154, 190, 8, 110),
+        lock: share(head.source, 142, 190, 6, 110), left: share(body, 142, 190, 6, 110), face: share(head.source, 180, 190, 70, 110), tall };
+    })()`);
+    assert.ok(seen.spear > 97, `only ${seen.spear} % of the spear is in the hand`);
+    assert.ok(seen.taken < 3, `${seen.taken} % of the spear goes with the head`);
+    assert.ok(seen.lock > 90 && seen.left < 10, `the hair behind it: ${seen.lock} and ${seen.left} %`);
+    assert.ok(seen.face > 97, `only ${seen.face} % of the face`);
+    // With the horse under them somebody is no larger.
+    assert.ok(seen.tall > 380 && seen.tall <= 400, `${seen.tall}`);
   },
   async 'grainy paper beside a white collar is paper, and the collar stays'(game) {
     const seen = await game.run(`(async () => {
@@ -2029,6 +2148,49 @@ const artChecks = {
     })()`);
     for (const [what, share] of Object.entries(seen.stays)) assert.ok(share > 97, `${what}: ${share} %`);
     for (const [what, share] of Object.entries(seen.goes)) assert.ok(share < 3, `${what}: ${share} % left`);
+  },
+  async 'a shadow in grey pencil on the green goes as well, and hooves that were painted wider or lower stay'(
+    game,
+  ) {
+    const seen = await game.run(`(async () => {
+      const { canvasOf, cutOut } = await import('/tools/art/paint-over.ts');
+      const box = (ctx, colour, ...at) => { ctx.fillStyle = colour; ctx.fillRect(...at); };
+      const painting = canvasOf(320, 320, (ctx) => {
+        box(ctx, '#bec7b7', 0, 0, 320, 320);
+        // Between the hooves the pencil lies as dense as a wash, and beside them in lines.
+        box(ctx, '#8b8c93', 90, 272, 150, 12);
+        for (let y = 262; y < 292; y += 4) box(ctx, '#94959b', 60, y, 200, 2);
+        box(ctx, '#3a2c24', 78, 78, 164, 104);
+        box(ctx, '#f6f5f0', 80, 80, 160, 100);
+        for (const x of [90, 190]) {
+          box(ctx, '#3a2c24', x - 2, 176, 34, 90);
+          box(ctx, '#f6f5f0', x, 170, 30, 90);
+          // Wider than it was drawn.
+          box(ctx, '#2c241e', x - 7, 256, 44, 32);
+          box(ctx, '#6b4a3a', x - 5, 258, 40, 28);
+          // A light down to its edge is grey, and takes the place of the line there.
+          box(ctx, '#a8a5a2', x + 8, 262, 12, 26);
+        }
+      });
+      const mask = canvasOf(320, 320, (ctx) => {
+        box(ctx, '#f4f0e6', 80, 80, 160, 100);
+        for (const x of [90, 190]) {
+          box(ctx, '#f4f0e6', x, 170, 30, 90);
+          box(ctx, '#574d48', x, 258, 30, 20);
+        }
+      });
+      const { canvas } = cutOut(painting, mask, { x: 0, y: 0, w: 320, h: 320 }, 60, undefined, true);
+      const { data } = canvas.getContext('2d').getImageData(0, 0, 320, 320);
+      const share = (x, y, w, h) => {
+        let n = 0;
+        for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (data[(j * 320 + i) * 4 + 3] > 128) n++;
+        return Math.round((n / (w * h)) * 100);
+      };
+      return { hooves: [share(85, 258, 40, 28), share(185, 258, 40, 28)], lights: [share(98, 262, 12, 26), share(198, 262, 12, 26)], between: share(130, 260, 50, 32), beside: share(60, 260, 20, 32) };
+    })()`);
+    for (const share of seen.hooves) assert.ok(share > 95, `only ${share} % of a hoof`);
+    for (const share of seen.lights) assert.ok(share > 88, `only ${share} % of the light on a hoof`);
+    assert.ok(seen.between < 3 && seen.beside < 3, `shadow: ${seen.between} and ${seen.beside} % left`);
   },
   async 'one sees through a bow and through narrow slits, and a light on dark cloth stays'(game) {
     const seen = await game.run(`(async () => {
@@ -2852,7 +3014,9 @@ const pageOf = (name) => {
         ? 'art-beside-plan'
         : name.startsWith('what is put on is drawn over')
           ? 'art-wide-plan'
-          : 'art-plan';
+          : name.startsWith('whoever is seen in another way')
+            ? 'art-rider-plan'
+            : 'art-plan';
     return new URL(`../../tools/art/index.html?plan=/tests/room/${plan}.ts`, url).href;
   }
   if (name in recordChecks) return new URL('?record', url).href;

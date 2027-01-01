@@ -434,6 +434,8 @@ export function movedBy(
 
 /** The width of a brush that finds its way round a figure, but not into it through a gap in the outline. In pixels, halved. */
 const BRUSH = 4;
+/** So much darker than what is on both sides of it a line of the pen is. */
+const FINE = 12;
 
 /** Every place of a disc round a pixel. */
 export function discOf(radius: number): [number, number][] {
@@ -949,13 +951,42 @@ export function cutOut(
     // A pencil has a little colour of its own, so a dense shadow is not quite the paper made darker. That is still a shadow,
     // unless something close by was drawn like it: a grey shoe is painted a little wider than it was drawn.
     const isLikeDrawn = (i: number) => isDrawnNear(i, labAt(calm, i * 4));
+    /**
+     * A grey hoof or a heel can be painted lower than it was drawn, and the light at its edge is as grey as a pencil. But no
+     * line lies between that and the rest of it, and a shadow lies beyond the line.
+     */
+    const isPen = (i: number) => {
+      const light = lightAt(i);
+      return light < 35 || [3, 3 * w].some((by) => Math.min(lightAt(i - by), lightAt(i + by)) - light > FINE);
+    };
+    const lightAt = (i: number) => labAt(pixels, i * 4)[0];
+    const own = isGreen
+      ? flood(
+          w,
+          h,
+          Array.from({ length: w * h - low }, (_, n) => low + n).filter(
+            (i) => !isFree(i) && !outside[i] && !isPen(i),
+          ),
+          (i) => i >= low && !outside[i] && (near[i * 4 + 3] as number) > 0 && !isPen(i),
+        )
+      : undefined;
+    /** Grey and darker than the green, where nothing was drawn and nothing like it is near. */
+    const isPencil = (i: number, seen: Lab) =>
+      isGreen &&
+      isFree(i) &&
+      !own?.[i] &&
+      seen[0] > 35 &&
+      seen[0] < paper[0] - 4 &&
+      Math.hypot(seen[1], seen[2]) < 9 &&
+      !isDrawnNear(i, seen);
     const isShadow = (i: number) => {
       if (i < low) return false;
       const [sharp, sa, sb] = labAt(pixels, i * 4);
       if (sharp < 18 || Math.hypot(sa, sb) > 18) return false;
       const [light, a, b] = labAt(calm, i * 4);
       const free = isFree(i);
-      // On green a shadow is green, and the light on a hoof is grey.
+      // On green a shadow is green, and the light on a hoof is grey. Only a pencil makes it grey as well.
+      if (isPencil(i, [light, a, b])) return sharp > light - 21;
       if (hueLeft([light, a, b]) < 0.45) return false;
       // The line round a foot is much darker than what is beside it, and the lines of a hatched shadow only a little.
       if (light < 28 || sharp < light - 21) return false;
@@ -995,6 +1026,7 @@ export function cutOut(
       if (i < low || (drawing[i * 4 + 3] as number) > 128) return false;
       return [broad, calm].some((from) => {
         const [light, a, b] = labAt(from, i * 4);
+        if (isPencil(i, [light, a, b])) return true;
         if (hueLeft([light, a, b]) < 0.45) return false;
         const dark = light / paper[0];
         const off = Math.hypot(a - paper[1] * dark, b - paper[2] * dark);

@@ -2,6 +2,16 @@
 
 What each version means for a game that uses the engine. Newest first.
 
+## v0.12.6 (1 January 2027)
+
+No game has to change anything. Run `art.mjs cut` again for whoever holds something long before the hair, and for whoever stands on green with a pencil shadow under them.
+
+- New: `headOf` of a film, for somebody who is seen in another way too: `headOf: 'george'` gives a rider the painted head and the faces of the one who walks about. No faces are asked for then, and `art.mjs sources` takes away those that were.
+- Mended: a spear before the hair stays whole and in the hand. Wood is as brown as hair, so pieces of it went with the head and nodded with it. How it was painted is measured where only paper is round it.
+- Mended: the head of somebody on a horse is looked for in the measure of the head, and not of horse and rider together. The collar was taken to be as large as the whole head.
+- Mended: the words for a sheet of carried things tell them row by row, and ask for the green of the drawing. As one long list they were painted as one long row, with some of them twice. Run `art.mjs sources items` again for a sheet that has not been painted yet.
+- Mended: a shadow in grey pencil on green ground is cut away as a painted one is. Scraps of it stood between the hooves.
+
 ## v0.12.5 (31 December 2026)
 
 No game has to change anything. Do not cut with v0.12.4: run `art.mjs cut` again for whoever was cut with it.

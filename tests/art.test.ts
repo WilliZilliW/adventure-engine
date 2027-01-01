@@ -22,6 +22,7 @@ import { merged, mergedJobs, namesIn } from '../tools/art/merged';
 import { movedSheets } from '../tools/art-moved.mjs';
 import {
   type ArtPlan,
+  acrossOf,
   type Detail,
   type Job,
   jobsOf,
@@ -783,6 +784,43 @@ describe('the sheet of a place', () => {
   });
   it('is as large as the picture without it', () => {
     expect(new Set(sizes().map(([, w, h]) => `${w} x ${h}`))).toEqual(new Set(['1344 x 752']));
+  });
+});
+
+describe('the sheet of carried things', () => {
+  const named = [
+    'cup',
+    'rope',
+    'bell',
+    'boot',
+    'kite',
+    'loaf',
+    'drum',
+    'coin',
+    'fern',
+    'lamp',
+    'bone',
+    'key',
+  ];
+  const wordsOf = (count: number) => {
+    const ids = named.slice(0, count);
+    const items = Object.fromEntries(ids.map((id) => [id, { words: `a ${id}`, paint: [] }]));
+    const plan = { folder: '', out: '', cut: '', style: 'a watercolour', items };
+    return jobsOf(plan, { items: [ids] })[0]?.prompt ?? '';
+  };
+  it('is told row by row, as its things stand on it', () => {
+    expect(acrossOf(12, [1344, 752])).toBe(4);
+    const prompt = wordsOf(12);
+    expect(prompt).toContain('each of its twelve things becomes the real thing, as a watercolour');
+    expect(prompt).toContain('Top row, from left to right: a cup; a rope; a bell; a boot. Middle row, from');
+    expect(prompt).toContain(
+      'a coin. Bottom row, from left to right: a fern; a lamp; a bone; a key. Everything',
+    );
+  });
+  it('speaks of no rows when there is one, and of one thing as one', () => {
+    expect(acrossOf(2, [1344, 752])).toBe(2);
+    expect(wordsOf(2)).toContain(', in soft even light. From left to right: a cup; a rope. Everything');
+    expect(wordsOf(1)).toContain('so that the thing becomes the real thing');
   });
 });
 

@@ -1,6 +1,6 @@
 import { apartFrom, toLab } from '../../core/colour';
 import { facesOf, headIn, headOf, poseOf, type Shot, shotsOf } from '../../core/film';
-import { type ArtPlan, CLOSE, type FilmPlan, type SheetPlan, type Side } from '../../view/art-plan';
+import { type ArtPlan, acrossOf, CLOSE, type FilmPlan, type SheetPlan, type Side } from '../../view/art-plan';
 import type { DrawnPuppet } from '../../view/figures';
 import { type DrawnFilm, drawFilm, keyOf, reachOf, SPARE } from '../../view/films';
 import { loadImage } from '../../view/painted';
@@ -523,7 +523,6 @@ export const partOf = (
 
 /** So many carried things go on one sheet, and still have some detail. */
 const MOST = 15;
-const cell = (across: number, count: number) => Math.min(W / across, H / Math.ceil(count / across));
 
 /** Carried things on sheets, in a grid. */
 export function itemsOf(): {
@@ -535,10 +534,7 @@ export function itemsOf(): {
   const all = Object.entries(plan.items ?? {});
   return Array.from({ length: Math.ceil(all.length / MOST) }, (_, n) => {
     const some = all.slice(n * MOST, (n + 1) * MOST);
-    // As large as they go.
-    const across = Array.from({ length: some.length }, (_one, i) => i + 1).reduce((best, wide) =>
-      cell(wide, some.length) > cell(best, some.length) ? wide : best,
-    );
+    const across = acrossOf(some.length, [W, H]);
     const [cw, ch] = [W / across, H / Math.ceil(some.length / across)];
     const boxes = some.map((_one, i) => ({
       x: Math.round((i % across) * cw),

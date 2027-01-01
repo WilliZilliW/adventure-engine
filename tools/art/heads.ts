@@ -91,6 +91,9 @@ const PEN = 68;
 /** And so much darker than what is on both sides of it. Between a neck in the light and a white collar it is often pale. */
 const PALE_PEN = 12;
 
+/** Nobody is more heads high than this. A rider is, together with the horse, and has no larger collar for that. */
+const HEADS = 6.5;
+
 /** What is neither of the head nor of the rest. */
 const NOBODY = 2;
 
@@ -110,11 +113,12 @@ function byColour(
   toNeck: (i: number) => number,
   tall: number,
   known: [head: Lab[], rest: Lab[]],
+  isHeld: Uint8Array,
 ): Uint8Array {
   const [room, round] = [COLLAR * tall, ROUND_NECK * tall];
   const full = (i: number) => (pixels[i * 4 + 3] as number) > 128;
   const isUnsure = (i: number) =>
-    above(i) > 0 && (head[i] as number) < room && (rest[i] as number) < room && full(i);
+    above(i) > 0 && (head[i] as number) < room && (rest[i] as number) < room && full(i) && !isHeld[i];
   const counts = [new Map<string, number>(), new Map<string, number>()] as const;
   const hues = [new Map<string, number>(), new Map<string, number>()] as const;
   const all = [0, 0] as [number, number];
@@ -124,7 +128,7 @@ function byColour(
   const hueOf = (i: number) => hueFor(labAt(pixels, i * 4));
   const near: number[] = [];
   for (let i = 0; i < w * h; i++) {
-    if (!full(i) || toNeck(i) > round) continue;
+    if (!full(i) || toNeck(i) > round || isHeld[i]) continue;
     if (isUnsure(i)) near.push(i);
     const which = above(i) > 0 && (head[i] as number) < (rest[i] as number) ? 0 : 1;
     // Only what the drawing has there as well is certain. A collar is mostly near the neck, and a light on it is nowhere else,
@@ -138,7 +142,7 @@ function byColour(
     all[which]++;
   }
   const belongs = Uint8Array.from({ length: w * h }, (_, i) =>
-    Number(above(i) > 0 && (head[i] as number) < (rest[i] as number)),
+    Number(above(i) > 0 && (head[i] as number) < (rest[i] as number) && !isHeld[i]),
   );
   if (all[0] < 50 || all[1] < 50) return belongs;
   // From behind there is hardly any skin that surely is the head, and the nape would go to the coat. What is known about the
@@ -217,13 +221,16 @@ function byColour(
     );
     for (const i of back) ofHead[i] = 0;
   }
-  // Whatever does not hang together with its own side is a light on the cloth, or a shadow on the skin.
+  // Whatever does not hang together with its own side is a light on the cloth, or a shadow on the skin. What only a held thing
+  // joins to the clothes is a lock of hair behind it.
   const sure = (which: number) =>
     (function* () {
-      for (let i = 0; i < w * h; i++) if (full(i) && !isNear.has(i) && belongs[i] === which) yield i;
+      for (let i = 0; i < w * h; i++)
+        if (full(i) && !isNear.has(i) && !isHeld[i] && belongs[i] === which) yield i;
     })();
   const [mine, others] = [1, 0].map((which) =>
-    flood(w, h, sure(which), (i) => full(i) && ofHead[i] === which),
+    // A lock that looks out on the farther side of a spear hangs together with the hair behind it.
+    flood(w, h, sure(which), (i) => full(i) && (ofHead[i] === which || (which === 1 && isHeld[i] === 1))),
   ) as [Uint8Array, Uint8Array];
   for (const i of near) {
     if (ofHead[i] && !mine[i]) ofHead[i] = 0;
@@ -273,7 +280,8 @@ function byColour(
   // An open mouth can be as red as the dress, and a line of the pen lead from it to the collar. But what the head shuts in on
   // all sides is the head, or one looks through its mouth. A hand before the face was drawn with the rest and stays there.
   const isOpen = (i: number) =>
-    ofHead[i] !== 1 && ((head[i] as number) > 0 || [i - 1, i + 1, i - w, i + w].some((n) => !full(n)));
+    ofHead[i] !== 1 &&
+    (isHeld[i] === 1 || (head[i] as number) > 0 || [i - 1, i + 1, i - w, i + w].some((n) => !full(n)));
   const reached = flood(
     w,
     h,
@@ -440,6 +448,130 @@ function isBefore(head: Float32Array, above: (i: number) => number): boolean {
   return below > all * BEFORE;
 }
 
+/** So far beside its drawing a thing is painted that is held before a head, as a part of the height of the figure. */
+const SLIPS = 0.02;
+/** So much of a stuff is drawn higher than any collar if it is held and not worn. */
+const HIGH = 0.25;
+/** What lies this near the head tells how it was painted, in the same measure. */
+const BESIDE = 0.5;
+/** So many points that hang together are more than an odd colour at an edge. */
+const SPECK = 40;
+/** The edge of a held thing is measured in pieces of so many points. */
+const PIECE = 6;
+
+/** How far every pixel is from the nearest one of these. */
+const farFromThese = (w: number, h: number, isOne: (i: number) => boolean): Float32Array =>
+  farFrom(
+    canvasOf(w, h, (ctx) => {
+      const data = ctx.createImageData(w, h);
+      for (let i = 0; i < w * h; i++) data.data[i * 4 + 3] = isOne(i) ? 255 : 0;
+      ctx.putImageData(data, 0, 0);
+    }),
+  );
+
+/** Here and there a few points at the edge of a thing have a colour of their own. They are no clothes. */
+function withSpecks(w: number, h: number, isThing: Uint8Array, isDrawn: (i: number) => boolean): Uint8Array {
+  const all = Uint8Array.from(isThing);
+  const asked = Uint8Array.from(isThing);
+  for (let start = 0; start < w * h; start++) {
+    if (asked[start] || !isDrawn(start)) continue;
+    const speck = [start];
+    asked[start] = 1;
+    for (let n = 0; n < speck.length; n++) {
+      const i = speck[n] as number;
+      for (const next of [i - 1, i + 1, i - w, i + w]) {
+        if (asked[next] !== 0 || !isDrawn(next)) continue;
+        asked[next] = 1;
+        speck.push(next);
+      }
+    }
+    if (speck.length < SPECK) for (const i of speck) all[i] = 1;
+  }
+  return all;
+}
+
+/** The line through most of these points, whatever a few of them do. Straight on where there are too few. */
+function lineThrough(points: [number, number][]): (at: number) => number {
+  const middle = (all: number[]) => all.sort((a, b) => a - b)[all.length >> 1] ?? 0;
+  if (points.length < 4) return () => middle(points.map(([, y]) => y));
+  const slope = middle(
+    points.flatMap(([x, y], i) => points.slice(i + 1).map(([x2, y2]) => (y2 - y) / (x2 - x))),
+  );
+  const start = middle(points.map(([x, y]) => y - slope * x));
+  return (at) => start + slope * at;
+}
+
+/**
+ * What is held, where it was painted. That is a little beside the drawing and at a slightly other angle, or it is a little wider.
+ * How much one sees where there is nothing but paper round it, and before the head it goes straight on: the hair behind it can
+ * have its colour there.
+ */
+function asPainted(
+  pixels: Uint8ClampedArray,
+  [w, h]: [number, number],
+  held: Uint8Array,
+  isFree: (i: number) => boolean,
+  reach: number,
+): Uint8Array {
+  if (!held.includes(1)) return held;
+  const [out, within] = [1, 0].map((which) => farFromThese(w, h, (i) => held[i] === which)) as [
+    Float32Array,
+    Float32Array,
+  ];
+  /** How far outside of its drawing, and less than nothing inside of it. */
+  const outside = (i: number) => (held[i] ? 1 - (within[i] as number) : (out[i] as number));
+  /** On which side of it: left, right, above or below. */
+  const sideOf = (i: number) => {
+    const [x, y] = [1, w].map((by) => outside(i + by) - outside(i - by)) as [number, number];
+    return Math.abs(x) >= Math.abs(y) ? Number(x > 0) : 2 + Number(y > 0);
+  };
+  const along = (i: number, side: number) => (side < 2 ? Math.floor(i / w) : i % w);
+  const steps = Math.ceil(reach);
+  const isFull = (i: number) => (pixels[i * 4 + 3] as number) > 128;
+  const near: number[] = [];
+  // Of each short piece of an edge, how much of the painting is how far outside.
+  const pieces = [0, 1, 2, 3].map(() => new Map<number, [number, number][]>());
+  for (let i = w; i < w * (h - 1); i++) {
+    const far = Math.round(outside(i));
+    if (far > steps) continue;
+    near.push(i);
+    if (far < -steps || !isFree(i)) continue;
+    const side = sideOf(i);
+    const piece = Math.floor(along(i, side) / PIECE);
+    const found = pieces[side] as Map<number, [number, number][]>;
+    if (!found.has(piece))
+      found.set(
+        piece,
+        Array.from({ length: 2 * steps + 1 }, () => [0, 0]),
+      );
+    const one = found.get(piece)?.[far + steps];
+    if (one) one[isFull(i) ? 1 : 0]++;
+  }
+  const ends = pieces.map((found) =>
+    lineThrough(
+      [...found].flatMap(([piece, far]) => {
+        const counted = far.flatMap(([no, yes], at) =>
+          no + yes > 0 ? [{ at: at - steps, share: yes / (no + yes) }] : [],
+        );
+        const last = counted.findLastIndex(({ share }) => share > 0.5);
+        const [inmost] = counted;
+        if (!inmost || last < 0 || last === counted.length - 1) return [];
+        // Between two points too: an edge that is a little aslant moves by less than one of them.
+        const end = counted.reduce((sum, { share }) => sum + share, inmost.at - 1);
+        return [[(piece + 0.5) * PIECE, end] as [number, number]];
+      }),
+    ),
+  );
+  const all = new Uint8Array(w * h);
+  for (const i of near) {
+    const side = sideOf(i);
+    const end = ends[side]?.(along(i, side)) ?? 0;
+    // And the line of the pen round it.
+    if (isFull(i) && outside(i) <= Math.min(end, reach) + 1) all[i] = 1;
+  }
+  return all;
+}
+
 /**
  * The head and the rest of a painted figure. A hand before the face stays with the rest. Nothing for whoever has no head.
  * `stuffs` are the colours in which this figure is painted, if they are known.
@@ -455,6 +587,8 @@ export function inTwo(
       body: HTMLCanvasElement;
       turn: number;
       at: [number, number];
+      /** How tall whoever has this head is, without a horse under them. */
+      tall: number;
       before?: true;
       behind?: (i: number) => boolean;
     }
@@ -499,15 +633,53 @@ export function inTwo(
       head: { source: part((i) => mine(i) + line), joint: neck, density },
       body: part((i) => under - mine(i)),
       before: true,
+      tall: puppet.tall,
       ...held,
     };
   }
+  let highest = 0;
+  head.forEach((far, i) => {
+    if (far === 0) highest = Math.max(highest, above(i) / density);
+  });
+  const tall = Math.min(puppet.tall, highest * HEADS);
+  // The lines of the pen are the same everywhere, on a collar too, and tell nothing.
+  const [onHead, onRest] = drawn.map((one) => surely(pixelsOf(one), w, h, allRound(tall, density))) as [
+    string[],
+    string[],
+  ];
+  // No collar is drawn as high as this. It is a hand before the face or a spear beside it, and wood is as brown as hair. So
+  // the drawing tells where that is, down to the collar.
+  const ofRest = pixelsOf(drawn[1]);
+  const isDrawn = (i: number) => (rest[i] as number) === 0;
+  const stuffCount = new Map<string, [high: number, low: number]>();
+  for (let i = 0; i < w * h; i++) {
+    const stuff = isDrawn(i) ? stuffAt(ofRest, i) : '';
+    if (!stuff) continue;
+    const found = stuffCount.get(stuff) ?? [0, 0];
+    found[above(i) > COLLAR * tall * density ? 0 : 1]++;
+    stuffCount.set(stuff, found);
+  }
+  // The point of the spear is of steel like the armour, and that is no held thing.
+  const alsoWorn = new Set(onHead);
+  const onlyHeld = new Set(
+    [...stuffCount].flatMap(([stuff, [high, low]]) =>
+      high > (high + low) * HIGH && !alsoWorn.has(stuff) ? [stuff] : [],
+    ),
+  );
+  const isOfHeld = Uint8Array.from({ length: w * h }, (_, i) =>
+    Number(onlyHeld.size > 0 && isDrawn(i) && onlyHeld.has(stuffAt(ofRest, i))),
+  );
+  const carried = onlyHeld.size > 0 ? withSpecks(w, h, isOfHeld, isDrawn) : isOfHeld;
+  /** How far the nearest of the clothes is. */
+  const worn = carried.includes(1)
+    ? farFromThese(w, h, (i) => (rest[i] as number) === 0 && !carried[i])
+    : rest;
   const drawnNear = (
     part: HTMLCanvasElement,
     far: number,
     counts = (_: number) => true,
   ): Map<string, number> => {
-    const [pixels, round] = [pixelsOf(part), far * puppet.tall * density];
+    const [pixels, round] = [pixelsOf(part), far * tall * density];
     const found = new Map<string, number>();
     for (let i = 0; i < w * h; i++) {
       const stuff = toNeck(i) < round && counts(i) ? stuffAt(pixels, i) : '';
@@ -516,7 +688,7 @@ export function inTwo(
     return found;
   };
   // Of the clothes only what comes near the head. A white apron on the chest is no collar, and a pale chin would go to it.
-  const comesNear = (i: number) => (head[i] as number) < COLLAR * puppet.tall * density;
+  const comesNear = (i: number) => (head[i] as number) < COLLAR * tall * density && !carried[i];
   const known = drawn.map((part, which) => {
     if (!stuffs) return [];
     const found = drawnNear(part, ROUND_NECK, which === 1 ? comesNear : undefined);
@@ -526,14 +698,26 @@ export function inTwo(
       return colour ? [colour] : [];
     });
   }) as [Lab[], Lab[]];
+  const slips = SLIPS * tall * density;
+  const isThing = asPainted(
+    pixelsOf(source),
+    [w, h],
+    carried,
+    (i) =>
+      (head[i] as number) > 2 * slips &&
+      (head[i] as number) < BESIDE * tall * density &&
+      (worn[i] as number) > 2 * slips,
+    slips,
+  );
   const mineOf = byColour(
     pixelsOf(source),
     [w, h],
-    [head, rest],
+    [head, worn],
     above,
     toNeck,
-    puppet.tall * density,
+    tall * density,
     known,
+    isThing,
   );
   /** How much of what is round each point is of this kind, 0 to 1. */
   const softly = (isIt: (which: number) => boolean): Float32Array => {
@@ -559,11 +743,7 @@ export function inTwo(
     .map((found) => [...found].sort(([, a], [, b]) => b - a)[0])
     .find((one) => one && one[1] > 20);
   const neckIs = atJoint && stuffs?.get(atJoint[0])?.colour;
-  // Hair that hangs down before the shoulders is the same as on the head, and it is always behind the face. The lines of the
-  // pen are the same everywhere, on a collar too, and tell nothing.
-  const [onHead, onRest] = drawn.map((one) =>
-    surely(pixelsOf(one), w, h, allRound(puppet.tall, density)),
-  ) as [string[], string[]];
+  // Hair that hangs down before the shoulders is the same as on the head, and it is always behind the face.
   const hair = new Set(onHead);
   if (atJoint) hair.delete(atJoint[0]);
   const [hanging, others] = [true, false].map((which) =>
@@ -580,7 +760,7 @@ export function inTwo(
   const { source: longer, ends } = reaching(
     share((i) => ((ofHead[i] as number) > 0.5 ? 1 : 0)),
     source,
-    puppet.tall * density,
+    tall * density,
     above,
     neckIs,
     known[0].filter((colour) => colour !== neckIs),
@@ -597,9 +777,11 @@ export function inTwo(
     body: share((i) => (mineOf[i] === NOBODY ? 0 : Math.min((1 - (notOfBody[i] as number)) * 2, 1))),
     // At the joint itself the head goes into the clothes.
     behind: (i) =>
-      above(i) > SEAT * puppet.tall * density &&
-      (hanging[i] as number) < COLLAR * puppet.tall * density &&
+      !isThing[i] &&
+      above(i) > SEAT * tall * density &&
+      (hanging[i] as number) < COLLAR * tall * density &&
       (hanging[i] as number) < (others[i] as number),
+    tall,
     ...held,
   };
 }

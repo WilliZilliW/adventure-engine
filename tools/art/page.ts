@@ -204,7 +204,7 @@ async function sources(asked: string[] = [], before?: Job[]): Promise<Record<str
         if (side) seen[one] = side;
         if (on) worn[one] = on;
       }
-      if (!close) return;
+      if (!close || film.headOf) return;
       made[`sources/film-${way}-face.png`] = png(close.picture);
       heads[name] = [...(heads[name] ?? []), ...faces.map((face) => ({ name: faceName(way, face), face }))];
     });
