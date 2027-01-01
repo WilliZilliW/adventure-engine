@@ -2,6 +2,12 @@
 
 What each version means for a game that uses the engine. Newest first.
 
+## v0.12.7 (1 January 2027)
+
+No game has to change anything, and nothing in the code is different.
+
+- Docs: what was learned from painting a crowd, carried things and a table by night (`docs/art.md`): the same words for whoever is on two pages, one thing for each person that nobody else has, what peeps out behind somebody, words that bring a pattern with them, and how to tell the dark.
+
 ## v0.12.6 (1 January 2027)
 
 No game has to change anything. Run `art.mjs cut` again for whoever holds something long before the hair, and for whoever stands on green with a pencil shadow under them.
