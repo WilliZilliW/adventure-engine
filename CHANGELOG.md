@@ -2,6 +2,12 @@
 
 What each version means for a game that uses the engine. Newest first.
 
+## v0.12.8 (1 January 2027)
+
+No game has to change anything, and nothing in the code is different.
+
+- Docs: how a whole game was painted on a computer with a graphics card, eight versions of every page (`docs/art.md`, "Draw, paint, cut"). Until now only the slow way without a card was written down.
+
 ## v0.12.7 (1 January 2027)
 
 No game has to change anything, and nothing in the code is different.

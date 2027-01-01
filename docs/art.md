@@ -275,6 +275,21 @@ While it paints, `paint.py` can be told more: names written into `queue.txt` in 
 
 **A graphics card changes much.** On four processor cores a picture takes five to thirteen minutes, and there is room for one try or two. With a card it is seconds, and one can choose the best out of ten. If the maker has such a computer, put the drawings, `jobs.json` and what a good picture has into the repository, and let the pictures be painted there. A larger model fits there too: look at its licence first.
 
+**How the first game was painted throughout**, 194 pages, on a laptop with a graphics card that shares 32 GB of memory with the processor. `paint.py` makes one painting of each page and is meant for a computer without a card. With one:
+
+- The program is [stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp), which runs on the cards of Apple, Nvidia and AMD. The same model in its format takes 12 GB on the disk: `flux2-klein-4b` in 16 bits, `qwen3-4b` in 8 bits for the words, and the `flux2` VAE. Look at the licence of each file on its own page before it is fetched, and ask the maker before gigabytes are.
+- One line paints eight versions of a page, and the model is loaded once:
+  ```sh
+  sd-cli --diffusion-model flux2-klein-4b-f16.gguf --vae flux2-vae.safetensors --llm qwen3-4b-Q8_0.gguf \
+    --cfg-scale 1.0 --sampling-method euler --steps 4 -r sources/<page>.png -p "<the words of jobs.json>" -W <w> -H <h> -s <seed> -b 8 -o '<page>-part%d.png'
+  ```
+  Every picture in `images` of the job gets an `-r` of its own, as PNG. Words, size and first seed stand in `jobs.json`.
+- Eight versions of a page of 1344 x 752 took about a quarter of an hour. So a figure with all positions and faces is a night, and the drawings have to be right in the evening.
+- **One painter at a time.** Two at once were slower than one after the other. A list of pages in a file is painted from the top, and pages are added to it while it works.
+- **Read the words when it is the turn of a page**, not when the work begins, so that what is mended meanwhile is used. Skip a version whose file is there already, and say so: when a thing is added to a place the numbers of its pages move, and then the old file is another page.
+- The eight versions of a page are laid side by side and judged by [how the best ones are chosen](#the-drawing-of-a-figure). The chosen one goes into `paintings/` without its metadata, because the program writes the words and the path of the model into it.
+- Two larger models were tried beside it, Qwen-Image-Edit 2511 and LongCat-Image-Edit-Turbo, on four pictures. The maker chose klein for both games.
+
 **Look at the sources before you paint.** Painting takes minutes, and a mistake in the drawing is painted too.
 
 ### 3. Look
