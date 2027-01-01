@@ -9,6 +9,7 @@ export type AtticFlags = { open: number; past: number; found: boolean };
 
 const box = (x: number, y: number, w: number, h: number) => ({ x, y, w, h });
 const NUMBERS = [...'0123456789'];
+const IN_WORDS = ['nought', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
 const LEVER = [
   { picture: 'down', shows: 'down' },
   { picture: 'up', shows: 'up' },
@@ -30,7 +31,7 @@ export const puzzles: Record<string, PuzzleDef<AtticFlags>> = {
   chest: {
     title: 'A lock with three rings',
     text: 'Somebody has scratched into the lid: *Seven, four, seven.*',
-    dials: [{ faces: NUMBERS }, { faces: NUMBERS, label: 'middle ring' }, { faces: NUMBERS }],
+    dials: [{ faces: NUMBERS }, { faces: NUMBERS, label: 'middle ring' }, { faces: IN_WORDS }],
     answer: [7, 4, 7],
     tries: 'Pull',
     wrong: (t, tried) => t.say(tried > 1 ? 'It still does not open.' : 'It does not open.'),

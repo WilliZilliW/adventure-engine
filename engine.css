@@ -513,6 +513,20 @@ button {
   animation: turns 160ms ease-out;
 }
 
+/* A dial is as wide as its longest word, so that the arrows stay under the mouse while one turns. */
+.puzzle .dial .face::after {
+  content: attr(data-all);
+  grid-area: 1 / 1;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  white-space: pre;
+}
+
+.puzzle .dial .face span {
+  grid-area: 1 / 1;
+}
+
 .puzzle .face img {
   width: 100%;
   height: 100%;
@@ -2514,6 +2528,8 @@ summary {
 .notebook .note small {
   display: block;
   color: var(--dim);
+  /* A rhyme keeps its lines. */
+  white-space: pre-line;
 }
 
 .notebook .note img {

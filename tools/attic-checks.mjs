@@ -68,7 +68,14 @@ export const atticChecks = (folder) => ({
     await opens(game, 'chest');
     assert.equal(await game.run('document.querySelector(".dial .face").textContent'), '7');
     for (let i = 0; i < 4; i++) await game.tap('.dial:nth-child(2) .step.next');
-    for (let i = 0; i < 3; i++) await game.tap('.dial:nth-child(3) .step.before');
+    // A ring with words stays as wide as its longest one, or else the arrows would run away from the mouse.
+    const wide = async () => game.run(`document.querySelector('.dial:nth-child(3) .face').offsetWidth`);
+    const widths = [await wide()];
+    for (let i = 0; i < 3; i++) {
+      await game.tap('.dial:nth-child(3) .step.before');
+      widths.push(await wide());
+    }
+    assert.equal(new Set(widths).size, 1, `The ring was ${widths.join(', ')} wide`);
     await stands(game, 'chest', [7, 4, 7]);
     assert.equal(await game.run(done('chest')), false, 'It opened before anybody pulled');
     await game.tap('.puzzle .ready');

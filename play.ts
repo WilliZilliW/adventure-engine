@@ -2178,6 +2178,7 @@ class Player<F extends Flags> implements Running<F> {
     this.board?.render(state, this.byKeyboard);
     this.line?.render();
     this.stage.classList.toggle('puzzling', state.puzzle !== null);
+    this.notices.wait(state.puzzle !== null);
     // Nobody wonders about an empty notebook.
     if (this.notesButton)
       this.notesButton.hidden =

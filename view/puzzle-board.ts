@@ -388,6 +388,10 @@ export class PuzzleBoard<F extends Flags> {
         pointerenter: () => this.events.point(names[i]),
         pointerleave: () => this.events.point(undefined),
       });
+      const texts = dial.faces.flatMap((shown) =>
+        typeof shown === 'string' ? [this.tongue.say(shown)] : [],
+      );
+      if (texts.length > 0) face.dataset.all = texts.join('\n');
       if (dial.x !== undefined && dial.y !== undefined)
         placed(face, dial.x, dial.y, dial.w ?? 110, dial.h ?? 110);
       return face;

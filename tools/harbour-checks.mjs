@@ -82,6 +82,24 @@ export const harbourChecks = (folder) => ({
     assert.match(await game.run('document.querySelector(".notice").textContent'), /Mara, Odd, the pilot/);
     assert.equal(await game.run('document.querySelector(".hud-notes").classList.contains("new")'), true);
   },
+  async 'what is new does not lie over an open board, and is told when it is put away'(game) {
+    const seen = () =>
+      game.run(
+        '[...document.querySelectorAll(".notice")].filter((e) => e.checkVisibility()).map((e) => e.textContent)',
+      );
+    await begin(game, LIGHT);
+    await game.run('for (const one of document.querySelectorAll(".notice")) one.click()');
+    await game.tap(spot('boots'));
+    await game.settle();
+    assert.match((await seen()).join(), /wet boots/);
+    await opens(game, 'report');
+    assert.deepEqual(await seen(), []);
+    // It would be over by now, but nobody has seen it.
+    await game.sleep(5000);
+    await game.press('Escape');
+    await game.until('running.state.puzzle === null && !running.busy');
+    assert.match((await seen()).join(), /wet boots/);
+  },
   async 'people are asked about what is known and shown what is carried'(game) {
     await game.tap(spot('boots'));
     await game.settle();
@@ -213,6 +231,11 @@ export const harbourChecks = (folder) => ({
     // Words that only fill gaps are not in it.
     assert.deepEqual(await texts(game, '.notebook .note b'), ['Mara', 'wet boots', 'high water']);
     assert.deepEqual(await texts(game, '.notebook h3'), ['People']);
+    assert.equal(
+      await game.run(`getComputedStyle(document.querySelector('${note('mara')} small')).whiteSpaceCollapse`),
+      'preserve-breaks',
+      'A rhyme would lose its lines',
+    );
     await game.tap(note('wet'));
     assert.match(
       await game.run('document.querySelector(".follows").textContent'),

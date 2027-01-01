@@ -2,6 +2,15 @@
 
 What each version means for a game that uses the engine. Newest first.
 
+## v0.14.1 (1 January 2027)
+
+No game has to change anything. All three were found by somebody who played a game for the first time.
+
+- Mended: a ring with words of different lengths changed its width with every turn, and the arrow ran away from the mouse. It is as wide as its longest word now.
+- Mended: what is new in the notebook was told over the first line of an open board. It waits until the board is put away, and has its whole time then. That something can not be saved is told at once, as before.
+- Mended: a note with several lines, such as a rhyme, lost them in the notebook.
+- Mended: `tools/try.mjs` clicked on a board that was still coming down, and sometimes missed.
+
 ## v0.14.0 (1 January 2027)
 
 No game has to change anything. One with texts in another language may add `toAnswers`, which is there in English and Finnish.

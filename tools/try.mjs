@@ -106,6 +106,8 @@ const settle = async () => {
   await game.sleep(60);
   await game.until('!running.walking', 60_000);
   await game.settle(undefined, true);
+  // A board that is still coming down would be clicked beside the word that is meant.
+  await game.until('!document.querySelector(".puzzle-board")?.getAnimations().length');
   tell();
   await tellOpen();
 };

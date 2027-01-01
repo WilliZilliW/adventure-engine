@@ -42,7 +42,7 @@ const NOTES = {
     ]),
   ) as Record<string, { label: string; text?: string; kind?: string; picture?: string; quiet?: boolean }>),
   mara: { label: 'Mara', text: 'She rows people across.', kind: 'people', picture: 'mara' },
-  odd: { label: 'Odd', text: 'He mends nets.', kind: 'people', picture: 'odd' },
+  odd: { label: 'Odd', text: 'He mends nets\nand never forgets.', kind: 'people', picture: 'odd' },
   pilot: { label: 'the pilot', text: 'Nobody has seen the pilot today.', kind: 'people', picture: 'pilot' },
   lamp: { label: 'the lamp', kind: 'things', quiet: true },
   rope: { label: 'the rope', kind: 'things', quiet: true },
