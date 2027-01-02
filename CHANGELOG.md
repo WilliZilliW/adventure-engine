@@ -2,6 +2,13 @@
 
 What each version means for a game that uses the engine. Newest first.
 
+## v0.17.0 (2 January 2027)
+
+No game has to change anything.
+
+- New: `like` of a thing in the plan for the painter: the finished painting of the same thing from near by. It lies beside the sheet as a second picture, and what is small in its place is painted like what is large in the pocket (V2). Things that have one get a sheet of their own.
+- New: `still` of a floor. The hero sits, hangs or is tied, and does not get up to ring a bell that is within reach. Shadows and sizes stay as they are on that floor.
+
 ## v0.16.0 (1 January 2027)
 
 No game has to change anything. A saved game gets `chapter`, which is empty in a game without chapters.

@@ -24,6 +24,8 @@ export interface Floor {
   tint?: number;
   /** Everybody who stands on it has a soft shadow under the feet. Nobody has one without this. `{}` is an even light. */
   shadow?: Shadow;
+  /** The hero sits, hangs or is tied: nobody walks or turns round, and everything is done from where they are. */
+  still?: boolean;
 }
 
 /** How far a path stays from a corner, so that it never runs along the very edge. */

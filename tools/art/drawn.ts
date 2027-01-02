@@ -503,7 +503,7 @@ export function thingsOf(name: string): Round[] {
   const { things = {}, w, h, drawn } = placeOf(name);
   const wanted = Object.entries(things)
     .filter(([, { waits }]) => !waits)
-    .map(([id, { paint, enlarged, alone }]): [string, Wanted] => {
+    .map(([id, { paint, enlarged, like, alone = !!like }]): [string, Wanted] => {
       const box = boundsOf(drawn(paint, [w, h]));
       if (!box) throw new Error(`The thing ${id} of ${name} is empty`);
       return [id, { box, by: enlarged, alone }];

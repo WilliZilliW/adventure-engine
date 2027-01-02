@@ -149,6 +149,7 @@ Everything in the first two groups is built. What is still missing has a ✗ or 
 | From one place to another: cut, dark, across, sideways | A has five, C three | ✓ `passing`: dark, cut, through each other, from four sides, circle | |
 | Close-ups | A room of its own in all | ✓ | |
 | A door that opens a way across the floor | S, T | ✓ the floor depends on the state | |
+| Somebody who sits and can not get up | All | ✓ `still` of the floor: everything is done from there | |
 | Light that colours people | A, V, P by region | ✓ `lights` and `tint` of the floor | |
 | A shadow under people | Mostly painted into the figure | ✓ `shadow` of the floor: a soft spot under each foot, fainter when it is lifted, and one for the body that falls away from the sun | |
 | Animals, smoke, water | Animated objects in all | ✓ puppets with `does` and `idles`, and shaders | |

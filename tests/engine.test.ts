@@ -19,6 +19,7 @@ import {
 import { type SaveStore, saveSlot } from '../core/save';
 import { DEFAULT_SETTINGS, loadSettings, storeSettings } from '../core/settings';
 import type { Action, GameState, Turn } from '../core/types';
+import type { Floor } from '../core/walk';
 import type { Presentation } from '../play';
 import { missingOnStage } from '../view/staged';
 import { hardToHit } from '../view/targets';
@@ -396,6 +397,15 @@ describe('the stage and the rules', () => {
         'there is no sound rain, for the background of room',
       ].sort(),
     );
+  });
+
+  it('let whoever sits stay where they are', () => {
+    const still: typeof show = {
+      ...show,
+      floor: (state) => ({ ...(show.floor?.(state) as Floor), still: true }),
+    };
+    const told = missingOnStage(def, still, { visited, cues: new Set() });
+    expect(told.filter((one) => one.includes('can not stand'))).toEqual([]);
   });
 
   it('tell of a line without its sound, and take a sound for a cue', () => {

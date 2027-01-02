@@ -787,6 +787,40 @@ describe('the sheet of a place', () => {
   });
 });
 
+describe('something small that has been painted from near by', () => {
+  const sheetOf = (like?: string) =>
+    jobsOf(
+      {
+        folder: '',
+        out: '',
+        cut: '',
+        style: 'a watercolour',
+        places: {
+          yard: {
+            words: 'A yard.',
+            draw: [],
+            things: { scarecrow: { words: 'a scarecrow in a red coat', paint: [], ...(like && { like }) } },
+          },
+        },
+      },
+      { things: { yard: [['scarecrow']] } },
+    ).find(({ out }) => out.includes('things')) as { images: string[]; prompt: string };
+
+  it('is painted after that painting, which the painter gets as a second picture', () => {
+    const { images, prompt } = sheetOf('paintings/place-scarecrow.webp');
+    expect(images).toEqual(['sources/things-yard-1.png', 'paintings/place-scarecrow.webp']);
+    expect(prompt).toMatch(/^Finish the first picture, a watercolour\. /);
+    expect(prompt).toContain('a scarecrow in a red coat. It is the very same thing as in the second picture');
+  });
+
+  it('is told in words alone where there is no such painting', () => {
+    const { images, prompt } = sheetOf();
+    expect(images).toEqual(['sources/things-yard-1.png']);
+    expect(prompt).toMatch(/^Finish this watercolour\. /);
+    expect(prompt).not.toContain('second picture');
+  });
+});
+
 describe('the sheet of carried things', () => {
   const named = [
     'cup',

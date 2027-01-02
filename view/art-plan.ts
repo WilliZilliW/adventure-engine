@@ -67,6 +67,11 @@ export interface ThingPlan {
    */
   alone?: boolean;
   /**
+   * The finished painting of the same thing from near by, from the folder of the look: `paintings/place-suit.webp`. The
+   * painter gets it as a second picture and paints the same thing small. It is alone on its sheet then.
+   */
+  like?: string;
+  /**
    * 0 to 1: how far its broad colours go back to those of its drawing. None of the way without this. For what comes out in
    * the light of a day whatever was drawn: a white banner by night, a white cloth in the evening.
    */
@@ -493,10 +498,15 @@ export function jobsOf(
     const { things: all = {}, seed = 4 } = plan.places?.[name] ?? {};
     rounds.forEach((ids, i) => {
       const words = ids.map((id) => all[id]?.words).join(', ');
+      const near = ids.flatMap((id) => all[id]?.like ?? []);
+      const same =
+        near.length > 0
+          ? ' It is the very same thing as in the second picture, seen from farther away: paint it exactly like that, with the same parts in the same places, the same materials and the same colours, but small, and take nothing else from the second picture.'
+          : '';
       jobs.push({
         out: `paintings/things-${name}-${i + 1}.webp`,
-        images: [`sources/things-${name}-${i + 1}.png`],
-        prompt: `Finish this ${plan.style.replace(/^(an?|the) /, '')}. Something in it is still only a flat simple shape without any paint on it: ${words}. Repaint it with visible brushwork and all the detail of its material, brightly lit on the side where the light comes from, dark on the other side, and with a shadow on what it stands on. It keeps its place, size and outline. Everything else is finished already and stays exactly as it is.${signs(`things-${name}-${i + 1}`)}`,
+        images: [`sources/things-${name}-${i + 1}.png`, ...near],
+        prompt: `Finish ${same ? 'the first picture, a' : 'this'} ${plan.style.replace(/^(an?|the) /, '')}. Something in it is still only a flat simple shape without any paint on it: ${words}.${same} Repaint it with visible brushwork and all the detail of its material, brightly lit on the side where the light comes from, dark on the other side, and with a shadow on what it stands on. It keeps its place, size and outline. Everything else is finished already and stays exactly as it is.${signs(`things-${name}-${i + 1}`)}`,
         w,
         h,
         seed,

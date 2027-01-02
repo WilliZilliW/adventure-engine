@@ -47,7 +47,7 @@ export function missingOnStage<F extends Flags>(
       if (on !== undefined && !cast.some((one) => one.id === on))
         problems.add(`${id} follows ${on}, who is not in ${state.view}`);
       if (hero) asks(hero.puppet ?? hero.id, stand?.move);
-      if (floor && hero && stand && !onFloor(floor, stand))
+      if (floor && !floor.still && hero && stand && !onFloor(floor, stand))
         problems.add(`${id}: the hero can not stand at ${stand.x}, ${stand.y} in ${state.view}`);
     }
     for (const name of Object.keys(show.loops?.(state) ?? {})) heard(name, `the background of ${state.view}`);

@@ -756,7 +756,10 @@ class Player<F extends Flags> implements Running<F> {
         },
         { capture: true },
       );
-    const walks = () => this.free && this.hero !== undefined && this.picture.figures.floor !== undefined;
+    const walks = () => {
+      const { floor } = this.picture.figures;
+      return this.free && this.hero !== undefined && floor !== undefined && !floor.still;
+    };
     this.fingers = new Fingers(this.stage, {
       asksFirst: () => this.settings.touchNames && show.names !== false,
       tell: (id) => this.hotspots.tell(id),
@@ -1809,7 +1812,7 @@ class Player<F extends Flags> implements Running<F> {
     const { hero } = this;
     const { figures } = this.picture;
     const { stand, on } = hotspot;
-    if (hero === undefined || !figures.has(hero) || on === hero) return true;
+    if (hero === undefined || !figures.has(hero) || on === hero || figures.floor?.still) return true;
     const arrived = !stand || !figures.floor || (await this.go(stand, way));
     if (arrived) this.faceTo(hotspot);
     return arrived;
@@ -1870,7 +1873,8 @@ class Player<F extends Flags> implements Running<F> {
     const on = this.toPixels({ x, y });
     const pointer = { x: left + on.x, y: top + on.y };
     const at = hero === undefined || this.state.talk ? undefined : figures.placeOf(hero);
-    const to = at && figures.floor && nearest(figures.floor, { x, y });
+    const floor = figures.floor?.still ? undefined : figures.floor;
+    const to = at && floor && nearest(floor, { x, y });
     const isThere = to?.x === x && to.y === y;
     if (!isThere) {
       this.cursor.ring(pointer.x, pointer.y);
@@ -1896,7 +1900,7 @@ class Player<F extends Flags> implements Running<F> {
   /** The button is held down on the ground: the hero goes after the pointer. */
   private drive(x: number, y: number): void {
     const { floor } = this.picture.figures;
-    if (!this.free || !floor || this.hero === undefined) return;
+    if (!this.free || !floor || floor.still || this.hero === undefined) return;
     // In a still picture one step is seen before the next one begins.
     if (this.picture.figures.jumping(this.hero)) return;
     const to = nearest(floor, { x, y });
