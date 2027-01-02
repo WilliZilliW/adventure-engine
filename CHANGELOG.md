@@ -2,6 +2,14 @@
 
 What each version means for a game that uses the engine. Newest first.
 
+## v0.18.0 (2 January 2027)
+
+No game has to change anything.
+
+- New: `changes` in the presentation: what is heard when one state follows another, such as the door between two rooms, or a paper that goes into the pocket. The story does not have to ask for it. Nothing is heard when a saved game is opened.
+- New: `SOUNDS=1` with `tools/try.mjs` writes down every sound that is asked for, what is heard all the time, and which tune is played. Steps are only counted.
+- Changed: `missingOnStage` also names the sounds that `steps` and `changes` ask for and that are not there. For the changes it needs `ways`, so give it the whole of what `explore` has found.
+
 ## v0.17.1 (2 January 2027)
 
 No game has to change anything.

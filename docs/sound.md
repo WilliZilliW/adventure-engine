@@ -92,9 +92,14 @@ How a sound gets from the story to the ear:
 turn.say({ text: 'It falls into the well.', sound: 'splash' });   // with a line
 turn.cue('splash');                                               // by itself, without a line and without a show
 cues: { storm: async ({ sound, camera, wait }) => { sound.play('thunder', { gain: 0.8, pan: -0.5, delay: 0.2 }); ... } }
+changes: (from, to) => (from.view === 'hall' && to.view === 'library' ? 'door' : undefined),   // in the presentation
 ```
 
-`missingOnStage` names every sound that a line or a place asks for and that is not there.
+`changes` is for what is heard every time: the door between two rooms, a paper that goes into the pocket. The story does not ask for it, so no such moment is forgotten, and no line of the story has to know of it. What happens once belongs to its line.
+
+`missingOnStage` names every sound that a line, a place, a step or a change asks for and that is not there. For the changes it needs `ways` of the exploration, so give it the whole of what `explore` has found.
+
+`SOUNDS=1 node src/engine/tools/try.mjs src/game/game.ts begin:cellar click:door` writes down what is heard, when, and how many steps on which ground. Go through every part of a game like that once: a test can tell that a sound is there, and not that the sea is heard in a cellar.
 
 **The words for the sounds are shown from the beginning**, `[a splash]`, until a player turns them off: whoever needs them would not find them in the settings by ear. So they are a part of how the game looks. Write them short, and leave them out for what tells nothing, such as steps. When several background sounds begin together, the words of the last one in `loops` are read.
 

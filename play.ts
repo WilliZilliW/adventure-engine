@@ -213,6 +213,11 @@ export interface Presentation<F extends Flags> {
   underVoices?: number;
   /** The sounds of a foot that comes down here, by their names. One of them is taken by lot. */
   steps?: (state: Readonly<GameState<F>>, at: Spot, figure: string) => string | string[] | undefined;
+  /**
+   * What is heard when one state follows another: a door between two rooms, a paper that goes into the pocket. So the story
+   * does not have to ask for it each time. Not heard when a saved game is opened.
+   */
+  changes?: (from: Readonly<GameState<F>>, to: Readonly<GameState<F>>) => string | string[] | undefined;
   /** The shows. One that is only a sound needs none: `turn.cue` takes the name of the sound as well. */
   cues?: Record<string, Cue<F>>;
   /** Called whenever a state is about to be shown. */
@@ -337,6 +342,8 @@ export const OPEN_JOURNAL = 'journal';
 const CUE_BEGINS = 700;
 /** Milliseconds in which a line that matters can not be clicked away, so that nobody loses it before seeing it. */
 const SEEN = 900;
+/** Seconds between two sounds of the same change. */
+const APART = 0.18;
 /** How long the camera takes back to the hero when something has been shown. */
 const CAMERA = 420;
 /** How long another place takes to come, when it does not come out of the dark. */
@@ -1046,8 +1053,10 @@ class Player<F extends Flags> implements Running<F> {
         const last = effects.slice(i + 1).every((later) => later.type === 'show');
         this.skipButton.hidden = this.skipsAll || last || long < SCENE;
         try {
-          if (effect.type === 'show') await this.showState(effect.state);
-          else if (effect.type === 'say') {
+          if (effect.type === 'show') {
+            this.hearChange(this.shown, effect.state);
+            await this.showState(effect.state);
+          } else if (effect.type === 'say') {
             const stays = last && !state.talk && !ends;
             const goes = stays && this.changesWith(effect.line, state);
             await this.sayLine(effect.line, stays && !goes);
@@ -1315,6 +1324,14 @@ class Player<F extends Flags> implements Running<F> {
     if (!this.show.music) return;
     const music = this.show.music(state);
     this.sound.setMusic(typeof music === 'string' ? { name: music } : music);
+  }
+
+  /** What one hears of a change itself. Several sounds come one after another, or they would be one noise. */
+  private hearChange(from: GameState<F>, to: GameState<F>): void {
+    if (this.skipsAll || from === to) return;
+    const names = this.show.changes?.(from, to) ?? [];
+    for (const [i, name] of (typeof names === 'string' ? [names] : names).entries())
+      this.sound.play(name, { delay: i * APART });
   }
 
   /** A foot of somebody comes down on the ground. */

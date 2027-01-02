@@ -384,6 +384,20 @@ export const theatreChecks = (folder) => ({
     assert.deepEqual(await game.run('played'), ['clink', 'rustle']);
     assert.deepEqual(game.problems, []);
   },
+  async 'a door is heard between two places'(game) {
+    await game.run(`window.played = []; { const { sound } = running; const play = sound.play.bind(sound);
+      sound.play = (name, options) => { if (!name.startsWith('wood')) played.push([name, options?.delay ?? 0]); return play(name, options); }; }`);
+    await game.run(`void running.act({ type: 'click', hotspot: 'ladder' })`);
+    await game.until('running.state.view === "loft"');
+    await game.settle();
+    const played = await game.run('played');
+    assert.deepEqual(
+      played.map(([name]) => name),
+      ['creak', 'clink'],
+    );
+    assert.ok(played[1][1] > played[0][1], 'one after the other');
+    assert.deepEqual(game.problems, []);
+  },
   async 'an answer is waited for only a while, unless the player wants no hurry'(game) {
     await game.spot('teller');
     await game.say(2);

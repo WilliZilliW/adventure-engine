@@ -75,6 +75,7 @@ const running = await play(
       thunder: { urls: [tone(1, (t) => (Math.random() - 0.5) * Math.exp(-t * 4))], words: 'thunder' },
       clink: { urls: [tune([24, 28].map(note), 0.1)] },
       rustle: { urls: [tone(0.3, () => (Math.random() - 0.5) * 0.2)] },
+      creak: { urls: [thud(60)] },
       wood1: { urls: [thud(120)] },
       wood2: { urls: [thud(105)] },
     },
@@ -87,6 +88,7 @@ const running = await play(
           : { name: flags.piping ? 'fast' : 'slow', seconds: 0.5, goesOn: true },
     voices: ({ text }) => (voices[text] ? [voices[text]] : undefined),
     steps: () => ['wood1', 'wood2'],
+    changes: (from, to) => (from.view === to.view ? undefined : ['creak', 'clink']),
     cues: {
       thunder: async ({ sound, camera, wait }) => {
         sound.play('thunder');

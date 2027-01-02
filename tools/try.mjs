@@ -38,6 +38,8 @@ import { handsOf } from './hands.mjs';
  *   mkfifo steps; node src/engine/tools/try.mjs src/game/game.ts - < steps > said.txt &
  *   exec 3> steps; echo see >&3
  *
+ * With `SOUNDS=1` it also writes down what is heard, and what begins to be heard all the time: nobody listens to a program.
+ *
  * `SIZE`, `LANGUAGE`, `CHROME` and `SLOW` are as in `playthrough.mjs`, and `PAGE` is the path of the page if it is not that of the folder.
  */
 const [name, ...steps] = process.argv.slice(2);
@@ -169,6 +171,34 @@ mkdirSync('screenshots', { recursive: true });
 const tell = () => {
   for (const line of game.heard.splice(0)) console.log(`  ${line}`);
 };
+/** Writes down every sound that is asked for, whether this computer can play it or not. Steps are only counted. */
+const EAR = `(() => {
+  const { sound } = running;
+  const ear = (window.ear = { once: [], steps: {}, around: '', music: '' });
+  const { play, setLoops, setMusic } = sound;
+  const feet = new Set();
+  const { steps } = running.show;
+  if (steps) running.show.steps = (...of) => { const all = steps(...of); for (const one of [all ?? []].flat()) feet.add(one); return all; };
+  sound.play = (name, ...more) => {
+    if (feet.has(name)) { const kind = name.replace(/-\\d+$/, ''); ear.steps[kind] = (ear.steps[kind] ?? 0) + 1; }
+    else if (!sound.passedOver?.()) ear.once.push(name);
+    return play.call(sound, name, ...more);
+  };
+  sound.setLoops = (loops, ...more) => { ear.around = Object.keys(loops).join(', ') || 'nothing'; return setLoops.call(sound, loops, ...more); };
+  sound.setMusic = (music, ...more) => { ear.music = music?.name ?? 'none'; return setMusic.call(sound, music, ...more); };
+})()`;
+let around = '';
+const tellSounds = async () => {
+  if (!process.env.SOUNDS) return;
+  const ear = await game.run(
+    '(() => { const { once, steps } = ear; ear.once = []; ear.steps = {}; return { ...ear, once, steps }; })()',
+  );
+  const feet = Object.entries(ear.steps).map(([kind, n]) => `${n} steps on ${kind}`);
+  if (ear.once.length + feet.length > 0) console.log(`  (heard: ${[...ear.once, ...feet].join(', ')})`);
+  const now = `all the time: ${ear.around}; music: ${ear.music}`;
+  if (now !== around) console.log(`  (${now})`);
+  around = now;
+};
 /** What the player has in front of them: answers, a puzzle, a container or a panel. */
 const OPEN = `(() => {
   const { state, panels } = running;
@@ -196,10 +226,12 @@ const settle = async () => {
   // A board that is still coming down would be clicked beside the word that is meant.
   await game.until('!document.querySelector(".puzzle-board")?.getAnimations().length');
   tell();
+  await tellSounds();
   await tellOpen();
 };
 try {
   await game.until('!!document.querySelector(".title-screen .main:not(:disabled)")');
+  if (process.env.SOUNDS) await game.run(EAR);
   await game.begin();
   await settle();
   const does = async (step) => {

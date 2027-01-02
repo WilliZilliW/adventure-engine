@@ -417,6 +417,23 @@ describe('the stage and the rules', () => {
     expect(told.filter((one) => one.includes('thunder'))).toEqual([]);
   });
 
+  it('tell of a step or a change without its sound', () => {
+    const two = [...visited].slice(0, 1).flatMap((state) => [state, { ...state, view: 'elsewhere' }]);
+    const found = {
+      visited: two,
+      cues: new Set<string>(),
+      ways: () => [[{ to: 1, action: click('door') }], []],
+    };
+    const loud: typeof show = {
+      ...show,
+      steps: () => 'thud',
+      changes: (from, to) => (from === to ? [] : ['creak']),
+    };
+    const told = missingOnStage(def, loud, found);
+    expect(told).toContain('there is no sound creak, for what changes between room and elsewhere');
+    expect(told.some((one) => one.startsWith('there is no sound thud, for the steps of'))).toBe(true);
+  });
+
   it('may be partly outside the picture with somebody who is, if enough of them is left', () => {
     const at = (x: number): typeof show => ({ ...show, cast: () => [{ id: 'friend', x, y: 900 }] });
     expect(hardToHit(def, visited, at(0))).toEqual([]);

@@ -180,6 +180,7 @@ The test theatre, `tests/room/theatre.ts` and `theatre-main.ts`, has a small exa
 | Something to read, with pages                                 | `papers` of the game, and `turn.read`                                                              |
 | Rewards                                                       | `rewards` of the game                                                                              |
 | Music, voices and steps                                       | `music`, `voices` and `steps` in `Presentation`                                                    |
+| A door between two places, a paper into the pocket            | `changes` in `Presentation`: the sounds of one state following another                             |
 | A sound with a line, or by itself                             | `sound` of a line, and `turn.cue` with the name of a sound                                         |
 | Other languages                                               | `languages` in `Presentation`. `phrase` in `core/phrase.ts` puts names and numbers into a sentence |
 | A dialect, plain words, or the same language in two countries | `like` of a language: it needs only what is different                                              |
@@ -260,7 +261,7 @@ A game can use these in its own tests:
 - `tools/plan-chart.mjs` reads the steps of a plan, before there is a game, tells whether they hold together and draws them, one picture for each part.
 - `tools/review.mjs` writes the review and the puzzle chart into a file.
 - `tools/playthrough.mjs` plays any game to its end on the screen, compares it with the rules and photographs every place.
-- `tools/try.mjs` does single things in a game with the mouse, from the command line. Its beginning lists the steps. With `-` at the end it stays open, so that somebody who does not know the game can play it turn by turn.
+- `tools/try.mjs` does single things in a game with the mouse, from the command line. Its beginning lists the steps. With `SOUNDS=1` it writes down what is heard as well. With `-` at the end it stays open, so that somebody who does not know the game can play it turn by turn.
 - `tools/art.mjs` draws what is painted over for a game in any style, and cuts the paintings out again. [docs/art.md](docs/art.md) tells how.
 - `tools/sound.mjs` cuts the sounds and the music of a game out of recordings, refuses licences that do not fit, and writes down where everything is from. As long as a recording is missing it calculates a draft. [docs/sound.md](docs/sound.md) tells how.
 - `tools/find-sound.mjs` looks for recordings that a game may use, in Freesound (as FSD50K) and Incompetech. With `--hear` both listen, by `tools/hear.py` and a free model: which recording fits the words best, and which sound of the game does not sound like what it should be.

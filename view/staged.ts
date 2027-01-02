@@ -6,6 +6,9 @@ import type { Flags, GameDef } from '../core/types';
 import { onFloor } from '../core/walk';
 import type { Presentation } from '../play';
 
+const namesIn = (names: string | string[] | undefined): string[] =>
+  typeof names === 'string' ? [names] : (names ?? []);
+
 /**
  * For tests: what the rules ask for and the stage does not have. The rules and the presentation of a game do not know each
  * other, so a story that can be finished by the rules may still stop on the screen, because somebody is not there to be
@@ -15,7 +18,7 @@ import type { Presentation } from '../play';
 export function missingOnStage<F extends Flags>(
   def: GameDef<F>,
   show: Presentation<F>,
-  found: Pick<Exploration<F>, 'visited' | 'cues'> & Partial<Pick<Exploration<F>, 'sounds'>>,
+  found: Pick<Exploration<F>, 'visited' | 'cues'> & Partial<Pick<Exploration<F>, 'sounds' | 'ways'>>,
   whole = true,
 ): string[] {
   const problems = new Set<string>();
@@ -51,9 +54,22 @@ export function missingOnStage<F extends Flags>(
         problems.add(`${id}: the hero can not stand at ${stand.x}, ${stand.y} in ${state.view}`);
     }
     for (const name of Object.keys(show.loops?.(state) ?? {})) heard(name, `the background of ${state.view}`);
+    for (const { id, x, y } of cast)
+      for (const name of namesIn(show.steps?.(state, { x, y }, id)))
+        heard(name, `the steps of ${id} in ${state.view}`);
     const music = show.music?.(state);
     heard(typeof music === 'string' ? music : music?.name, `the music of ${state.view}`);
   }
+
+  const { changes } = show;
+  if (changes)
+    for (const [from, ways] of (found.ways?.() ?? []).entries())
+      for (const { to } of ways) {
+        const [before, after] = [found.visited[from], found.visited[to]];
+        if (before && after)
+          for (const name of namesIn(changes(before, after)))
+            heard(name, `what changes between ${before.view} and ${after.view}`);
+      }
 
   const { view, cast = [] } = show.cover ?? {};
   if (whole && view !== undefined && ![...found.visited].some((state) => state.view === view))
