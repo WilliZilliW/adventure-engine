@@ -88,6 +88,9 @@ describe('keys', () => {
       'l',
     ]);
     expect(withKey('reveal', 'h', changed)).toEqual({});
+    expect(meantBy('s', {})).toBe('saves');
+    // Chosen before there was anything to save in.
+    expect(meantBy('s', { fullscreen: 's' })).toBe('fullscreen');
   });
   it('never take one that always does the same', () => {
     for (const key of ['Enter', 'Escape', ' ', 'ArrowUp', '1', 'Tab', 'Shift'])

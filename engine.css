@@ -2278,10 +2278,19 @@ summary {
   font-weight: normal;
 }
 
+/* No button moves away from under the pointer when it asks whether one is sure. */
 .saved .deeds {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.4em;
+}
+
+.saved .deeds button {
+  padding-inline: 0.3em;
+}
+
+.saved .deeds .save {
+  grid-column: 1 / -1;
 }
 
 .rewards ul {

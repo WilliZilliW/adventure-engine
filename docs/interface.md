@@ -60,7 +60,7 @@ What the interface of a point-and-click adventure should do, where that is said,
 
 | What | Said by | Here |
 |---|---|---|
-| Saved by itself, and by hand as well | R 5 | ✓ by hand if the game gives places for it, and always into a file |
+| Saved by itself, and by hand as well | R 5 | ✓ by hand if the game gives places for it, and always into a file. The places have a page of their own: S opens it, and it is the first thing in the menu behind Esc, so that nobody has to go past them to the settings |
 | A save can be taken out as a file. Browsers may erase what a page has saved: Safari after seven days without a visit, all of them when space runs out, and a save made on one site is not seen on another | R 16 | ✓ and a word when saving does not work |
 | Settings are remembered, and speech, music and effects have a volume each | R 5 | ✓ and one for the background. Only those that the game has sounds for |
 | The settings can be reached before the game begins, and the language chosen. Nobody has to hear, read or steer through something they can not, to get there | R 17, D 35 | ✓ they stand open on the opening screen, or one click away when there is a picture behind it (`cover`) |

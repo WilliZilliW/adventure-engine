@@ -185,7 +185,7 @@ The test theatre, `tests/room/theatre.ts` and `theatre-main.ts`, has a small exa
 | Other languages                                               | `languages` in `Presentation`. `phrase` in `core/phrase.ts` puts names and numbers into a sentence |
 | A dialect, plain words, or the same language in two countries | `like` of a language: it needs only what is different                                              |
 | A word that is drawn into a picture                           | `paint` of a look gets `language` and `say`. `inPictures` in `Presentation` has the words          |
-| Places to save in                                             | `saves` in `Presentation`                                                                          |
+| Places to save in                                             | `saves` in `Presentation`: how many, and what each is called. S opens them, or the menu behind Esc |
 | What has happened, for somebody who comes back                | `recap` in `Presentation`                                                                          |
 | A picture or a place of the game behind the opening screen    | `cover` in `Presentation`                                                                          |
 | The last page, and who has made the game                      | `ending` and `credits` in `Presentation`. The page comes when the story is `over`                  |

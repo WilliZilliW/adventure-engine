@@ -6,6 +6,8 @@ export const KEYS = {
   notes: 'n',
   look: 'l',
   settings: 'o',
+  /** The places for games that are saved by hand, in a game that has some. */
+  saves: 's',
   /** The next thing in the picture, from left to right, and the one before. */
   next: '.',
   previous: ',',
@@ -27,7 +29,12 @@ export const keyOf = (name: KeyName, changed: Record<string, string>): string =>
 
 /** What a key means now. */
 export function meantBy(key: string, changed: Record<string, string>): KeyName | undefined {
-  return (Object.keys(KEYS) as KeyName[]).find((name) => keyOf(name, changed) === plain(key));
+  const names = Object.keys(KEYS) as KeyName[];
+  // What the player has chosen comes first: a later version may have given the same key to something new.
+  return (
+    names.find((name) => changed[name] === plain(key)) ??
+    names.find((name) => keyOf(name, changed) === plain(key))
+  );
 }
 
 /** Gives something another key. What had it before gets the old one in exchange. Undefined if the key can not be used. */

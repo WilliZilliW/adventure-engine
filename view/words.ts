@@ -40,6 +40,8 @@ export const WORDS = {
   notes: 'What you know',
   notesButton: '{notes} ({key})',
   settingsButton: 'Settings (Esc)',
+  /** In a game with places to save in. */
+  menuButton: 'Save, open, settings (Esc)',
   lookButton: 'Look: {look} ({key})',
   lookFailed: '{look}: could not be loaded',
 
@@ -74,6 +76,8 @@ export const WORDS = {
   /** Above the levels, in a game that has some. */
   levels: 'A new game',
   sureToStart: 'Really? The saved game will be lost.',
+  /** If there are games that the player has saved by hand. */
+  sureToStartKept: 'Really? You begin again. What you have saved yourself stays.',
   loadingPart: 'Loading {part} %',
   loadingFailed: 'The pictures could not be loaded. Please reload the page.',
   readAgain: 'Read again what was said',
@@ -139,9 +143,12 @@ export const WORDS = {
   // Saved games
   theGame: 'The game',
   saves: 'Saved games',
+  savesButton: 'Save and open ({key})',
+  savesHelp: 'The game goes on from where you left it. Here you can keep a moment to come back to.',
   slot: 'Place {number}',
   freeSlot: 'Free',
   save: 'Save here',
+  savedHere: 'Saved',
   open: 'Open',
   erase: 'Erase',
   sure: 'Really?',
@@ -219,6 +226,7 @@ export const WORDS = {
   key_notes: 'What you know',
   key_look: 'Another look',
   key_settings: 'Settings',
+  key_saves: 'Saved games',
   key_write: 'Write what to do',
   key_next: 'Next thing',
   key_previous: 'Previous thing',

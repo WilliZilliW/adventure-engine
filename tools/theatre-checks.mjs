@@ -443,10 +443,17 @@ export const theatreChecks = (folder) => ({
   },
   async 'games are saved by hand, opened and erased'(game) {
     const slot = (n, deed) => `.saved[data-slot="${n}"] .${deed}`;
+    const notice = '[...document.querySelectorAll(".notice")].map((n) => n.textContent).join()';
     await game.spot('box', 'box');
+    // The button in the corner says that it is for this too, and the places are one click away from the settings.
+    assert.match(await label(game, '.hud-settings'), /^Save, open/);
     await settings(game);
+    assert.equal(await game.run('document.querySelectorAll(".settings-panel .saved").length'), 0);
+    await game.tap('.to-saves');
+    await opens(game, '.saves-panel');
     await button(game, slot(2, 'save'));
     await opens(game, slot(2, 'open'));
+    await game.until(`/Saved/.test(${notice})`);
     await game.shot(`${folder}/theatre-saves.png`);
     assert.match(
       await game.run('document.querySelector(\'.saved[data-slot="2"] img\').src'),
@@ -456,18 +463,37 @@ export const theatreChecks = (folder) => ({
       await game.run('document.querySelector(\'.saved[data-slot="2"]\').textContent'),
       /On the stage/,
     );
+    // Whoever has only the keyboard is still at the place in which they have saved.
+    assert.equal(await game.run('document.activeElement.closest(".saved")?.dataset.slot'), '2');
     await game.press('Escape');
+    await game.until('!document.querySelector(".saves-panel")');
     await game.spot('box', 'ladder');
     assert.deepEqual([(await game.state()).flags.coins, (await game.state()).view], [3, 'loft']);
-    await settings(game);
-    // What is going on now would be lost, so it is asked twice.
+    await game.press('s');
+    await opens(game, '.saves-panel');
+    // What was there would be lost, so it is asked twice.
+    await button(game, slot(2, 'save'));
+    assert.match(
+      await game.run('document.querySelector(\'.saved[data-slot="2"]\').textContent'),
+      /On the stage/,
+    );
+    // So is what is going on now.
+    const before = await boxOf(game, slot(2, 'open'));
     await button(game, slot(2, 'open'));
     assert.equal((await game.state()).view, 'loft');
+    // The button is still under the pointer when it asks.
+    assert.deepEqual(await boxOf(game, slot(2, 'open')), before);
     await button(game, slot(2, 'open'));
     await game.until('!running.busy && running.state.view === "stage"');
     assert.equal((await game.state()).flags.coins, 2);
     // It is there after the page has been loaded again, and on the opening screen.
     await game.reload();
+    await game.until('!!document.querySelector(".title-screen .main:not(:disabled)")');
+    await game.tap('.start .main:last-of-type');
+    assert.match(
+      await game.run('document.querySelector(".start .main:last-of-type").textContent'),
+      /saved yourself stays/,
+    );
     await game.run('document.querySelector(".title-screen .saved-games details").open = true');
     await button(game, slot(2, 'erase'));
     await button(game, slot(2, 'erase'));
@@ -478,14 +504,16 @@ export const theatreChecks = (folder) => ({
     await game.run(`window.files = [];
       HTMLAnchorElement.prototype.click = function () { fetch(this.href).then((r) => r.text()).then((text) => files.push({ name: this.download, text })); };
       HTMLInputElement.prototype.click = function () { const all = new DataTransfer(); all.items.add(new File([window.gives], 'a.json')); this.files = all.files; this.dispatchEvent(new Event('change')); }`);
-    await settings(game);
+    await game.press('s');
+    await opens(game, '.saves-panel');
     await game.tap('.to-file');
     await game.until('files.length === 1');
     assert.match(await game.run('files[0].name'), /^test-theatre-\d{4}-\d\d-\d\d\.json$/);
     await game.press('Escape');
     await game.spot('ladder');
     await game.until('running.state.view === "loft"');
-    await settings(game);
+    await game.press('s');
+    await opens(game, '.saves-panel');
     await game.run('window.gives = "something else"');
     await game.tap('.from-file');
     await game.tap('.from-file');

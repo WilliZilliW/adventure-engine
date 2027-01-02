@@ -724,7 +724,7 @@ class Player<F extends Flags> implements Running<F> {
             ]
           : []),
         this.hudButton(
-          () => word('settingsButton'),
+          () => word(this.shelf.places > 0 ? 'menuButton' : 'settingsButton'),
           'settings',
           () => this.openSettings(),
         ),
@@ -2367,6 +2367,7 @@ class Player<F extends Flags> implements Running<F> {
     else if (meant === 'notes') this.openNotebook();
     else if (meant === 'look') this.nextArt();
     else if (meant === 'settings') this.openSettings();
+    else if (meant === 'saves') this.openSaves();
     else if (meant === 'write' && this.line) this.line.focus();
     else if (meant === 'next' || meant === 'previous')
       stepOn(meant === 'next' ? 1 : -1, this.hotspots.root, this.middle);
@@ -2493,6 +2494,7 @@ class Player<F extends Flags> implements Running<F> {
     return ALL_KEYS.filter((name) => {
       if (name === 'journal') return this.hasJournal;
       if (name === 'notes') return this.hasNotebook;
+      if (name === 'saves') return this.shelf.places > 0;
       if (name === 'look') return this.show.arts.length > 1;
       if (name === 'write') return this.line !== undefined;
       if (name === 'fullscreen') return document.fullscreenEnabled === true;
@@ -2640,7 +2642,10 @@ class Player<F extends Flags> implements Running<F> {
         if (!saved || start.classList.contains('sure')) begin(undefined);
         else {
           start.classList.add('sure');
-          start.textContent = word('sureToStart');
+          // Only the game that goes on by itself is lost.
+          start.textContent = word(
+            this.shelf.all.some((one) => one.state) ? 'sureToStartKept' : 'sureToStart',
+          );
         }
       });
       resume.addEventListener('click', () => begin(saved, away));
@@ -2783,7 +2788,7 @@ class Player<F extends Flags> implements Running<F> {
     const { shelf, tongue } = this;
     const { word } = tongue;
     const root = el('div', { class: 'saved-games' });
-    const draw = () => {
+    const draw = (unfolded = false) => {
       const all = shelf.all;
       const title = (state: GameState<F>) => tongue.say(this.show.saves?.title?.(state) ?? '');
       const games = all.map(
@@ -2797,14 +2802,14 @@ class Player<F extends Flags> implements Running<F> {
       const list = savesPage(
         now ? games : games.filter((game) => game.title !== undefined),
         {
-          save: now && ((number) => this.saveByHand(number, now).then(draw)),
+          save: now && ((number) => this.saveByHand(number, now).then(() => drawAt(number))),
           open: (number) => {
             const { state } = all[number - 1] ?? {};
             if (state && ready) open(state);
           },
           erase: (number) => {
             shelf.erase(number);
-            draw();
+            drawAt(number);
           },
         },
         tongue,
@@ -2816,7 +2821,10 @@ class Player<F extends Flags> implements Running<F> {
       };
       const some = list.children.length > 0;
       root.replaceChildren(
-        ...(some ? [el('details', { open: now !== undefined }, el('summary', {}, word('saves')), list)] : []),
+        // On the opening screen they are out of the way until they are wanted.
+        ...(some
+          ? [now ? list : el('details', { open: unfolded }, el('summary', {}, word('saves')), list)]
+          : []),
         el(
           'div',
           { class: 'files' },
@@ -2832,14 +2840,24 @@ class Player<F extends Flags> implements Running<F> {
         ),
       );
     };
+    /** Whoever came with the keyboard stays where they were. */
+    const drawAt = (number: number) => {
+      draw(true);
+      const there = `[data-slot="${number}"] button`;
+      (root.querySelector<HTMLElement>(there) ?? root.querySelector<HTMLElement>('button'))?.focus({
+        preventScroll: true,
+      });
+    };
     draw();
     return root;
   }
 
   /** Puts the game in one of the places, with a small picture of what is on the screen. */
   private async saveByHand(number: number, state: GameState<F>): Promise<void> {
-    if (!this.shelf.write(number, state, await this.picture.snapshot(320)))
-      this.notices.tell(this.tongue.word('cannotSaveHere'), { kind: 'trouble', ms: 12_000 });
+    const { word } = this.tongue;
+    if (this.shelf.write(number, state, await this.picture.snapshot(320)))
+      this.notices.tell(word('savedHere'), { ms: 2500 });
+    else this.notices.tell(word('cannotSaveHere'), { kind: 'trouble', ms: 12_000 });
   }
 
   private start(saved: GameState<F> | undefined): void {
@@ -2926,19 +2944,23 @@ class Player<F extends Flags> implements Running<F> {
       const log = this.said.map((l) =>
         el('p', {}, l.speaker && `${say(l.speaker)}: `, ...this.tongue.write(say(l.text))),
       );
-      // Whoever saves by hand does it often, and changes the settings once.
+      // Whoever saves by hand does it often, and changes the settings once. The places have a page of their own, so that
+      // nobody has to go past all of them to get to the settings.
       const first = this.shelf.places > 0;
       const game = el(
         'section',
         { class: 'the-game' },
         el(first ? 'h2' : 'h3', {}, word('theGame')),
-        this.savedGames(this.state, (state) => {
-          this.panels.close();
-          this.open(state);
-        }),
+        !first && this.savedGamesNow(),
         el(
           'div',
           { class: 'files' },
+          first &&
+            el(
+              'button',
+              { type: 'button', class: 'to-saves', click: () => this.openSaves() },
+              word('savesButton', { key: this.keyFor('saves') }),
+            ),
           document.fullscreenEnabled &&
             el(
               'button',
@@ -2971,6 +2993,29 @@ class Player<F extends Flags> implements Running<F> {
         this.record && this.recordPart(this.record),
       );
     });
+  }
+
+  /** Those that are there while a game is going on. */
+  private savedGamesNow(): HTMLElement {
+    return this.savedGames(this.state, (state) => {
+      this.panels.close();
+      this.open(state);
+    });
+  }
+
+  /** The places to save in have a page of their own. */
+  private openSaves(): void {
+    if (this.shelf.places === 0) return;
+    const { word } = this.tongue;
+    this.openPanel(word('saves'), 'saves-panel', () =>
+      el(
+        'div',
+        { class: 'sheet' },
+        el('h2', {}, word('saves')),
+        el('p', { class: 'help' }, word('savesHelp')),
+        this.savedGamesNow(),
+      ),
+    );
   }
 
   /** Where somebody who tries the game out says what they think, and gets the file they can send. */

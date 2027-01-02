@@ -2,6 +2,17 @@
 
 What each version means for a game that uses the engine. Newest first.
 
+## v0.19.0 (2 January 2027)
+
+A game without `saves` in the presentation is as it was. In one that has places to save in, look at the menu once more.
+
+- Changed: the places to save in have a page of their own, which opens with S or from the first button in the menu behind Esc. They stood above the settings before, and with eight of them nobody found the settings. The button in the corner says “Save, open, settings”.
+- New: a word when a game has been saved, and the keyboard stays at the place in which it was.
+- New: whoever begins again and has saved games by hand is told that those stay. Before it only said that the saved game will be lost.
+- Mended: a button that asks whether one is sure could move to another row, away from the pointer.
+- New words: `menuButton`, `savesButton`, `savesHelp`, `savedHere`, `sureToStartKept` and `key_saves`, and the key `saves`. A game with a language of its own needs them in its table.
+- The documents tell what came of sounds and tunes made by a model on one's own computer, beside recordings: [docs/sound.md](docs/sound.md).
+
 ## v0.18.3 (2 January 2027)
 
 No game has to change anything.
