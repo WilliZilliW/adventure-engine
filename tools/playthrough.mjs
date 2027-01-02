@@ -168,7 +168,8 @@ try {
     }
     if (!same(await game.state(), wanted) && !(await act(action, state))) {
       byItself.add(last);
-      await game.run(`running.act(${q(action)})`);
+      // Not waited for: what is said then waits for a click, and that is made further down.
+      await game.run(`void running.act(${q(action)})`);
     } else if (action.type === 'try' || action.type === 'arrange') solved.add(state.puzzle);
     await game.sleep(40);
     await game.until('!running.walking', 60_000);

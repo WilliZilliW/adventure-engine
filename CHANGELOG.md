@@ -2,6 +2,12 @@
 
 What each version means for a game that uses the engine. Newest first.
 
+## v0.17.1 (2 January 2027)
+
+No game has to change anything.
+
+- Mended: `playthrough` waited for ever after a puzzle of the game's own (`own`) whose solution says something: it waited for its own order, and the text for a click.
+
 ## v0.17.0 (2 January 2027)
 
 No game has to change anything.
