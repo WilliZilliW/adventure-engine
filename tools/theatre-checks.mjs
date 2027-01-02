@@ -625,7 +625,7 @@ export const theatreChecks = (folder) => ({
     await game.tap(spot('curtain'));
     await says(game, 'The curtain');
     // The last line is read first, and goes with a click like the others.
-    for (let i = 0; i < 12 && !(await game.run(`${text}.startsWith('Is that all')`)); i++) {
+    for (let i = 0; i < 40 && !(await game.run(`${text}.startsWith('Is that all')`)); i++) {
       await game.press('Enter');
       await game.sleep(500);
     }

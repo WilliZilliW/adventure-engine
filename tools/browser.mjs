@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -435,7 +436,8 @@ export async function openGame(url, { width = 1920, height = 1080, stored = {}, 
       // A helper of the browser may outlive it and would keep this program waiting.
       chrome.stderr.destroy();
       try {
-        rmSync(profile, { recursive: true, force: true, maxRetries: 20, retryDelay: 200 });
+        // Not `rmSync`: while it tries again, everything that is played beside this one would stand still.
+        await rm(profile, { recursive: true, force: true, maxRetries: 20, retryDelay: 200 });
       } catch (error) {
         // A folder that is left behind must not hide the results of a check.
         console.warn(`The profile was not removed: ${error.message}`);

@@ -290,5 +290,10 @@ export function filledIn<F extends Flags>(
     for (const page of pages)
       if (typeof page === 'object' && page.picture !== undefined)
         missing(page.picture, page.shows ?? title, 'picture');
-  return { ...show, arts, icons };
+  // Not copied with `...show`: what a game gives with `get` may be another text later on.
+  return Object.defineProperties({} as WholePresentation<F>, {
+    ...Object.getOwnPropertyDescriptors(show),
+    arts: { value: arts, enumerable: true },
+    icons: { value: icons, enumerable: true },
+  });
 }

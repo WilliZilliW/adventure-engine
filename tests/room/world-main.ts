@@ -70,6 +70,8 @@ const puppets = {
   dog: turning('#6a5a3a', '#8a7a5a'),
 };
 const query = new URLSearchParams(location.search);
+/** With `?slow` the pictures of each place take a while to come, once. */
+const loaded = new Set<string>();
 const gallery = { w: 3840, h: 1080 };
 
 const running = await play(
@@ -139,15 +141,18 @@ const running = await play(
     arts: [
       {
         look: { ...plainLook(), id: 'world', name: 'Plain', pixels: query.has('pixels') },
-        load: async (_, progress) => {
-          if (!query.has('slow')) return;
+        load: async ({ view }, progress) => {
+          if (!query.has('slow') || loaded.has(view)) return;
           for (let i = 1; i <= 10; i++) {
             await new Promise((done) => setTimeout(done, 150));
             progress(i / 10);
           }
+          loaded.add(view);
         },
         puppets: () => puppets,
         paint: ({ view, seen, flags }) => {
+          // What a game has to show whose pictures are not here yet.
+          if (query.has('slow') && !loaded.has(view)) return { key: 'nothing', passes: { picture: [] } };
           if (view === 'map')
             return {
               key: `map-${seen.length}-${flags.mapFrom}`,

@@ -339,6 +339,8 @@ export const worldChecks = (folder) => ({
     await game.until('running.state.view === "tower"');
     await game.settle();
     await hears(game, 'What a lot of steps.');
+    // What came late is there all the same.
+    assert.equal(await game.run('running.picture.current.key'), 'tower');
   },
   async 'large square pixels stay sharp'(game) {
     const filters = await game.run(`(() => {

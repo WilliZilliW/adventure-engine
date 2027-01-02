@@ -2,6 +2,14 @@
 
 What each version means for a game that uses the engine. Newest first.
 
+## v0.18.3 (2 January 2027)
+
+No game has to change anything.
+
+- Mended: a place whose pictures came late was painted before they were here, and stayed black or half empty until something changed in it. `paint` is asked for only when `load` has finished for the place. A game that got round this by itself can take that away.
+- Mended: a text that the presentation gives with `get`, such as `hintsIntro`, was read once when the game began and never changed after that.
+- Mended: while the tools removed the profile of a browser that was slow to go, everything that was played beside it stood still, sometimes for minutes, and then failed for having waited too long.
+
 ## v0.18.2 (2 January 2027)
 
 No game has to change anything. A game with an address of its own needs the file `public/CNAME`: [docs/from-a-book.md](docs/from-a-book.md).

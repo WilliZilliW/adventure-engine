@@ -101,6 +101,22 @@ it('is told as something without a picture of its own', async () => {
     expect(typeof icon === 'function' && icon(state)).toBe(`drawn ${id}`);
 });
 
+it('leaves alone a text that the game gives anew every time', () => {
+  let hand = 'his';
+  const show = filledIn(
+    def,
+    {
+      title: 'Small',
+      get hintsIntro() {
+        return `In ${hand} hand.`;
+      },
+    },
+    new Set(),
+  );
+  hand = 'her';
+  expect(show.hintsIntro).toBe('In her hand.');
+});
+
 it('draws the pictures of puzzles and papers that nobody has painted', () => {
   const solved = () => {};
   const whole = make({

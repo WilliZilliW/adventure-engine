@@ -131,7 +131,10 @@ export interface Art<F extends Flags> {
   load: (state: Readonly<GameState<F>>, progress: (part: number) => void) => Promise<void>;
   /** Loads what will be needed later, once the player has begun. */
   ahead?: () => Promise<void>;
-  /** A place that has no picture yet gives nothing, and the engine draws it from what can be clicked in it. */
+  /**
+   * Asked for only when `load` has finished for the place. A place that has no picture yet gives nothing, and the
+   * engine draws it from what can be clicked in it.
+   */
   paint: (
     state: Readonly<GameState<F>>,
     changes: Record<string, string | number> | undefined,
@@ -1290,8 +1293,8 @@ class Player<F extends Flags> implements Running<F> {
     this.shown = state;
     this.renderHud(state);
     this.hear(state);
-    const next = this.paint(state);
     if (before.view === state.view && before.variant === state.variant) {
+      const next = this.paint(state);
       this.show.follow?.(state);
       const ms = this.skipsAll ? 0 : 220;
       await Promise.all([this.picture.show(next, ms), this.arrange(state, ms, false)]);
@@ -1312,7 +1315,8 @@ class Player<F extends Flags> implements Running<F> {
     await this.curtain.pass(passing, ms, async () => {
       if (passing === 'dark') await this.fetch(state);
       this.show.follow?.(state);
-      await this.picture.show(next, 0);
+      // Not painted any earlier: a game can paint only with what has been loaded.
+      await this.picture.show(this.paint(state), 0);
       await this.arrange(state, 0, before.view !== state.view);
     });
     this.skips.delete(hurry);
