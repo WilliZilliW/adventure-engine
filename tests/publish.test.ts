@@ -114,4 +114,11 @@ it('publishes only what others can get, with an engine that is a version', () =>
   expect(git(there, 'log', '-1', '--format=%an <%ae>', 'gh-pages')).toBe(
     'Somebody <somebody@example.invalid>',
   );
+
+  // A game with an address of its own says that one.
+  mkdirSync(join(game, 'public'));
+  writeFileSync(join(game, 'public/CNAME'), 'tale.example.com\n');
+  commit(game, 'An address of its own');
+  git(game, 'push', '-q', 'origin', 'main');
+  expect(publish().told).toContain('at https://tale.example.com/\n');
 }, 60_000);

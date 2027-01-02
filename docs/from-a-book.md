@@ -337,6 +337,15 @@ Show the maker the finished game and this list:
 
 Then `npm run publish-pages` for a test version, or `npm run build` and the folder `dist/` for a shop. **You publish only when the maker has said so.**
 
+An address of its own, such as `game.example.com`:
+
+1. The maker points the name at GitHub with a `CNAME` record, `<owner>.github.io` and nothing after it.
+2. `public/CNAME` of the game holds the address, one line and nothing else. It has to be there: the branch `gh-pages` is replaced every time, and without the file GitHub forgets the address at the next publishing.
+3. Publish. Then the address stands in the settings of the repository under Pages, as “Custom domain”. If it does not, write it there.
+4. When the certificate is ready, which took a minute or two, turn on “Enforce HTTPS”: a new address begins with it off. Old answers may come for ten minutes still.
+
+The old address leads to the new one. **Saved games stay behind**, because a browser keeps them for each address: give a game its address before people play it, or tell them to take their game along as a file.
+
 ## Where this comes from
 
 The makers of 80 Days, Sorcery!, Monkey Island and Thimbleweed Park about their own work, and the research in [sources-to-check.md](sources-to-check.md), with what was found and when. The stages 1, 3 and 8 and the words for the gates are our own experience from two games, and not something that a source says.

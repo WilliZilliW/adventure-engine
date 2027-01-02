@@ -24,6 +24,8 @@ import { basename, join, resolve } from 'node:path';
  *
  * `publish.never` in package.json of the game lists words that must never be in what is published, for example
  * `"publish": { "never": ["the name of the book"] }`. Paths of this computer are always looked for.
+ *
+ * A game with an address of its own has it in `public/CNAME`, one line and nothing else: see docs/from-a-book.md.
  */
 const root = process.cwd();
 const only = process.argv[2];
@@ -96,5 +98,11 @@ if (!only) {
   git(site, 'push', '-q', '--force', origin, BRANCH);
   rmSync(work, { recursive: true, force: true });
   const [, owner, name] = origin.match(/[/:]([^/:]+)\/([^/]+?)(?:\.git)?$/) ?? [];
-  console.log(`Published. In a minute or two at https://${owner?.toLowerCase()}.github.io/${name}/`);
+  // A game with an address of its own has it in public/CNAME. The branch is replaced every time, so without that file
+  // GitHub would forget the address.
+  const own = join(root, 'public/CNAME');
+  const address = existsSync(own)
+    ? readFileSync(own, 'utf8').trim()
+    : `${owner?.toLowerCase()}.github.io/${name}`;
+  console.log(`Published. In a minute or two at https://${address}/`);
 }

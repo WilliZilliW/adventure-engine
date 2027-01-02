@@ -2,6 +2,13 @@
 
 What each version means for a game that uses the engine. Newest first.
 
+## v0.18.2 (2 January 2027)
+
+No game has to change anything. A game with an address of its own needs the file `public/CNAME`: [docs/from-a-book.md](docs/from-a-book.md).
+
+- Mended: `publish` names the address in `public/CNAME` when it is ready, and not the one of GitHub.
+- The documents say how a game gets an address of its own, and what happens when a painter is told that a blank sheet is a newspaper.
+
 ## v0.18.1 (2 January 2027)
 
 Nothing to change in the code of a game. A last sheet on which somebody stood alone beside the finished figure is another picture now: draw it with `sources` and paint it again. All the other sheets are as they were.
