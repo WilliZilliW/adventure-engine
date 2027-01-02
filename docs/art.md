@@ -149,6 +149,8 @@ What drawing ten of them has taught:
 - **What the finished figure shows need not be told if it is no mark.** "A line of stitching along the edge of the collar" sewed stitches on the pocket and the hem too.
 - **A hand whose arm is hidden behind the body gets an arm of its own** in about every second painting, whatever the words are. Paint such a position more often, and look at each.
 - **The standing is painted once more, like the steps.** The first painting decides who somebody is, but it was made before all others, and its collar was whiter, rounder and shallower than the one that is painted over the doll: it jumped with every first step. With `each` the sheets have the standing as `rest-again`, beside the finished one. In the game it takes the place of the first painting, which is still needed for the head and the colours.
+- **No position stands alone beside the finished one.** The painter filled the empty third of the sheet with a second figure, or with a ghost of the first. `sources` fills such a gap with positions that are there already.
+- **What is worn on the front is only told for the sides from which it is seen** (`seen: ['side', 'front', 'other']`): a tie, a waistcoat, lapels, a shirt front. A painter who heard of a tie painted it on the back of the jacket, in all eight versions.
 - **Beginning from the drawing under noise (image to image) does not work with few steps**: the doll stays a doll.
 
 **How the best ones are chosen.** Paint eight versions of each page or more, and judge of each only what the game will use of it. Decided by the maker on 30 December 2026. The rest is cut away or taken from another painting, so a fault there is no reason to turn a version down, and praise for it is none to take it:

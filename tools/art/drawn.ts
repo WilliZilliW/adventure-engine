@@ -361,9 +361,12 @@ function besideFinished(
     const first = mine.find((shot) => ready.has(keyOf(shot)));
     const others = mine.filter((shot) => shot !== first);
     const rest = [...others, ...(first && others.length > 0 && !once ? [{ ...first, name: AGAIN }] : [])];
-    return Array.from({ length: Math.ceil(rest.length / each) }, (_, i) => ({
+    // Where one is left over, a painter fills the gap beside it with somebody else. So those of the first sheet stand there again.
+    const gap = rest.length > each ? (each - (rest.length % each)) % each : 0;
+    const full = [...rest, ...rest.slice(0, gap)];
+    return Array.from({ length: Math.ceil(full.length / each) }, (_, i) => ({
       seen: side ?? ('side' as const),
-      shots: [...(first ? [first] : []), ...rest.slice(i * each, (i + 1) * each)],
+      shots: [...(first ? [first] : []), ...full.slice(i * each, (i + 1) * each)],
     }));
   });
   const draw = (one: Shot[], scale: number, w = wide ? Math.floor((W * WIDEST) / EVEN) * EVEN : W) =>

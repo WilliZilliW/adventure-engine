@@ -2637,6 +2637,30 @@ const artChecks = {
       'film-ben-look',
       ...['film-ben-1', 'film-ben-2', 'film-ben-3', 'film-ben-other-1'],
     ]);
+    // Nobody stands alone beside the finished one: a painter would fill the gap with somebody else.
+    const figures = (sheet) =>
+      game.run(`(async () => {
+        const image = new Image();
+        image.src = made['sources/${sheet}.png'];
+        await image.decode();
+        const canvas = document.createElement('canvas');
+        [canvas.width, canvas.height] = [image.width, image.height];
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(image, 0, 0);
+        const { data, width, height } = ctx.getImageData(0, 0, image.width, image.height);
+        let count = 0;
+        let empty = 99;
+        for (let x = 0; x < width; x++) {
+          let drawn = false;
+          for (let y = 0; y < height && !drawn; y++)
+            drawn = [0, 1, 2].some((n) => Math.abs(data[(y * width + x) * 4 + n] - data[n]) > 30);
+          if (drawn && empty > 20) count++;
+          empty = drawn ? 0 : empty + 1;
+        }
+        return count;
+      })()`);
+    assert.equal(await figures('film-ben-2'), 3);
+    assert.equal(await figures('film-ben-3'), 3, 'the last one is alone beside the finished one');
     // Each standing in the game, and how much red is on it.
     const stands = async () => {
       await game.run('cut().then((made) => { window.made = made; })');

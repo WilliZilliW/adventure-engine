@@ -2,6 +2,12 @@
 
 What each version means for a game that uses the engine. Newest first.
 
+## v0.18.1 (2 January 2027)
+
+Nothing to change in the code of a game. A last sheet on which somebody stood alone beside the finished figure is another picture now: draw it with `sources` and paint it again. All the other sheets are as they were.
+
+- Mended: the last sheet of positions could hold a single one beside the finished figure. A painter filled the gap with somebody else, or painted the same one twice as a ghost. Those of the first sheet stand there again now, and `cut` takes each position from the first sheet on which it is.
+
 ## v0.18.0 (2 January 2027)
 
 No game has to change anything.
