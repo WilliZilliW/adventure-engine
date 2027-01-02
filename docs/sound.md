@@ -124,22 +124,28 @@ Think of what touches what: what it is made of, how large it is, how hard it is 
 
 ## Sounds made by a model, on the maker's own computer
 
-Tried on 2 January 2027 with 18 effects and 5 tunes of one game, each beside the recording that was in it already. [MOSS-SoundEffect 2.0](https://huggingface.co/OpenMOSS-Team/MOSS-SoundEffect-v2.0) (Apache-2.0) made the effects and [ACE-Step 1.5](https://github.com/ACE-Music/ACE-Step-1.5) (MIT) the tunes, on a laptop with 32 GB. CLAP listened to both, and no human being had when this was written. One try of each effect stood against a recording that had been chosen out of many.
+Tried on 2 January 2027 with 18 effects and 5 tunes of one game, each beside the recording that was in it already. [MOSS-SoundEffect 2.0](https://huggingface.co/OpenMOSS-Team/MOSS-SoundEffect-v2.0) (Apache-2.0) made the effects and [ACE-Step 1.5](https://github.com/ACE-Music/ACE-Step-1.5) (MIT) the tunes, on a laptop with 32 GB. One try of each effect stood against a recording that had been chosen out of many. CLAP listened to both, and then the maker did, on a page with a button for each and one for neither:
 
-| | What |
-|---|---|
-| The model fits its words better | what no library has as it should be: a paper bag that bursts (0.47 against 0.18), paper that is unfolded, an old telephone, a plate on a cloth, metal that snaps |
-| The same | a sheep, the sea, a door, latches, a bush |
-| The recording is better | **whatever has a beat or a mechanism**: a clock (0.66 against 0.09), typewriters, a shot. Also rain, a duck, a siphon |
-| Music | as good as the recordings in four of five, with the mood and the instruments that one asks for, but another tune each time. **One melody through the whole game it can not do** |
+| | The maker chose | What CLAP had said |
+|---|---|---|
+| Paper that is unfolded, a plate on a cloth, metal that snaps | the model's | the model's |
+| A door, the sea, the latches of a case | the model's | the same |
+| A siphon | the model's | the recording |
+| A bush, a sheep | the recording | the same |
+| A telephone | the recording | the model's |
+| A duck, rain, typewriters | the recording | the recording |
+| A paper bag that bursts, metal that is put down, a receiver, a shot, a clock | **neither** | the model's for the bag, by far |
+| Five tunes | the recording, all five | as good in four of them |
 
-So look for a recording first, and let a model make what has not been found. What to know:
+**CLAP finds what is the wrong thing, and not what is good.** Seven of eighteen effects went to the model and none of the tunes. Where an ear can choose, it does.
+
+So look for a recording first, let a model make what has not been found, and lay both before whoever listens. For music take players. What to know:
 
 - **Always the full 30 seconds**, also for a click of half a second, and cut it afterwards. In a room of 10 seconds the same model made ghosts that came back at even distances: it has learnt with 30 only
 - On a Mac its large layers run in half precision and all the rest in full. In half precision throughout nothing came out at all. An effect took three and a half minutes with 30 steps, a tune of a minute about two
 - A short sound comes somewhere in the half minute, and often twice. Cut it out by where it is loudest, and look at it as a picture of sound: what is struck has to begin at once, or the game seems to be late
 - No other program that wants the graphics card at the same time: browsers lost theirs while a tune was made, and a play-through failed for it
-- In `CREDITS.md` stand the model, its licence and the words that were given to it, as for the paintings
+- In `CREDITS.md` stand the model, its licence and the words that were given to it, as for the paintings. In the plan a made sound is `outOfWords('made-door-1.flac', 'An old wooden door is opened and closed softly.', { name: '…', page: 'https://…' })`, with the file in `art/recordings/` (`git add -f`). Then the words stand in the list of sources, and the last page of the game tells the player that a model has made it. Keep the file as it was heard when it was chosen, without loss
 
 ## Music
 

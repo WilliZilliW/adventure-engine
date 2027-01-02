@@ -10,7 +10,7 @@ export interface Recording {
   /** What it is called there. */
   title: string;
   by: string;
-  /** `CC0`, `public domain` or `CC BY 4.0`. No other will do. */
+  /** `CC0`, `public domain` or `CC BY 4.0`, and `made` for what a model has made, see `outOfWords`. No other will do. */
   licence: string;
   /**
    * The address of the file. `tools/sound.mjs` loads it into the folder `recordings` beside the plan. What the maker has
@@ -36,9 +36,33 @@ export interface Trimmed {
 export const isRecording = (is: unknown): is is Recording =>
   typeof is === 'object' && is !== null && 'page' in is;
 
+/** What stands for a licence where nobody has recorded anything. */
+const MADE = 'made';
+
+/**
+ * A sound or a tune that a model has made out of words, on the maker's own computer. It lies in the folder `recordings` like
+ * what the maker has recorded, with `file` as its name. The words stand in the list of sources, and the player is told the model.
+ * Only for models whose licence lets a game be sold with what they make: `docs/sound.md` names them.
+ */
+export const outOfWords = (
+  file: string,
+  words: string,
+  model: { name: string; page: string },
+): Recording => ({
+  page: model.page,
+  title: words,
+  by: model.name,
+  licence: MADE,
+  file,
+});
+
 /** Why a recording can not go into a game. Nothing if it can. */
 export function licenceProblem({ licence, by, page, title }: Recording): string | undefined {
   const said = licence.trim();
+  if (said === MADE)
+    return page.startsWith('https://') && by.trim() && title.trim()
+      ? undefined
+      : 'the model, its page and the words it was given have to be named';
   if (/\b(nc|nd|sa)\b|non-?commercial|no ?deriv|share ?alike/i.test(said))
     return `${said} does not let a game change it, sell it or keep its own licence`;
   if (!/^(cc0( 1\.0)?|public domain|cc by \d\.\d)$/i.test(said))
@@ -232,15 +256,20 @@ export const sourcesIn = (made: Record<string, { from?: Recording }>): Recording
 
 /**
  * Lines for `credits` of the presentation. CC BY asks for the title, the maker, the address of both the work and the licence,
- * and that a change is told. Those who ask for nothing are thanked in one line, that begins with `others`.
+ * and that a change is told. Those who ask for nothing are thanked in one line, that begins with `others`. What a model has made
+ * is said to be so, and nobody is thanked for having recorded it.
  */
 export function soundCredits(
   made: Record<string, { from?: Recording }>,
   others = 'Given away by those who recorded it:',
+  models = 'Made by a model out of words:',
 ): string[] {
   const all = sourcesIn(made);
   const named = all.filter(({ licence }) => /^cc by/i.test(licence));
-  const free = new Set(all.filter((one) => !named.includes(one)).flatMap(({ by }) => by.trim() || []));
+  const modelled = all.filter(({ licence }) => licence === MADE);
+  const free = new Set(
+    all.filter((one) => !named.includes(one) && !modelled.includes(one)).flatMap(({ by }) => by.trim() || []),
+  );
   const short = (address: string) => address.replace(/^https:\/\/|\/$/g, '');
   return [
     ...new Set(
@@ -252,5 +281,6 @@ export function soundCredits(
       .sort()
       .map((version) => `CC BY ${version}: creativecommons.org/licenses/by/${version}`),
     ...(free.size > 0 ? [`${others} ${[...free].join(', ')}`] : []),
+    ...new Set(modelled.map(({ by, page }) => `${models} ${by}. ${short(page)}`)),
   ];
 }

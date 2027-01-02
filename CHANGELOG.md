@@ -2,6 +2,14 @@
 
 What each version means for a game that uses the engine. Newest first.
 
+## v0.20.0 (2 January 2027)
+
+No game has to change anything.
+
+- New: `outOfWords` in the plan of the sounds, for what a model has made out of words. It lies beside the recordings, the words it was given stand in the list of sources, and `soundCredits` tells the player that it was made. Its third argument is how that line begins.
+- Mended: the browser check of a wide place looked at the camera before it had come to rest, where the graphics card was busy with something else.
+- The documents tell what the maker chose when recordings and made sounds lay side by side, and where the model that listens had been wrong: [docs/sound.md](docs/sound.md).
+
 ## v0.19.1 (2 January 2027)
 
 No game has to change anything.

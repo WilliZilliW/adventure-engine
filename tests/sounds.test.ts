@@ -10,6 +10,7 @@ import {
   licenceProblem,
   mayFetch,
   momentsIn,
+  outOfWords,
   restsIn,
   soundCredits,
   trimmed,
@@ -462,6 +463,22 @@ describe('recordings', () => {
       'Given away by those who recorded it: Joe',
     ]);
     expect(soundCredits({ a: { from: door } }, 'Thanks to')).toEqual(['Thanks to Joe']);
+  });
+
+  it('can be made by a model out of words, and then that is what the player is told', () => {
+    const model = { name: 'Ears 2 by a university', page: 'https://example.org/ears-2/' };
+    const clasp = outOfWords('clasp.wav', 'A clasp springs open.', model);
+    const plate = outOfWords('plate.wav', 'A plate is put down.', model);
+    expect(licenceProblem(clasp)).toBeUndefined();
+    expect(licenceProblem({ ...clasp, title: '' })).toMatch(/words/);
+    expect(licenceProblem({ ...clasp, page: '' })).toMatch(/page/);
+    // It lies there already, and no tool looks for it anywhere.
+    expect(mayFetch(clasp.file)).toBe(false);
+    expect(fileOf(clasp, ['clasp.wav'])).toBe('clasp.wav');
+    expect(soundCredits({ a: { from: clasp }, b: { from: door }, c: { from: plate } })).toEqual([
+      'Given away by those who recorded it: Joe',
+      'Made by a model out of words: Ears 2 by a university. example.org/ears-2',
+    ]);
   });
 });
 

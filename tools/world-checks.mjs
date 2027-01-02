@@ -27,6 +27,10 @@ const rests = async (game) => {
     if (now === last) return;
     last = now;
     await game.sleep(250);
+    // Where the graphics card is busy with something else, nothing may have been drawn in that time, and then nothing has moved.
+    await game.run(
+      'new Promise((done) => { let left = 5; const next = () => (left-- ? requestAnimationFrame(next) : done(true)); next(); })',
+    );
   }
   throw new Error('The camera never comes to rest');
 };
