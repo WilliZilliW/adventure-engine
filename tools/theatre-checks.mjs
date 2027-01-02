@@ -488,13 +488,28 @@ export const theatreChecks = (folder) => ({
     assert.equal((await game.state()).flags.coins, 2);
     // It is there after the page has been loaded again, and on the opening screen.
     await game.reload();
+    await opens(game, `.title-screen ${slot(2, 'open')}`);
+    // It can not be pressed before the game can begin: nothing would happen.
+    assert.equal(
+      await game.run(`(() => { const [a, b] = ['.start .main', '.kept-games .open'].map((s) => document.querySelector(s).disabled);
+        return a === b; })()`),
+      true,
+    );
+    await game.run('document.querySelector(".kept-games").open = true');
+    await game.until('!!document.querySelector(".title-screen .main:not(:disabled)")');
+    // Whoever had opened the list before the game was ready still has it open.
+    assert.equal(await game.run('document.querySelector(".kept-games").open'), true);
+    await button(game, slot(2, 'open'));
+    await game.until('!document.querySelector(".title-screen") && !running.busy');
+    assert.deepEqual([(await game.state()).flags.coins, (await game.state()).view], [2, 'stage']);
+    await game.reload();
     await game.until('!!document.querySelector(".title-screen .main:not(:disabled)")');
     await game.tap('.start .main:last-of-type');
     assert.match(
       await game.run('document.querySelector(".start .main:last-of-type").textContent'),
       /saved yourself stays/,
     );
-    await game.run('document.querySelector(".title-screen .saved-games details").open = true');
+    await game.run('document.querySelector(".kept-games").open = true');
     await button(game, slot(2, 'erase'));
     await button(game, slot(2, 'erase'));
     assert.equal(await game.run('document.querySelectorAll(".saved").length'), 0);

@@ -2,6 +2,12 @@
 
 What each version means for a game that uses the engine. Newest first.
 
+## v0.19.1 (2 January 2027)
+
+No game has to change anything.
+
+- Mended: a saved game that was opened on the opening screen while the pictures were still on their way did not open, and nothing told why. The button can not be pressed before the game can begin, like the one that starts it, and a list that had been opened stays open.
+
 ## v0.19.0 (2 January 2027)
 
 A game without `saves` in the presentation is as it was. In one that has places to save in, look at the menu once more.

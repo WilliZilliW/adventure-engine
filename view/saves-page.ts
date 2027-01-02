@@ -12,7 +12,8 @@ export interface SavedGame {
 export interface SavesEvents {
   /** Not there on the opening screen, where there is nothing to save yet. */
   save?: (number: number) => void;
-  open: (number: number) => void;
+  /** Not there as long as the pictures are on their way. The button is, and can not be pressed yet. */
+  open?: (number: number) => void;
   erase: (number: number) => void;
 }
 
@@ -65,8 +66,12 @@ export function savesPage(
           // What the player is doing now is lost when another game is opened, unless it has been saved.
           !free &&
             (save
-              ? sureButton(word('open'), word('sure'), () => open(number), 'open')
-              : el('button', { type: 'button', class: 'open', click: () => open(number) }, word('open'))),
+              ? sureButton(word('open'), word('sure'), () => open?.(number), 'open')
+              : el(
+                  'button',
+                  { type: 'button', class: 'open', disabled: !open, click: () => open?.(number) },
+                  word('open'),
+                )),
           !free && sureButton(word('erase'), word('sure'), () => erase(number), 'erase'),
         ),
       );

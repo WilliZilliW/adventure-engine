@@ -2293,6 +2293,10 @@ summary {
   grid-column: 1 / -1;
 }
 
+.saved .deeds button:disabled {
+  opacity: 0.4;
+}
+
 .rewards ul {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 16em), 1fr));

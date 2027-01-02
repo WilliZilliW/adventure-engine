@@ -2803,10 +2803,12 @@ class Player<F extends Flags> implements Running<F> {
         now ? games : games.filter((game) => game.title !== undefined),
         {
           save: now && ((number) => this.saveByHand(number, now).then(() => drawAt(number))),
-          open: (number) => {
-            const { state } = all[number - 1] ?? {};
-            if (state && ready) open(state);
-          },
+          open: ready
+            ? (number) => {
+                const { state } = all[number - 1] ?? {};
+                if (state) open(state);
+              }
+            : undefined,
           erase: (number) => {
             shelf.erase(number);
             drawAt(number);
@@ -2823,7 +2825,16 @@ class Player<F extends Flags> implements Running<F> {
       root.replaceChildren(
         // On the opening screen they are out of the way until they are wanted.
         ...(some
-          ? [now ? list : el('details', { open: unfolded }, el('summary', {}, word('saves')), list)]
+          ? [
+              now
+                ? list
+                : el(
+                    'details',
+                    { class: 'kept-games', open: unfolded },
+                    el('summary', {}, word('saves')),
+                    list,
+                  ),
+            ]
           : []),
         el(
           'div',
